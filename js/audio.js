@@ -1,0 +1,19 @@
+// Petits sons synthétiques : chaque espèce a sa note, une récolte joue donc une mélodie.
+const Snd = {
+  c: null, on: true, last: 0,
+  wake() { if (!this.on) return; try { this.c = this.c || new (window.AudioContext || window.webkitAudioContext)(); if (this.c.state === 'suspended') this.c.resume(); } catch (e) { this.c = null; } },
+  tone(f, d = .25, v = .08, type = 'triangle', to = f, at = 0) {
+    if (!this.on || !this.c || this.c.state !== 'running') return;
+    const t = this.c.currentTime + at, o = this.c.createOscillator(), g = this.c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + d);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(g).connect(this.c.destination); o.start(t); o.stop(t + d + .02);
+  },
+  pluck(k, soft) { const n = performance.now(); if (n - this.last < 55) return; this.last = n; const f = [659, 523, 440, 392, 330, 262][k] * [1, 1.5, 2][Math.random() * 3 | 0]; this.tone(f, .4, soft ? .025 : .07); this.tone(f * 2, .2, soft ? .008 : .025, 'sine'); },
+  plant() { this.tone(180, .12, .07, 'sine', 320); },
+  tick() { this.tone(900, .04, .02, 'square'); },
+  buy() { [392, 587, 784].forEach((f, i) => this.tone(f, .18, .05, 'square', f, i * .06)); },
+  no() { this.tone(140, .12, .05, 'square', 110); },
+  gold() { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, .3, .06, 'triangle', f, i * .07)); },
+  surge() { this.tone(60, 2.4, .16, 'sawtooth', 900); this.tone(90, 2.4, .1, 'triangle', 1400); this.tone(52, 1.6, .2, 'sine', 40, 2.4); },
+};

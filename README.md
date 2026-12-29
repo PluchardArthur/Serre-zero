@@ -1,0 +1,25 @@
+# Serre Zéro
+
+Petit jeu de ferme incrémental en pixel art néon. Tu cultives des plantes lumineuses sur le toit d'une ville éteinte ; leur lumière fait pousser les voisines et rallume les immeubles.
+
+## Jouer
+
+Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
+
+- Touche une cuve vide pour planter, une plante mûre pour récolter, une jeune pousse pour l'accélérer. Tu peux aussi glisser le doigt.
+- Une plante mûre laissée en place éclaire à fond : l'outil Lampe empêche les drones de la récolter.
+- Chaque espèce différente à côté augmente la valeur de la récolte.
+- Clavier : `1` à `6` pour les graines, `L` pour la lampe, `X` pour arracher.
+
+## Code
+
+| Fichier | Rôle |
+| --- | --- |
+| `js/data.js` | Plantes, améliorations, quartiers, objectifs : tout l'équilibrage |
+| `js/core.js` | Règles du jeu, sans affichage |
+| `js/sprites.js` | Pixel art dessiné par le code |
+| `js/render.js` | Décor, lumière, particules |
+| `js/audio.js` | Sons synthétiques |
+| `js/main.js` | Interface, gestes, sauvegarde, boucle |
+
+`node test/sim.js` lance un robot joueur qui mesure le rythme de progression.

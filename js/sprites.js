@@ -1,0 +1,160 @@
+// Pixel art dessiné par le code. Chaque image a deux calques :
+// a = matière (assombrie par la nuit), e = pixels lumineux (jamais assombris, ils alimentent le halo).
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => { const A = rgb(a), B = rgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+function rng(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+class Spr {
+  constructor(w, h) { this.w = w; this.h = h; this.A = mk(w, h); this.E = mk(w, h); this.a = this.A.getContext('2d'); this.e = this.E.getContext('2d'); }
+  p(x, y, c, w = 1, h = 1) { x = Math.round(x); y = Math.round(y); this.a.fillStyle = c; this.a.fillRect(x, y, w, h); this.e.clearRect(x, y, w, h); }
+  g(x, y, c, w = 1, h = 1) { x = Math.round(x); y = Math.round(y); for (const k of [this.a, this.e]) { k.fillStyle = c; k.fillRect(x, y, w, h); } }
+}
+
+const PW = 30, PH = 40, OX = 15, OY = 37; // le pied de la plante est en (OX, OY)
+// courbe de tige : rend la liste des points de la base vers la pointe
+function curve(x0, y0, x1, y1, bend) {
+  const n = Math.max(2, Math.ceil(Math.abs(y1 - y0) + Math.abs(x1 - x0))), r = [];
+  for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; r.push([u * u * x0 + 2 * u * t * (x0 + (x1 - x0) * bend) + t * t * x1, u * u * y0 + 2 * u * t * (y0 + (y1 - y0) * .75) + t * t * y1, t]); }
+  return r;
+}
+function blob(s, cx, cy, rx, ry, dark, mid, light) {
+  for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) {
+    const d = (x * x) / ((rx + .3) ** 2) + (y * y) / ((ry + .3) ** 2);
+    if (d <= 1) { const l = -x / (rx + 1) * .5 - y / (ry + 1); s.p(cx + x, cy + y, l > .45 ? light : l > -.35 ? mid : dark); }
+  }
+}
+
+const DRAW = [
+  // Lumiherbe : touffe de brins à perles
+  (s, g, w, ripe) => {
+    const B = [[-7, 9, .1], [6, 10, .1], [-4, 14, .2], [4, 13, .3], [-1, 17, .5], [2, 15, .2], [-9, 5, .2], [9, 6, .2]];
+    B.slice(0, 3 + Math.round(g * 5)).forEach(([dx, h, b], i) => {
+      const H = 3 + h * g, X = dx * (.4 + .6 * g) + w * (H / 12);
+      const c = curve(OX + dx * .2, OY, OX + X, OY - H, b);
+      for (const [x, y, t] of c) s.p(x, y, t < .35 ? '#0e5560' : t < .75 ? '#1fa3a8' : '#6fe9e4');
+      const [x, y] = c[c.length - 1];
+      s.g(x, y, '#3df5ff');
+      if (ripe) { s.g(x - 1, y - 1, '#3df5ff', 3, 1); s.g(x, y - 2, '#e8ffff', 1, 2); s.g(x, y, '#19b9d6'); }
+    });
+  },
+  // Champi-néon : trois chapeaux en cloche
+  (s, g, w, ripe) => {
+    const cap = (cx, base, H, R) => {
+      const top = base - H, tx = Math.round(cx + w * H / 16);
+      for (let y = 0; y <= H; y++) { const x = cx + (tx - cx) * y / H, k = H > 7 ? 1 : 0; s.p(x - k, base - y, '#7a5a86', 1 + k * 2); s.p(x - k, base - y, '#d9b7dc'); }
+      const h = Math.max(2, Math.round(R * .85));
+      for (let y = 0; y <= h; y++) {
+        const r = Math.round(R * Math.sqrt(1 - (y / (h + .6)) ** 2));
+        for (let x = -r; x <= r; x++) {
+          const l = -x / (R + 1) + y / h * .6;
+          const c = l > .75 ? '#ffb3dc' : l > 0 ? '#ff3fa4' : l > -.5 ? '#c81f84' : '#7d1263';
+          ((ripe && l > .1 && l < .75) || y === 0) ? s.g(tx + x, top - y, c) : s.p(tx + x, top - y, c);
+        }
+      }
+      for (let x = -R + 1; x < R; x += 2) s.g(tx + x, top + 1, '#ff8fd0');
+      if (R > 3) { s.g(tx - 2, top - h + 2, '#fff0fa', 2, 1); s.g(tx + 2, top - 1, '#ffd3ec', 2, 2); s.g(tx - R + 2, top - 1, '#ffd3ec'); }
+    };
+    if (g > .55) cap(OX + 8, OY, Math.round(5 * g), Math.round(3.4 * g));
+    cap(OX, OY - 1, Math.round(3 + 13 * g), Math.round(2 + 6 * g));
+    if (g > .3) cap(OX - 7, OY + 1, Math.round(1 + 6 * g), Math.round(1 + 3.2 * g));
+  },
+  // Fougère fibre : frondes arquées, points de données au bout
+  (s, g, w, ripe) => {
+    const F = [[-12, 12], [12, 11], [-8, 19], [8, 18], [0, 23]];
+    F.slice(0, 2 + Math.round(g * 3)).forEach(([dx, h], n) => {
+      const c = curve(OX, OY, OX + dx * g + w, OY - 2 - h * g, .15);
+      c.forEach(([x, y, t], i) => {
+        s.p(x, y, t < .5 ? '#1f5a1d' : '#3f8f2a');
+        if (i % 2 === 0 && t > .25) {
+          const L = Math.max(1, Math.round((1 - t) * 4 * g + 1));
+          for (let k = 1; k <= L; k++) {
+            const col = k === L ? '#9dff4a' : '#4fae33';
+            for (const sd of [-1, 1]) (k === L && (ripe || (i + n * 2) % 6 === 0)) ? s.g(x + sd * k, y + k * .5, col) : s.p(x + sd * k, y + k * .5, col);
+          }
+        }
+      });
+      const [x, y] = c[c.length - 1]; s.g(x, y, '#e9ffc4'); if (ripe) s.g(x, y - 1, '#9dff4a', 1, 1);
+    });
+  },
+  // Cactus Tesla : colonne à nervures électriques
+  (s, g, w, ripe) => {
+    const col = (cx, base, H, r) => {
+      for (let y = 0; y < H; y++) {
+        const R = y > H - 2 ? r - 1 : r;
+        for (let x = -R; x <= R; x++) s.p(cx + x, base - y, x < -R * .3 ? '#5fc7a0' : x < R * .5 ? '#2c8a74' : '#15504e');
+        if (y % 3 === 1 && y < H - 1) { s.g(cx, base - y, '#ffd23f'); if (r > 2) s.g(cx + (y % 2 ? -2 : 2), base - y, ripe ? '#ffd23f' : '#c78a1e'); }
+      }
+      s.g(cx, base - H, '#fff4b8');
+    };
+    const H = Math.round(4 + 18 * g);
+    if (g > .45) { const a = Math.round(7 * g); s.p(OX + 3, OY - 7, '#2c8a74', 5, 2); col(OX + 8, OY - 7, a, 1); }
+    if (g > .7) { s.p(OX - 7, OY - 10, '#5fc7a0', 5, 2); col(OX - 7, OY - 10, Math.round(6 * g), 1); }
+    col(OX, OY, H, Math.round(1.5 + 2 * g));
+    if (ripe) { const t = OY - H; s.g(OX - 2, t - 2, '#ffd23f'); s.g(OX + 2, t - 2, '#ffd23f'); s.g(OX, t - 4, '#fff4b8', 1, 3); s.g(OX - 1, t - 1, '#ffd23f', 3, 1); }
+  },
+  // Lotus plasma : couronnes de pétales autour d'un coeur
+  (s, g, w, ripe) => {
+    s.p(OX - Math.round(10 * g) - 1, OY, '#1c5a63', Math.round(20 * g) + 3, 2); s.p(OX - Math.round(8 * g), OY - 1, '#2f8a86', Math.round(16 * g) + 1);
+    const cy = OY - 2, petal = (ang, len, wd, d, m, l) => {
+      const dx = Math.cos(ang), dy = Math.sin(ang);
+      for (let i = 0; i <= len; i++) {
+        const t = i / len, r = wd * Math.sin(Math.PI * Math.min(1, t * .85 + .12));
+        for (let k = -r; k <= r; k += .5) { const x = OX + dx * i - dy * k * .9 + w * i / 20, y = cy - dy * i - dx * k * .6; (t > .8 && ripe) ? s.g(x, y, l) : s.p(x, y, t > .8 ? l : k < 0 ? m : d); }
+      }
+    };
+    const L = 3 + 11 * g, W = .8 + 1.9 * g;
+    for (const a of [.12, .88]) petal(Math.PI * a, L, W, '#2c1c7a', '#4b34b8', '#a892ff');
+    for (const a of [.27, .73]) petal(Math.PI * a, L * 1.1, W, '#3a249a', '#6a4be0', '#c9baff');
+    if (g > .3) { petal(Math.PI * .5, L * 1.2, W, '#4a30b8', '#7d5cf5', '#e0d6ff'); for (const a of [.38, .62]) petal(Math.PI * a, L * .8, W * .9, '#5a3cd0', '#9a7bff', '#efe9ff'); }
+    const c = Math.round(1 + 2 * g); for (let y = 0; y <= c; y++) s.g(OX - c + y, cy - y, y > c / 2 ? '#ffffff' : '#ff9df0', (c - y) * 2 + 1);
+    if (ripe) { s.g(OX, cy - 8, '#ffd9fb', 1, 3); s.g(OX - 3, cy - 6, '#ff9df0'); s.g(OX + 3, cy - 6, '#ff9df0'); }
+  },
+  // Arbre-étoile : tronc noueux, houppier de braises
+  (s, g, w, ripe) => {
+    const H = Math.round(5 + 14 * g), r = rng(7);
+    for (let y = 0; y <= H; y++) { const k = y < 2 ? 2 : g > .5 && y < H * .6 ? 1 : 0, x = OX + Math.sin(y * .45) * g; s.p(x - k, OY - y, '#4a2536', k * 2 + 1); s.p(x - k, OY - y, '#a55f50'); }
+    const T = OY - H, R = Math.round(2 + 6 * g), W = Math.round(w * .7);
+    if (g > .35) { blob(s, OX - R + W, T + 1, Math.round(R * .75), Math.round(R * .6), '#4d1a3c', '#a13450', '#e8694e'); blob(s, OX + R + W, T + 2, Math.round(R * .7), Math.round(R * .55), '#4d1a3c', '#8a2a4a', '#d45a4a'); }
+    blob(s, OX + W, T - Math.round(R * .5), R, Math.round(R * .85), '#5c1e40', '#b83c50', '#ff8a4a');
+    for (let i = 0; i < 4 + 16 * g; i++) {
+      const a = r() * 6.28, d = Math.sqrt(r()), x = OX + W + Math.cos(a) * d * R * 1.5, y = T - 1 + Math.sin(a) * d * R * .8;
+      if (ripe && i % 4 === 0) { s.g(x - 1, y, '#ff8a4a', 3); s.g(x, y - 1, '#ff8a4a', 1, 3); s.g(x, y, '#fffbe0'); } else s.g(x, y, i % 2 ? '#ffc46b' : '#ff8a4a');
+    }
+    if (ripe) { const y = T - R - 3; s.g(OX + W, y - 2, '#ffe9b0', 1, 5); s.g(OX + W - 2, y, '#ffe9b0', 5); s.g(OX + W, y, '#ffffff'); }
+  },
+];
+const STAGES = 7, SWAY = [-1.5, -.7, 0, .7, 1.5];
+const SPR = PLANTS.map((_, k) => Array.from({ length: STAGES }, (_, st) => SWAY.map(w => {
+  const s = new Spr(PW, PH); DRAW[k](s, st === STAGES - 1 ? 1 : .12 + .8 * st / (STAGES - 1), w, st === STAGES - 1); return s;
+})));
+const stageOf = g => g >= 1 ? STAGES - 1 : Math.min(STAGES - 2, Math.floor(g * (STAGES - 1)));
+
+const DRONE = [0, 1].map(f => {
+  const s = new Spr(15, 9);
+  s.p(3, 3, '#8fb3c4', 9, 3); s.p(3, 3, '#e4f6ff', 9); s.p(4, 6, '#48667c', 7); s.p(1, 2, '#48667c', 2); s.p(12, 2, '#48667c', 2);
+  if (f) { s.p(0, 1, '#bfe4f2', 4); s.p(11, 1, '#bfe4f2', 4); } else { s.p(1, 1, '#7fa6b8', 2); s.p(12, 1, '#7fa6b8', 2); }
+  s.g(4, 3, '#ffffff', 7); s.g(6, 5, '#3df5ff', 3); s.g(7, 7, '#ff3fa4');
+  return s;
+});
+
+// Halo de lumière prédessiné par couleur
+const LIGHTS = {};
+function lightSpr(col) {
+  if (LIGHTS[col]) return LIGHTS[col];
+  const c = mk(128, 128), k = c.getContext('2d'), g = k.createRadialGradient(64, 64, 0, 64, 64, 64), [r, v, b] = rgb(col);
+  for (const [o, a] of [[0, 1], [.12, .8], [.3, .42], [.55, .15], [.8, .035], [1, 0]]) g.addColorStop(o, `rgba(${r},${v},${b},${a})`);
+  k.fillStyle = g; k.fillRect(0, 0, 128, 128);
+  return LIGHTS[col] = c;
+}
+
+// Chiffres 3x5 pour les gains flottants
+const GLYPH = Object.fromEntries(Object.entries({ '0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001011001111', '4': '101101111001001', '5': '111100111001111', '6': '111100111101111', '7': '111001010010010', '8': '111101111101111', '9': '111101111001111', '+': '000010111010000', ',': '000000000010100', k: '100101110101101', M: '101111111101101', d: '001001111101111', B: '110101110101110', n: '000110101101101', T: '111010010010010', Q: '111101101111001', a: '000011101101011', i: '010000010010010', x: '000101010101000' }));
+function pixText(k, str, x, y, col) {
+  k.fillStyle = col;
+  for (const ch of str) { const g = GLYPH[ch]; if (g) for (let i = 0; i < 15; i++) if (g[i] === '1') k.fillRect(x + i % 3, y + (i / 3 | 0), 1, 1); x += ch === ' ' ? 2 : 4; }
+}
+
+// Icônes 8x8, une ligne = un octet
+const ICONS = { terrasse: 'ff9999ffff9999ff', engrais: '10183c7e7e7e3c00', nutri: '183c7e183c7e1818', reflet: '185a3cffff3c5a18', prisme: '18182424424281ff', drone: 'c3c3187e7e182442', rotor: 'c3e73c18183ce7c3', main: '1818185a7e7e3c3c', batterie: '3c7e427e427e427e', luciole: '4224187edb183c18', seve: '081c3e7f77633e1c', racine: '18183c5a9999a581', eclair: '0c18307e0c183020', mutation: 'c3663c183c66c366', memoire: '5aff42dbdb42ff5a', halo: '3c4299a5a599423c', lampe: '3c7e7e7e3c183c18', arrache: 'c3e77e3c3c7ee7c3', son: '08186c6d6d6c1808', muet: '0818686a646a1808', reglage: '18db7e66667edb18', surcharge: '1c38707e0e1c3860' };
+const icon = n => { let r = ''; for (let y = 0; y < 8; y++) { const b = parseInt(ICONS[n].substr(y * 2, 2), 16); for (let x = 0; x < 8; x++) if (b >> (7 - x) & 1) r += `M${x} ${y}h1v1h-1z`; } return `<svg viewBox="0 0 8 8" aria-hidden="true"><path d="${r}"/></svg>`; };
