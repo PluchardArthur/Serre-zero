@@ -73,7 +73,9 @@ function paintFace(r, D, L, z, w, h, o) {
     const v = r(), word = pick(WORDS), n = [...word].length, left = r() < .5;
     if (o.free && v < .22 && w > 20) { // écran géant, avec son cadre
       const sw = Math.min(w - 4, 34), sh = 20 + (r() * 10 | 0), x = X + 2 + (r() * (w - 3 - sw) | 0); solid(x - 1, (y | 0) - 1, sw + 2, sh + 2, '#05070d');
-      if (r() < on + .15) { const col = pick(NEON), v = { x, y: y | 0, w: sw, h: sh, col, col2: pick(NEON), kind: r() * 4 | 0, ph: r() * 9 }; out.screens.push(v); out.signs.push(v); halo(x + sw / 2, y + sh / 2, 34, col, .3); } y += sh + 6;
+      if (r() < on + .15) { const col = pick(NEON), v = { x, y: y | 0, w: sw, h: sh, col, col2: pick(NEON), kind: r() * 4 | 0, ph: r() * 9 }; out.screens.push(v); out.signs.push(v); halo(x + sw / 2, y + sh / 2, 34, col, .3); }
+      else { k.fillStyle = mix(c, '#05070d', .45); k.fillRect(x, y | 0, sw, sh); k.fillStyle = hi; k.fillRect(x - 1, (y | 0) - 1, sw + 2, 1); k.fillStyle = lo; for (let j = 2; j < sh; j += 3) k.fillRect(x, (y | 0) + j, sw, 1); k.fillStyle = mix(c, wc, .22); kana(k, 'ゼ', x + (sw >> 1) - 5, (y | 0) + (sh >> 1) - 5, 2); e.fillStyle = '#ff3b4e'; e.fillRect(x + sw - 3, (y | 0) + sh - 3, 1, 1); } // en veille
+      y += sh + 6;
     } else if (v < .34 && n * 6 + 5 < w) { sign(X + (w - n * 6 - 3 >> 1), y | 0, word, true, false); y += 13; }
     else if (z === 2 && v < .6 && w > 20) { sign(left ? X + 2 : X + w - 15, y | 0, word, false, true); y += n * 12 + 7; }
     else if (v < .9) { const p = z === 2 ? 4 : 2; sign(left ? X - p : X + w - 9 + p, y | 0, word, false, false); y += n * 6 + 6; }
