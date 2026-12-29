@@ -1,0 +1,32 @@
+// Sauvegardes par code court. Base D1 liée sous le nom DB, table saves(code, data, t).
+// Le code sert de clé : qui le connaît peut reprendre et écraser la partie.
+const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // sans 0/O ni 1/I/L
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+const tidy = c => { c = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return c.length === 8 && [...c].every(x => ABC.includes(x)) ? c : null; };
+function fresh() { let c = ''; while (c.length < 8) for (const b of crypto.getRandomValues(new Uint8Array(12))) if (b < 248 && c.length < 8) c += ABC[b % 31]; return c; }
+
+export async function onRequestGet({ request, env }) {
+  const code = tidy(new URL(request.url).searchParams.get('code'));
+  if (!code) return json({ error: 'code' }, 400);
+  const row = await env.DB.prepare('SELECT data, t FROM saves WHERE code = ?').bind(code).first();
+  return row ? json({ code, data: row.data, t: row.t }) : json({ error: 'inconnu' }, 404);
+}
+
+export async function onRequestPost({ request, env }) {
+  if (request.headers.get('origin') !== new URL(request.url).origin) return json({ error: 'origine' }, 403);
+  const text = await request.text();
+  if (text.length > 9000) return json({ error: 'taille' }, 413);
+  let body, save;
+  try { body = JSON.parse(text); save = JSON.parse(body.data); } catch (e) { return json({ error: 'format' }, 400); }
+  if (!save || !Array.isArray(save.grid) || save.grid.length !== 36) return json({ error: 'format' }, 400);
+  const t = Date.now(), old = tidy(body.code);
+  if (old) {
+    const r = await env.DB.prepare('UPDATE saves SET data = ?, t = ? WHERE code = ?').bind(body.data, t, old).run();
+    if (r.meta.changes) return json({ code: old, t });
+  }
+  for (let i = 0; i < 4; i++) {
+    const code = fresh(), r = await env.DB.prepare('INSERT OR IGNORE INTO saves (code, data, t) VALUES (?, ?, ?)').bind(code, body.data, t).run();
+    if (r.meta.changes) return json({ code, t });
+  }
+  return json({ error: 'réessaie' }, 503);
+}

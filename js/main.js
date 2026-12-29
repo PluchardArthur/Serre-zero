@@ -29,36 +29,72 @@ function back(sec) {
 
 /* ---------- Boîtes de dialogue ---------- */
 function dialog(title, html) { const d = $('dlg'); d.innerHTML = `<h2>${title}</h2>${html}`; d.querySelectorAll('[data-close]').forEach(b => b.onclick = () => d.close()); if (!d.open) d.showModal(); return d; }
-function settings() {
-  const d = dialog('Réglages', `<p>La partie s’enregistre toute seule. Copie ce code pour la garder ailleurs, ou colles-en un pour la reprendre.</p>
-    <textarea id="code" aria-label="Code de sauvegarde" spellcheck="false"></textarea>
-    <div class="row"><button id="cCopy">Copier</button><button id="cLoad">Charger ce code</button></div><p id="cMsg" role="status" style="min-height:1.4em;margin-top:8px"></p>
-    <div class="row"><button class="go" data-close>Fermer</button><button class="bad" id="cReset">Tout effacer</button></div>`);
-  const say = t => { d.querySelector('#cMsg').textContent = t; }, code = d.querySelector('#code'); code.value = btoa(JSON.stringify(S));
-  d.querySelector('#cCopy').onclick = () => { navigator.clipboard.writeText(code.value).then(() => say('Code copié.'), () => { code.select(); say('Copie refusée : sélectionne le code et copie-le à la main.'); }); };
-  d.querySelector('#cLoad').onclick = () => { let o = null; try { o = cleanState(JSON.parse(atob(code.value.trim()))); } catch (e) { } if (!o) return say('Ce code n’est pas lisible.'); o.t = Date.now(); S = o; drones = []; save(true); refresh(true); d.close(); };
-  let sure = false; d.querySelector('#cReset').onclick = e => { if (!sure) { sure = true; e.target.textContent = 'Oui, effacer ma partie'; return; } wiped = true; S = newState(); drones = []; tool = 0; save(true); refresh(true); d.close(); };
+// Sauvegarde par code. Sur le site : code court, gardé par le serveur. Ailleurs : code long qui contient toute la partie.
+const CODE = KEY + '-code', SITE = 'serre-zero.pages.dev', online = location.hostname === SITE || location.hostname.endsWith('.' + SITE);
+const mem = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } return null; };
+const pretty = c => c.slice(0, 4) + '-' + c.slice(4), longCode = () => btoa(JSON.stringify(S));
+async function api(opt, qs = '') { const c = new AbortController(), t = setTimeout(() => c.abort(), 12000); try { const r = await fetch('/api/save' + qs, { ...opt, signal: c.signal }); return { ok: r.ok, status: r.status, ...await r.json() }; } finally { clearTimeout(t); } }
+function savePanel() {
+  const d = dialog('Sauvegarde', `<p>Ta partie s’enregistre toute seule sur cet appareil. ${online ? 'Crée un code pour la mettre à l’abri et la reprendre ailleurs.' : `Ce code contient toute ta partie. Colle-le ici ou sur ${SITE} pour la reprendre.`}</p>
+    ${online ? '<output id="cBig"></output><div class="row"><button class="go" id="cSave"></button><button id="cCopy">Copier le code</button></div>' : '<textarea id="cLong" readonly aria-label="Ton code de sauvegarde"></textarea><div class="row"><button class="go" id="cCopy">Copier le code</button></div>'}
+    <p id="cMsg" role="status"></p>
+    <label for="cIn">Reprendre une partie avec un code</label><div class="row in"><input id="cIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${online ? 'K7PM-3XQD' : 'Colle ton code'}"><button id="cLoad">Reprendre</button></div>
+    <div class="row end"><button data-close>Fermer</button><button class="bad" id="cReset">Tout effacer</button></div>`);
+  const $$ = q => d.querySelector(q), say = (t, bad) => { $$('#cMsg').textContent = t; $$('#cMsg').className = bad ? 'bad' : ''; };
+  const show = () => { if (!online) { $$('#cLong').value = longCode(); return; } const c = mem(CODE); $$('#cBig').textContent = c ? pretty(c) : ''; $$('#cBig').hidden = $$('#cCopy').hidden = !c; $$('#cSave').textContent = c ? 'Enregistrer maintenant' : 'Créer mon code'; };
+  show();
+  if (online) {
+    if (mem(CODE + '-t')) say('Dernier enregistrement : ' + new Date(+mem(CODE + '-t')).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }));
+    $$('#cSave').onclick = async e => {
+      const b = e.target; b.disabled = true; say('Enregistrement…'); save();
+      try {
+        const old = mem(CODE), r = await api({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: old, data: JSON.stringify(S) }) });
+        if (!r.ok) throw r; mem(CODE, r.code); mem(CODE + '-t', String(r.t)); show(); Snd.buy();
+        say(old === r.code ? 'Partie enregistrée. Ton code reste le même.' : 'Partie enregistrée. Note bien ce code : c’est la seule clé de ta partie.');
+      } catch (x) { say('L’enregistrement a échoué. Vérifie ta connexion et réessaie.', true); }
+      b.disabled = false;
+    };
+  }
+  $$('#cCopy').onclick = () => { const c = online ? pretty(mem(CODE)) : longCode(); if (!online) $$('#cLong').value = c; navigator.clipboard.writeText(c).then(() => say('Code copié.'), () => { if (!online) $$('#cLong').select(); say('Copie refusée par le navigateur : sélectionne le code et copie-le à la main.', true); }); };
+  let ready = null; const load = $$('#cLoad'), inp = $$('#cIn');
+  inp.oninput = () => { ready = null; load.textContent = 'Reprendre'; };
+  inp.onkeydown = e => { if (e.key === 'Enter') load.click(); };
+  load.onclick = async () => {
+    if (ready) { S = ready.s; S.t = Date.now(); drones = []; hist = []; tool = 0; Snd.on = S.snd; if (ready.code) { mem(CODE, ready.code); mem(CODE + '-t', String(ready.t)); } save(true); refresh(); d.close(); tell('Partie reprise', 'goal'); if (ready.away) back(ready.away); return; }
+    const raw = inp.value.trim(), short = raw.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!raw) return inp.focus();
+    let s = null, code = null, t = 0;
+    if (short.length === 8 && raw.length < 14) {
+      if (!online) return say(`Les codes courts marchent sur ${SITE}.`, true);
+      load.disabled = true; say('Recherche…');
+      try { const r = await api({}, '?code=' + short); if (r.ok) { s = cleanState(JSON.parse(r.data)); code = r.code; t = r.t; } else if (r.status !== 404 && r.status !== 400) throw r; } catch (x) { load.disabled = false; return say('Impossible de joindre le serveur. Réessaie dans un instant.', true); }
+      load.disabled = false;
+      if (!s) return say('Aucune partie avec ce code. Vérifie les lettres.', true);
+    } else { try { s = cleanState(JSON.parse(atob(raw.replace(/\s/g, '')))); } catch (e) { } if (!s) return say('Ce code n’est pas lisible.', true); }
+    ready = { s, code, t, away: (Date.now() - s.t) / 1000 }; load.textContent = 'Oui, remplacer';
+    say(`Partie trouvée : ${DISTRICTS[s.district % DISTRICTS.length].name}, ${fmt(s.lm)} lumens. Elle remplacera celle en cours.`);
+  };
+  let sure = false; $$('#cReset').onclick = e => { if (!sure) { sure = true; e.target.textContent = 'Oui, effacer ma partie'; return; } wiped = true; S = newState(); drones = []; hist = []; tool = 0; mem(CODE, null); mem(CODE + '-t', null); save(true); refresh(); d.close(); };
 }
 
 /* ---------- Dock ---------- */
 const TOOLS = { lampe: ['Lampe', '#fff4c9', 'Les drones la laissent mûre'], arrache: ['Arracher', '#ff7a9a', 'Rend la moitié du prix'] };
 const ui = { seeds: [], ups: {}, labs: {} };
 function build() {
-  const G = $('graines');
+  const G = $('strip');
   PLANTS.forEach((P, k) => {
     const b = document.createElement('button'); b.className = 'seed'; b.style.setProperty('--c', P.col); b.innerHTML = '<canvas width="30" height="33"></canvas><span></span><small></small>';
     const c = b.firstChild.getContext('2d'), s = SPR[k][STAGES - 1][2]; c.drawImage(s.A, 0, -7);
     b.onclick = () => { if (S.seen <= k) { tell(`Se débloque à ${fmt(P.cost * .35)} lumens produits dans ce quartier`); return; } pick(k); tell(`${P.name} : ${P.info.toLowerCase()} · ${fmt(P.val)} lm toutes les ${P.time} s`); };
     G.append(b); ui.seeds.push(b);
   });
-  for (const t in TOOLS) { const b = document.createElement('button'); b.className = 'seed'; b.dataset.tool = t; b.style.setProperty('--c', TOOLS[t][1]); b.innerHTML = `${icon(t)}<span>${TOOLS[t][0]}</span><small>outil</small>`; b.onclick = () => { pick(t); tell(t === 'lampe' ? 'Touche une plante : elle restera mûre et éclairera à fond' : 'Touche une plante pour la retirer. Tu récupères la moitié de son prix'); }; G.append(b); }
+  for (const t in TOOLS) { const b = document.createElement('button'); b.className = 'tool'; b.dataset.tool = t; b.style.setProperty('--c', TOOLS[t][1]); b.innerHTML = `${icon(t)}<span>${TOOLS[t][0]}</span>`; b.onclick = () => { pick(t); tell(t === 'lampe' ? 'Touche une plante : elle restera mûre et éclairera à fond' : 'Touche une plante pour la retirer. Tu récupères la moitié de son prix'); }; $('tools').append(b); }
   const row = (box, k, o, fn) => { const b = document.createElement('button'); b.className = 'up'; b.innerHTML = `${icon(k)}<strong>${o.name}<i></i></strong><small>${o.info}</small><em></em>`; b.onclick = fn; box.append(b); return b; };
   for (const k in UPGRADES) ui.ups[k] = row($('atelier'), k, UPGRADES[k], () => { if (buyUp(S, k)) { Snd.buy(); refresh(true); save(); } else Snd.no(); });
   const L = $('labo'); L.innerHTML = '<div class="surge"><p id="sTxt"></p><button class="big" id="sGo"></button></div><p class="mut" id="mTxt"></p>';
   $('sGo').onclick = askSurge;
   for (const k in LAB) ui.labs[k] = row(L, k, LAB[k], () => { if (buyLab(S, k)) { Snd.buy(); refresh(true); save(true); } else Snd.no(); });
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => { document.querySelectorAll('nav button').forEach(o => { o.setAttribute('aria-pressed', o === b); $(o.dataset.tab).hidden = o !== b; }); refresh(true); });
-  $('bSnd').onclick = () => { S.snd = Snd.on = !Snd.on; Snd.wake(); Snd.tick(); refresh(true); }; $('bSet').onclick = settings; $('bSet').innerHTML = icon('reglage');
+  $('bSnd').onclick = () => { S.snd = Snd.on = !Snd.on; Snd.wake(); Snd.tick(); refresh(true); }; $('bSet').onclick = savePanel; $('bSet').innerHTML = icon('disque') + 'Sauvegarde';
 }
 function pick(t) { tool = t; Snd.tick(); refresh(true); }
 const set = (el, t) => { if (el.textContent !== t) el.textContent = t; };
@@ -72,6 +108,7 @@ function refresh() {
     set(b.children[1], lock ? 'Inconnue' : PLANTS[k].name); set(b.children[2], lock ? 'dès ' + fmt(PLANTS[k].cost * .35) : fmt(c));
   });
   document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', tool === b.dataset.tool));
+  if (ui.seen !== undefined && S.seen > ui.seen) { const b = ui.seeds[S.seen - 1]; $('strip').scrollTo({ left: b.offsetLeft - $('strip').clientWidth + b.offsetWidth + 8, behavior: calm ? 'auto' : 'smooth' }); } ui.seen = S.seen;
   let any = false, anyL = false;
   for (const k in ui.ups) { const b = ui.ups[k], c = upCost(S, k), n = lvl(S, k); b.disabled = c > S.lm; any = any || c <= S.lm; set(b.querySelector('i'), n ? 'niv. ' + n : ''); set(b.querySelector('em'), c === Infinity ? 'Max' : fmt(c)); }
   for (const k in ui.labs) { const b = ui.labs[k], c = labCost(S, k), n = lab(S, k); b.disabled = c > S.mut; anyL = anyL || c <= S.mut; set(b.querySelector('i'), n ? 'niv. ' + n : ''); set(b.querySelector('em'), c === Infinity ? 'Max' : c + (c > 1 ? ' graines' : ' graine')); }
@@ -110,7 +147,7 @@ function onHarvest(i, r, auto) {
 let drag = -1;
 function touch(i, first) {
   if (i < 0 || surging) return;
-  if (!isOpen(S, i)) { if (first) tell('Case fermée : agrandis la terrasse dans l’Atelier'); return; }
+  if (!isOpen(S, i)) return;
   const p = S.grid[i];
   if (tool === 'arrache') { if (p) { const b = pull(S, i); floatText(i, '+' + fmt(b).replace(' ', ''), '#ff9fce'); burst(i, '#ff7a9a', 8); Snd.tone(300, .15, .06, 'triangle', 120); } return; }
   if (tool === 'lampe') { if (p) { p.lamp = !p.lamp; Snd.tone(p.lamp ? 700 : 400, .15, .05, 'sine'); if (first) info(i); } else if (first) tell('Touche une plante pour en faire une lampe'); return; }
@@ -151,7 +188,7 @@ function frame(now) {
   const dt = Math.min(gap, .1);
   if (surging) playSurge(dt);
   if (R.fly) { R.fly.t += dt; R.fly.x += dt * R.fly.v; R.fly.y = R.fly.y0 + Math.sin(R.fly.t * 1.6) * 14; if (R.fly.x < -20 || R.fly.x > R.W + 20) R.fly = null; }
-  else if (S.harv > 15 && (flyIn -= dt) < 0) { flyIn = (60 + Math.random() * 60) / (1 + .3 * lvl(S, 'luciole')); const l = Math.random() < .5; R.fly = { x: l ? -10 : R.W + 10, y: 0, y0: R.gy + 10 + Math.random() * 60, v: (l ? 1 : -1) * (R.W / 11), t: 0 }; }
+  else if (S.harv > 15 && (flyIn -= dt) < 0) { flyIn = (60 + Math.random() * 60) / (1 + .3 * lvl(S, 'luciole')); const l = Math.random() < .5; R.fly = { x: l ? -10 : R.W + 10, y: 0, y0: R.by + 6 + Math.random() * 45, v: (l ? 1 : -1) * (R.W / 11), t: 0 }; }
   draw(S, drones, dt);
   if ((uiT += gap) > .2) { uiT = 0; goals(); hist.push([now, S.all]); while (hist.length > 60) hist.shift(); refresh(); }
   if ((saveT += gap) > 10) { saveT = 0; save(); } if ((farT += gap) > 60) { farT = 0; save(true); }

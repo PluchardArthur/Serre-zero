@@ -2,25 +2,30 @@
 // Lumière = nuit + halos colorés, multipliée sur la matière ; le bloom est ajouté à la fin en pleine résolution.
 const CW = 25, CH = 21;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const R = { W: 0, H: 0, sc: 1, gx: 0, gy: 0, hz: 0, key: '', time: 0, parts: [], floats: [], arcs: [], waves: [], ptr: null, info: -1, infoT: 0, fly: null, flash: 0, dark: 0 };
+const R = { lv: 0, n: 3, W: 0, H: 0, sc: 1, gx: 0, gy: 0, hz: 0, key: '', time: 0, parts: [], floats: [], arcs: [], waves: [], ptr: null, info: -1, infoT: 0, fly: null, flash: 0, dark: 0 };
 let view, vk;
 const buf = {}; // calques basse résolution
 const LAYERS = ['bg', 'bgE', 'st', 'stE', 'fg', 'msk', 'pl', 'lit', 'em', 'out', 'b1', 'b2', 'b3'];
 
 function initView(c) { view = c; vk = c.getContext('2d', { alpha: false }); new ResizeObserver(resize).observe(c.parentElement); resize(); }
+// La serre grandit avec la terrasse (3 à 6 cases) et la caméra recule d'autant.
+// bx, by : coin de la partie ouverte ; gx, gy : coin de la case 0, qui peut être hors de la serre.
 function resize() {
   const b = view.parentElement.getBoundingClientRect(), dpr = Math.min(3, devicePixelRatio || 1);
-  const w = Math.max(1, Math.round(b.width * dpr)), h = Math.max(1, Math.round(b.height * dpr));
-  if (w === view.width && h === view.height && R.W) return;
-  view.width = w; view.height = h;
-  R.sc = Math.max(1, Math.floor(Math.min(w / 214, h / 232)));
+  const w = Math.max(1, Math.round(b.width * dpr)), h = Math.max(1, Math.round(b.height * dpr)), key = [w, h, R.lv].join();
+  if (key === R.size) return;
+  R.size = key; const [o, z] = AREA[R.lv], n = R.n = z - o + 1;
+  if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
+  R.sc = Math.max(1, Math.floor(Math.min(w / (CW * n + 26), h / (CH * n + 66), (dpr < 1.5 ? 76 : 70) * dpr / CW)));
   R.dpr = dpr; R.W = Math.ceil(w / R.sc); R.H = Math.ceil(h / R.sc);
-  for (const n of LAYERS) { const d = n === 'b1' ? 2 : n === 'b2' ? 4 : n === 'b3' ? 8 : 1; const c = mk(Math.ceil(R.W / d), Math.ceil(R.H / d)); buf[n] = c.getContext('2d'); }
-  R.gx = Math.floor((R.W - CW * N) / 2);
-  R.gy = R.H - CH * N - Math.max(12, Math.min(44, Math.floor((R.H - 205) * .25) + 12));
-  R.hz = R.gy - 14; R.key = '';
+  for (const k of LAYERS) { const d = k === 'b1' ? 2 : k === 'b2' ? 4 : k === 'b3' ? 8 : 1; const c = mk(Math.ceil(R.W / d), Math.ceil(R.H / d)); buf[k] = c.getContext('2d'); }
+  R.bx = Math.floor((R.W - CW * n) / 2);
+  R.by = R.H - CH * n - Math.max(11, Math.min(50, Math.floor((R.H - CH * n - 66) * .28) + 11));
+  R.gx = R.bx - o * CW; R.gy = R.by - o * CH;
+  R.edge = R.W - CW * n < 60 ? 12 : 19;
+  R.hz = R.by - 14; R.key = ''; R.parts = []; R.floats = []; R.arcs = []; R.waves = []; R.ptr = null;
 }
-const roofX = () => [R.gx - 19, R.gx + CW * N + 18]; // bords du toit
+const roofX = () => [R.bx - R.edge, R.bx + CW * R.n + R.edge - 1]; // bords du toit
 const cellXY = i => [R.gx + (i % N) * CW + 12, R.gy + ((i / N) | 0) * CH + 14]; // pied de la plante
 function cellAt(px, py) {
   const x = Math.floor((px * R.dpr / R.sc - R.gx) / CW), y = Math.floor((py * R.dpr / R.sc - R.gy) / CH);
@@ -29,15 +34,15 @@ function cellAt(px, py) {
 
 /* ---------- Décor : le toit et la serre ---------- */
 function drawRoof(s) {
-  const k = buf.st, e = buf.stE, { W, H, gx, gy, hz } = R, r = rng(5), D = DISTRICTS[s.district % DISTRICTS.length], L = lit(s), GW = CW * N, x0 = gx - 7, x1 = gx + GW + 6;
+  const k = buf.st, e = buf.stE, { W, H, bx: gx, by: gy, hz, n } = R, r = rng(5), D = DISTRICTS[s.district % DISTRICTS.length], L = lit(s), GW = CW * n, x0 = gx - 7, x1 = gx + GW + 6;
   k.clearRect(0, 0, W, H); e.clearRect(0, 0, W, H);
-  const [a0, a1] = roofX(), end = gy + CH * N + 9, RW = a1 - a0;
+  const [a0, a1] = roofX(), end = gy + CH * n + 9, RW = a1 - a0;
   // dalles mouillées
   for (let y = hz; y < end; y++) { k.fillStyle = mix('#5b7488', '#7d95a6', (y - hz) / (end - hz)); k.fillRect(a0, y, RW, 1); }
   for (let y = hz + 6, g = 9; y < end; y += g, g += 2) { k.fillStyle = '#4a6072'; k.fillRect(a0, y, RW, 1); k.fillStyle = '#8ba3b3'; k.fillRect(a0, y + 1, RW, 1); }
   for (let i = 0; i < RW * (end - hz) / 45; i++) { k.fillStyle = r() > .5 ? '#8fa8b8' : '#4a6072'; k.fillRect(a0 + r() * RW | 0, hz + r() * (end - hz) | 0, 1, 1); }
   // reflets d'enseignes sur le sol mouillé
-  for (let i = 0; i < 16; i++) { const lf = i % 2, X = (lf ? a0 + 2 : x1 + 5) + r() * 8 | 0, Y = hz + 8 + r() * (end - hz - 16) | 0; e.globalAlpha = .12 + .3 * L; e.fillStyle = D.neon[r() * D.neon.length | 0]; for (let j = 0; j < 4 + r() * 5; j++) e.fillRect(X + (r() * 2 | 0), Y + j * 2, 1 + r() * 3 | 0, 1); } e.globalAlpha = 1;
+  for (let i = 0; i < 3 * n; i++) { const lf = i % 2, X = (lf ? a0 + 2 : x1 + 5) + r() * (R.edge - 11) | 0, Y = hz + 8 + r() * (end - hz - 16) | 0; e.globalAlpha = .12 + .3 * L; e.fillStyle = D.neon[r() * D.neon.length | 0]; for (let j = 0; j < 4 + r() * 5; j++) e.fillRect(X + (r() * 2 | 0), Y + j * 2, 1 + r() * 3 | 0, 1); } e.globalAlpha = 1;
   // parapet sur les quatre côtés
   const wall = (x, y, w, h) => { k.fillStyle = '#54697b'; k.fillRect(x, y, w, h); k.fillStyle = '#a3b8c5'; k.fillRect(x, y, w, w > h ? 2 : h); if (h > w) { k.fillStyle = '#6d8496'; k.fillRect(x + 1, y, w - 1, h); } };
   wall(a0, hz - 3, RW, 6); wall(a0 - 2, hz - 3, 3, end - hz + 6); wall(a1 - 1, hz - 3, 3, end - hz + 6);
@@ -46,21 +51,18 @@ function drawRoof(s) {
   for (let y = end + 6; y < H; y += 7) for (let x = a0 + 4; x < a1 - 6; x += 9) { k.fillStyle = '#1b2936'; k.fillRect(x, y, 6, 4); if (r() < .2 + .5 * L) { e.globalAlpha = .75; e.fillStyle = D.win[r() * 3 | 0]; e.fillRect(x, y, 6, 4); e.globalAlpha = 1; k.fillStyle = '#3a4c5e'; } }
   if (H - end > 13) { const w = 27, X = (W - w) / 2 | 0, Y = end + 3; e.clearRect(X - 2, Y - 1, w + 4, 16); k.fillStyle = '#0a1018'; k.fillRect(X - 2, Y - 1, w + 4, 16); e.fillStyle = '#ff3fa4'; for (const y of [Y - 1, Y + 14]) e.fillRect(X - 2, y, w + 4, 1); e.fillStyle = '#e8ffff'; kana(e, 'ゼ', X + 2, Y + 2, 2); kana(e, 'ロ', X + 15, Y + 2, 2); }
   // antenne et climatiseurs sur les bords
-  for (const [X, Y] of [[a0 + 2, hz + 9], [x1 + 4, hz + 34], [a0 + 2, hz + 88]]) { k.fillStyle = 'rgba(0,8,16,.45)'; k.fillRect(X, Y + 9, 11, 2); k.fillStyle = '#7f96a6'; k.fillRect(X, Y, 9, 9); k.fillStyle = '#b7cad6'; k.fillRect(X, Y, 9, 1); k.fillStyle = '#35495a'; for (let j = 3; j < 8; j += 2) k.fillRect(X + 1, Y + j, 7, 1); e.fillStyle = '#ffb45e'; e.fillRect(X + 7, Y + 1, 1, 1); }
+  if (R.edge > 12) for (const [X, Y] of [[a0 + 2, hz + 9], [x1 + 4, hz + 34], ...(n > 4 ? [[a0 + 2, hz + 88]] : [])]) { k.fillStyle = 'rgba(0,8,16,.45)'; k.fillRect(X, Y + 9, 11, 2); k.fillStyle = '#7f96a6'; k.fillRect(X, Y, 9, 9); k.fillStyle = '#b7cad6'; k.fillRect(X, Y, 9, 1); k.fillStyle = '#35495a'; for (let j = 3; j < 8; j += 2) k.fillRect(X + 1, Y + j, 7, 1); e.fillStyle = '#ffb45e'; e.fillRect(X + 7, Y + 1, 1, 1); }
   // estrade
-  k.fillStyle = 'rgba(0,6,14,.5)'; k.fillRect(x0 - 2, gy + 6, x1 - x0 + 7, CH * N);
-  k.fillStyle = '#5a7386'; k.fillRect(x0, gy - 4, x1 - x0, CH * N + 7);
-  k.fillStyle = '#6d8496'; k.fillRect(x0, gy + CH * N + 1, x1 - x0, 1); k.fillStyle = '#26384a'; k.fillRect(x0, gy + CH * N + 2, x1 - x0, 3);
+  k.fillStyle = 'rgba(0,6,14,.5)'; k.fillRect(x0 - 2, gy + 6, x1 - x0 + 7, CH * n);
+  k.fillStyle = '#5a7386'; k.fillRect(x0, gy - 4, x1 - x0, CH * n + 7);
+  k.fillStyle = '#6d8496'; k.fillRect(x0, gy + CH * n + 1, x1 - x0, 1); k.fillStyle = '#26384a'; k.fillRect(x0, gy + CH * n + 2, x1 - x0, 3);
   for (let i = 0; i < N * N; i++) {
-    const x = gx + (i % N) * CW + 1, y = gy + ((i / N) | 0) * CH + 1, w = CW - 2, h = CH - 3;
-    if (isOpen(s, i)) { // cuve d'eau
+    if (!isOpen(s, i)) continue; const x = R.gx + (i % N) * CW + 1, y = R.gy + ((i / N) | 0) * CH + 1, w = CW - 2, h = CH - 3;
+    // cuve d'eau
       k.fillStyle = '#b4c8d4'; k.fillRect(x, y, w, h); k.fillStyle = '#7e95a5'; k.fillRect(x, y + h - 3, w, 3); k.fillStyle = '#54697b'; k.fillRect(x, y + h - 1, w, 1);
       k.fillStyle = '#123444'; k.fillRect(x + 2, y + 2, w - 4, h - 6); k.fillStyle = '#0a2130'; k.fillRect(x + 2, y + 2, w - 4, 2);
       k.fillStyle = '#235a6b'; k.fillRect(x + 5, y + 7, 5, 1); k.fillRect(x + 13, y + 9, 6, 1);
       e.fillStyle = '#1b6f86'; e.fillRect(x + w - 4, y + h - 2, 2, 1);
-    } else { // caillebotis fermé
-      k.fillStyle = '#4f687b'; k.fillRect(x, y, w, h); k.fillStyle = '#34495c'; for (let a = 2; a < w; a += 4) k.fillRect(x + a, y + 1, 1, h - 2); k.fillStyle = '#7890a1'; k.fillRect(x, y, w, 1);
-    }
   }
   // verrière du fond
   const top = Math.max(14, gy - 62), foot = gy - 5, mid = (x0 + x1) / 2, arch = x => Math.round(top + 24 * ((x - mid) / (mid - x0)) ** 2);
@@ -71,7 +73,7 @@ function drawRoof(s) {
   for (let x = x0; x < x1; x++) { const y = arch(x); bar(x, y, 1, 1); k.fillStyle = '#6d8496'; k.fillRect(x, y + 1, 1, 1); }
   bar(x0, top + 38, x1 - x0, 1); bar(x0, foot, x1 - x0, 1); k.fillStyle = '#54697b'; k.fillRect(x0, foot + 1, x1 - x0, 1);
   // montants latéraux
-  for (const x of [x0 - 2, x1]) { bar(x, top + 24, 1, gy + CH * N + 3 - top - 24); k.fillStyle = '#6d8496'; k.fillRect(x + 1, top + 24, 1, gy + CH * N + 3 - top - 24); }
+  for (const x of [x0 - 2, x1]) { bar(x, top + 24, 1, gy + CH * n + 3 - top - 24); k.fillStyle = '#6d8496'; k.fillRect(x + 1, top + 24, 1, gy + CH * n + 3 - top - 24); }
   // guirlande de veilleuses
   for (let x = x0 + 6; x < x1 - 3; x += 12) { e.fillStyle = '#ffdf9e'; e.fillRect(x, arch(x) + 3, 1, 1); k.fillStyle = '#6d8496'; k.fillRect(x, arch(x) + 2, 1, 1); }
 }
@@ -84,6 +86,7 @@ function wave(i, col) { const [x, y] = cellXY(i); R.waves.push({ x, y: y - 4, co
 
 /* ---------- Une image ---------- */
 function draw(s, drones, dt) {
+  if (R.lv !== lvl(s, 'terrasse')) { R.lv = lvl(s, 'terrasse'); resize(); }
   const { W, H, gx, gy, hz } = R; R.time += dt; const T = R.time, L = lit(s), b = buf;
   const key = [W, H, s.district, Math.round(L * 60), lvl(s, 'terrasse')].join();
   if (key !== R.key) { drawCity(s, L); drawRoof(s); R.key = key; }
@@ -101,7 +104,7 @@ function draw(s, drones, dt) {
   if (R.fly) lamp(R.fly.x, R.fly.y, 46, .8, '#ffd23f');
   for (const w of R.waves) lamp(w.x, w.y, 40, w.l * 1.6, w.col);
   for (const g of City.glows) lamp(g.x + g.w / 2, g.y + g.h / 2, 42 + g.h * .5, .34 + .2 * L, g.col); // les enseignes teintent le toit
-  for (let x = gx; x <= gx + CW * N; x += 50) lamp(x, gy - 36, 34, .16, '#ffdf9e');
+  for (let x = R.bx; x <= R.bx + CW * R.n; x += 25) lamp(x, R.by - 36, 34, .16, '#ffdf9e');
 
   // 2. nuit + lumières
   const li = b.lit, night = mix('#2b4660', mix('#486482', D.sky[2], .2), L); li.globalCompositeOperation = 'source-over'; li.fillStyle = night; li.fillRect(0, 0, W, H);

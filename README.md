@@ -22,8 +22,13 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 | `js/render.js` | Toit, serre, lumière, particules |
 | `js/audio.js` | Sons synthétiques |
 | `js/main.js` | Interface, gestes, sauvegarde, boucle |
+| `functions/api/save.js` | Sauvegarde par code court (Cloudflare Pages + D1) |
 
 `node test/sim.js` lance un robot joueur qui mesure le rythme de progression.
+
+## Sauvegarde
+
+La partie est gardée dans le navigateur. Sur le site, le bouton Sauvegarde crée aussi un code court : la partie est alors stockée dans la base D1 `serre-zero-saves`, liée au projet Pages sous le nom `DB`. `node test/save.mjs` teste cette partie.
 
 ## En ligne
 
