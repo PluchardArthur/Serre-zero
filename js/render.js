@@ -2,10 +2,10 @@
 // Lumière = nuit + halos colorés, multipliée sur la matière ; le bloom est ajouté à la fin en pleine résolution.
 const CW = 25, CH = 21;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const R = { lv: 0, n: 3, W: 0, H: 0, sc: 1, gx: 0, gy: 0, hz: 0, key: '', time: 0, parts: [], floats: [], arcs: [], waves: [], ptr: null, info: -1, infoT: 0, fly: null, flash: 0, dark: 0 };
+const R = { lv: 0, n: 3, W: 0, H: 0, sc: 1, gx: 0, gy: 0, hz: 0, key: '', time: 0, parts: [], floats: [], arcs: [], waves: [], ptr: null, info: -1, infoT: 0, fly: null, flash: 0, dark: 0, pulse: 0 };
 let view, vk;
 const buf = {}; // calques basse résolution
-const LAYERS = ['bg', 'bgE', 'st', 'stE', 'fg', 'msk', 'pl', 'lit', 'em', 'far', 'out', 'b1', 'b2', 'b3'];
+const LAYERS = ['bg', 'bgE', 'st', 'stE', 'fg', 'msk', 'pl', 'lit', 'em', 'far', 'sp', 'city', 'out', 'b1', 'b2', 'b3'];
 
 function initView(c) { view = c; vk = c.getContext('2d', { alpha: false }); new ResizeObserver(resize).observe(c.parentElement); resize(); }
 // La serre grandit avec la terrasse (3 à 6 cases) et la caméra recule d'autant.
@@ -16,7 +16,7 @@ function resize() {
   if (key === R.size) return;
   R.size = key; const [o, z] = AREA[R.lv], n = R.n = z - o + 1;
   if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
-  R.sc = Math.max(1, Math.floor(Math.min(w / (CW * n + 26), h / (CH * n + 66), (dpr < 1.5 ? 76 : 70) * dpr / CW)));
+  R.sc = Math.max(1, Math.floor(Math.min(w / (CW * n + 26), h / (CH * n + (w > h ? 84 : 66)), (dpr < 1.5 ? 76 : w > h ? 58 : 70) * dpr / CW)));
   R.dpr = dpr; R.W = Math.ceil(w / R.sc); R.H = Math.ceil(h / R.sc);
   for (const k of LAYERS) { const d = k === 'b1' ? 2 : k === 'b2' ? 4 : k === 'b3' ? 8 : 1; const c = mk(Math.ceil(R.W / d), Math.ceil(R.H / d)); buf[k] = c.getContext('2d'); }
   R.bx = Math.floor((R.W - CW * n) / 2);
@@ -42,14 +42,14 @@ function drawRoof(s) {
   for (let y = hz + 6, g = 9; y < end; y += g, g += 2) { k.fillStyle = '#4a6072'; k.fillRect(a0, y, RW, 1); k.fillStyle = '#8ba3b3'; k.fillRect(a0, y + 1, RW, 1); }
   for (let i = 0; i < RW * (end - hz) / 45; i++) { k.fillStyle = r() > .5 ? '#8fa8b8' : '#4a6072'; k.fillRect(a0 + r() * RW | 0, hz + r() * (end - hz) | 0, 1, 1); }
   // reflets d'enseignes sur le sol mouillé
-  for (let i = 0; i < 3 * n; i++) { const lf = i % 2, X = (lf ? a0 + 2 : x1 + 5) + r() * (R.edge - 11) | 0, Y = hz + 8 + r() * (end - hz - 16) | 0; e.globalAlpha = .12 + .3 * L; e.fillStyle = D.neon[r() * D.neon.length | 0]; for (let j = 0; j < 4 + r() * 5; j++) e.fillRect(X + (r() * 2 | 0), Y + j * 2, 1 + r() * 3 | 0, 1); } e.globalAlpha = 1;
+  for (let i = 0; i < 3 * n; i++) { const lf = i % 2, X = (lf ? a0 + 2 : x1 + 5) + r() * (R.edge - 11) | 0, Y = hz + 8 + r() * (end - hz - 16) | 0; e.globalAlpha = .02 + .42 * L; e.fillStyle = D.neon[r() * D.neon.length | 0]; for (let j = 0; j < 4 + r() * 5; j++) e.fillRect(X + (r() * 2 | 0), Y + j * 2, 1 + r() * 3 | 0, 1); } e.globalAlpha = 1;
   // parapet sur les quatre côtés
   const wall = (x, y, w, h) => { k.fillStyle = '#54697b'; k.fillRect(x, y, w, h); k.fillStyle = '#a3b8c5'; k.fillRect(x, y, w, w > h ? 2 : h); if (h > w) { k.fillStyle = '#6d8496'; k.fillRect(x + 1, y, w - 1, h); } };
   wall(a0, hz - 3, RW, 6); wall(a0 - 2, hz - 3, 3, end - hz + 6); wall(a1 - 1, hz - 3, 3, end - hz + 6);
   // notre immeuble : façade avant, qui plonge vers la rue
   k.fillStyle = '#3a4c5e'; k.fillRect(a0 - 2, end, RW + 4, H - end); wall(a0 - 2, end - 2, RW + 4, 5);
-  for (let y = end + 6; y < H; y += 7) for (let x = a0 + 4; x < a1 - 6; x += 9) { k.fillStyle = '#1b2936'; k.fillRect(x, y, 6, 4); if (r() < .2 + .5 * L) { e.globalAlpha = .75; e.fillStyle = D.win[r() * 3 | 0]; e.fillRect(x, y, 6, 4); e.globalAlpha = 1; k.fillStyle = '#3a4c5e'; } }
-  if (H - end > 13) { const w = 27, X = (W - w) / 2 | 0, Y = end + 3; e.clearRect(X - 2, Y - 1, w + 4, 16); k.fillStyle = '#0a1018'; k.fillRect(X - 2, Y - 1, w + 4, 16); e.fillStyle = '#ff3fa4'; for (const y of [Y - 1, Y + 14]) e.fillRect(X - 2, y, w + 4, 1); e.fillStyle = '#e8ffff'; kana(e, 'ゼ', X + 2, Y + 2, 2); kana(e, 'ロ', X + 15, Y + 2, 2); }
+  for (let y = end + 6; y < H; y += 7) for (let x = a0 + 4; x < a1 - 6; x += 9) { k.fillStyle = '#1b2936'; k.fillRect(x, y, 6, 4); const v = r(), wq = r(); if (v < .02 + .72 * L) { e.globalAlpha = .75; e.fillStyle = D.win[wq * 3 | 0]; e.fillRect(x, y, 6, 4); e.globalAlpha = 1; k.fillStyle = '#3a4c5e'; } }
+  if (H - end > 13) { const w = 27, X = (W - w) / 2 | 0, Y = end + 3; e.clearRect(X - 2, Y - 1, w + 4, 16); k.fillStyle = '#0a1018'; k.fillRect(X - 2, Y - 1, w + 4, 16); const q = L > .03; e.fillStyle = q ? '#ff3fa4' : '#3a1230'; for (const y of [Y - 1, Y + 14]) e.fillRect(X - 2, y, w + 4, 1); e.fillStyle = q ? '#e8ffff' : '#20384a'; kana(e, 'ゼ', X + 2, Y + 2, 2); kana(e, 'ロ', X + 15, Y + 2, 2); }
   // antenne et climatiseurs sur les bords
   if (R.edge > 12) for (const [X, Y] of [[a0 + 2, hz + 9], [x1 + 4, hz + 34], ...(n > 4 ? [[a0 + 2, hz + 88]] : [])]) { k.fillStyle = 'rgba(0,8,16,.45)'; k.fillRect(X, Y + 9, 11, 2); k.fillStyle = '#7f96a6'; k.fillRect(X, Y, 9, 9); k.fillStyle = '#b7cad6'; k.fillRect(X, Y, 9, 1); k.fillStyle = '#35495a'; for (let j = 3; j < 8; j += 2) k.fillRect(X + 1, Y + j, 7, 1); e.fillStyle = '#ffb45e'; e.fillRect(X + 7, Y + 1, 1, 1); }
   // estrade
@@ -87,7 +87,8 @@ function wave(i, col) { const [x, y] = cellXY(i); R.waves.push({ x, y: y - 4, co
 /* ---------- Une image ---------- */
 function draw(s, drones, dt) {
   if (R.lv !== lvl(s, 'terrasse')) { R.lv = lvl(s, 'terrasse'); resize(); }
-  const { W, H, gx, gy, hz } = R; R.time += dt; const T = R.time, L = lit(s), b = buf;
+  const { W, H, gx, gy, hz } = R; R.time += dt; const T = R.time, L = Math.pow(lit(s), 1.3), // la ville se rallume d'abord timidement
+    b = buf;
   const key = [W, H, s.district, Math.round(L * 30), lvl(s, 'terrasse')].join();
   if (key !== R.key) { buildCity(s, L); drawRoof(s); R.key = key; }
   moveCam(T, dt); composeCity();
@@ -105,11 +106,11 @@ function draw(s, drones, dt) {
   if (R.fly) lamp(R.fly.x, R.fly.y, 46, .8, '#ffd23f');
   for (const w of R.waves) lamp(w.x, w.y, 40, w.l * 1.6, w.col);
   for (const g of City.glows) lamp(g.x + g.w / 2, g.y + g.h / 2, 42 + g.h * .5, .34 + .2 * L, g.col); // les enseignes teintent le toit
-  for (let x = R.bx; x <= R.bx + CW * R.n; x += 25) lamp(x, R.by - 36, 34, .16, '#ffdf9e');
+  for (let x = R.bx; x <= R.bx + CW * R.n; x += 25) lamp(x, R.by - 36, 34, .1 + .08 * L, '#ffdf9e');
 
   // 2. nuit + lumières
-  const li = b.lit, night = mix('#2b4660', mix('#486482', D.sky[2], .2), L); li.globalCompositeOperation = 'source-over'; li.fillStyle = night; li.fillRect(0, 0, W, H);
-  const hg = li.createLinearGradient(0, hz - 4, 0, hz + 55), [hr, hv, hb] = rgb(D.sky[2]); hg.addColorStop(0, `rgba(${hr},${hv},${hb},${.18 + .4 * L})`); hg.addColorStop(1, `rgba(${hr},${hv},${hb},0)`);
+  const li = b.lit, night = mix('#182a3e', mix('#486482', D.sky[2], .2), Math.min(1, L * 1.15)); li.globalCompositeOperation = 'source-over'; li.fillStyle = night; li.fillRect(0, 0, W, H);
+  const hg = li.createLinearGradient(0, hz - 4, 0, hz + 55), [hr, hv, hb] = rgb(D.sky[2]); hg.addColorStop(0, `rgba(${hr},${hv},${hb},${.03 + .55 * L})`); hg.addColorStop(1, `rgba(${hr},${hv},${hb},0)`);
   li.fillStyle = hg; li.fillRect(0, hz - 4, W, 60); li.globalCompositeOperation = 'lighter'; li.drawImage(pl.canvas, 0, 0);
 
   // 3. matière, et pixels lumineux avec les bonnes superpositions
@@ -149,7 +150,12 @@ function draw(s, drones, dt) {
   if (R.fly) { const f = R.fly, X = Math.round(f.x), Y = Math.round(f.y), o = Math.sin(T * 30) > 0; em.fillStyle = '#ffd23f'; em.fillRect(X - 1, Y - 1, 3, 3); em.fillStyle = '#fff'; em.fillRect(X, Y, 1, 1); em.fillStyle = '#fff4b8'; if (o) { em.fillRect(X - 4, Y - 2, 3, 1); em.fillRect(X + 2, Y - 2, 3, 1); } else { em.fillRect(X - 3, Y - 3, 2, 1); em.fillRect(X + 2, Y - 3, 2, 1); } if (Math.random() < .5) R.parts.push({ x: X, y: Y + 1, vx: 0, vy: 5, l: .8, col: '#ffd23f', g: 0 }); }
 
   // 6. assemblage basse résolution
-  const o = b.out; o.globalCompositeOperation = 'source-over'; o.globalAlpha = 1; o.imageSmoothingEnabled = false; o.drawImage(b.bg.canvas, 0, 0); o.globalCompositeOperation = 'lighter'; o.drawImage(b.bgE.canvas, 0, 0); beams(o, T, L); o.globalCompositeOperation = 'source-over'; o.drawImage(fg.canvas, 0, 0); steam(o, T); o.drawImage(em.canvas, 0, 0);
+  const o = b.out; o.globalCompositeOperation = 'source-over'; o.globalAlpha = 1; o.imageSmoothingEnabled = false; // ville = façades x (courant du quartier + lumière des plantes qui déborde sur les tours)
+  R.pulse = Math.max(0, R.pulse - dt * .7); const pw = Math.min(1, Math.pow(L, .9) + R.pulse * .22), sp = b.sp, ci = b.city, dim = mix('#1f2c49', '#ffffff', pw), cxp = R.bx + CW * R.n / 2, cyp = R.by + CH * R.n / 2;
+  sp.globalCompositeOperation = 'source-over'; sp.globalAlpha = 1; sp.fillStyle = dim; sp.fillRect(0, 0, W, H); sp.globalCompositeOperation = 'lighter'; sp.imageSmoothingEnabled = true;
+  for (const [z, a] of [[1.7, .75], [3, .6]]) { sp.globalAlpha = a; sp.drawImage(pl.canvas, cxp - cxp * z, cyp - cyp * z * 1.15, W * z, H * z * 1.15); }
+  ci.globalCompositeOperation = 'copy'; ci.drawImage(b.bg.canvas, 0, 0); ci.globalCompositeOperation = 'multiply'; ci.drawImage(sp.canvas, 0, 0);
+  o.drawImage(ci.canvas, 0, 0); o.globalCompositeOperation = 'lighter'; o.drawImage(b.bgE.canvas, 0, 0); beams(o, T, L); o.globalCompositeOperation = 'source-over'; o.drawImage(fg.canvas, 0, 0); steam(o, T); o.drawImage(em.canvas, 0, 0);
   if (!calm) { o.fillStyle = '#a9dcf0'; for (let i = 0; i < W * H / 1000; i++) { const z = i % 7 === 0 ? 4 : i % 3, v = 110 + z * 60, x = (i * 73.7 + T * -14 * (z + 1) + City.cx * (.7 - z * .5)) % W, y = (i * 41.3 + T * v) % H; o.globalAlpha = z === 4 ? .13 : .07 + z * .05; o.fillRect(Math.round((x + W) % W), Math.round(y), 1, 3 + z * 3); } o.globalAlpha = 1; }
   foreground(o);
   R.floats = R.floats.filter(f => (f.l -= dt) > 0); for (const f of R.floats) { f.y -= dt * 11; o.globalAlpha = Math.min(1, f.l * 2.5); const x = Math.round(Math.max(1, Math.min(W - f.str.length * 4, f.x))), y = Math.round(f.y); pixText(o, f.str, x, y + 1, '#04101c'); pixText(o, f.str, x + 1, y, '#04101c'); pixText(o, f.str, x, y, f.col); } o.globalAlpha = 1;

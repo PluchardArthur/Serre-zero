@@ -11,6 +11,8 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 - Chaque espèce différente à côté augmente la valeur de la récolte.
 - Clavier : `1` à `6` pour les graines, `L` pour la lampe, `X` pour arracher.
 
+L'interface est pensée pour le paysage (ville plein écran, commandes à droite) et s'adapte au portrait.
+
 ## Code
 
 | Fichier | Rôle |

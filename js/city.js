@@ -24,8 +24,10 @@ function paintSign(k, s) { // tubes et lettres, sans le panneau
 
 
 // Peint une façade. dark assombrit les côtés ; free autorise les écrans géants. Renvoie { A, E, screens, shaky, signs }.
-function paintFace(r, D, L, z, w, h, o) {
-  const s = new Spr(w + PAD * 2, h + UP), k = s.a, e = s.e, pick = a => a[r() * a.length | 0], on = .34 + .66 * L, NEON = D.neon;
+function paintFace(seed, D, L, z, w, h, o) {
+  // trois tirages indépendants de L : quand le courant monte, les mêmes tours s'allument, rien ne bouge
+  let r = rng(seed); const rw = rng(seed + 1), rs = rng(seed + 2);
+  const s = new Spr(w + PAD * 2, h + UP), k = s.a, e = s.e, pick = a => a[r() * a.length | 0], on = .015 + .985 * L, NEON = D.neon;
   const X = PAD, T = UP, B = UP + h, c = o.base, out = { ...s, A: s.A, E: s.E, screens: [], shaky: [], signs: [] };
   const hot = mix(D.sky[1], D.sky[2], .4 + .5 * L), hi = mix(c, D.sky[2], .2 + .14 * L), lo = mix(c, '#000000', .32);
   const solid = (x, y, a, b, col) => { k.fillStyle = col; k.fillRect(x, y, a, b); e.fillStyle = '#000'; e.fillRect(x, y, a, b); };
@@ -41,39 +43,41 @@ function paintFace(r, D, L, z, w, h, o) {
     if (z && r() < .5) { e.fillStyle = pick(NEON); e.globalAlpha = r() < on ? .9 : .12; e.fillRect(X, T, w, 1); if (r() < .5) e.fillRect(X + w - 1, T, 1, Math.min(h, 20 + r() * 60 | 0)); e.globalAlpha = 1; }
   }
   // fenêtres : points, bandes ou balcons
-  const style = r(), wc = pick(D.win), sy = [3, 4, 5][z], sx = [2, 3, 4][z], ww = z === 2 ? 2 : 1, den = (.14 + .6 * L) * (o.side ? .8 : 1) * (z ? 1 : .55);
+  const style = r(), wc = pick(D.win), sy = [3, 4, 5][z], sx = [2, 3, 4][z], ww = z === 2 ? 2 : 1, den = (.012 + .73 * L) * (o.side ? .8 : 1) * (z ? 1 : .55);
   for (let y = T + 3, f = 0; y < B; y += sy, f++) {
     if (z && style > .72) { k.fillStyle = f % 2 ? lo : hi; k.fillRect(X + 1, y + sy - 1, w - 2, 1); }
-    const band = style < .25 && r() < .4;
+    const band = style < .25 && rw() < .4;
     for (let x = X + 2; x < X + w - 2; x += band ? 1 : sx) {
-      const v = r(), n = r(), wh = z ? 2 : 1, wd = band ? 1 : ww;
-      if (v < den * (band ? 1.4 : 1)) { const col = n > .88 ? pick(NEON) : n > .8 ? pick(D.win) : wc; k.fillStyle = mix(c, col, [.3, .45, .5][z]); k.fillRect(x, y, wd, wh); if (n > .6) { e.globalAlpha = [.2, .38, .55][z]; e.fillStyle = col; e.fillRect(x, y, wd, wh); e.globalAlpha = 1; } }
+      const v = rw(), n = rw(), at = a => a[n * 9973 % a.length | 0], wh = z ? 2 : 1, wd = band ? 1 : ww;
+      if (v < den * (band ? 1.4 : 1)) { const col = n > .88 ? at(NEON) : n > .8 ? at(D.win) : wc; k.fillStyle = mix(c, col, [.3, .45, .5][z]); k.fillRect(x, y, wd, wh); if (n > .6) { e.globalAlpha = [.2, .38, .55][z]; e.fillStyle = col; e.fillRect(x, y, wd, wh); e.globalAlpha = 1; } }
       else { k.fillStyle = lo; k.fillRect(x, y, wd, wh); }
     }
-    if (z === 2 && r() < .16) { const x = X + 2 + r() * Math.max(1, w - 8) | 0; k.fillStyle = hi; k.fillRect(x, y + 3, 4, 1); k.fillStyle = lo; k.fillRect(x, y + 4, 4, 2); }
+    if (z === 2 && rw() < .16) { const x = X + 2 + rw() * Math.max(1, w - 8) | 0; k.fillStyle = hi; k.fillRect(x, y + 3, 4, 1); k.fillStyle = lo; k.fillRect(x, y + 4, 4, 2); }
   }
   const halo = (x, y, rad, col, a) => { k.save(); k.beginPath(); k.rect(X, T, w, h); k.clip(); k.globalCompositeOperation = 'lighter'; k.globalAlpha = a; k.drawImage(lightSpr(col), x - rad, y - rad, rad * 2, rad * 2); k.restore(); };
   const sign = (x, y, word, hor, big) => {
-    const m = big ? 2 : 1, n = [...word].length, sw = hor ? n * 6 * m + 3 : 5 * m + 4, sh = hor ? 5 * m + 4 : n * 6 * m + 3, col = pick(NEON), lit = r() < on, full = r() < .3;
+    const m = big ? 2 : 1, n = [...word].length, sw = hor ? n * 6 * m + 3 : 5 * m + 4, sh = hor ? 5 * m + 4 : n * 6 * m + 3, col = pick(NEON), lit = r() < on, full = r() < .3, frame = r() < .6, shy = r() < .16, ph = r() * 40;
     if (o.side) x = Math.max(X, Math.min(X + w - sw, x));
     k.fillStyle = 'rgba(0,0,8,.4)'; k.fillRect(Math.max(X, x + 2), y + 2, Math.min(sw, X + w - x - 2), sh); // ombre portée : l'enseigne est en avant du mur
     solid(x, y, sw, sh, mix(c, '#000000', .55));
-    const v = { x, y, w: sw, h: sh, z: m, word, hor, frame: r() < .6, col, ink: mix(col, '#ffffff', .45) };
+    const v = { x, y, w: sw, h: sh, z: m, word, hor, frame, col, ink: mix(col, '#ffffff', .45) };
     if (!lit) { const d = mix(c, col, .22); paintSign(k, { ...v, col: d, ink: d }); return; }
     if (full) { e.fillStyle = mix(col, '#000000', z === 2 ? .12 : .3); e.fillRect(x, y, sw, sh); v.ink = mix(c, '#000000', .5); v.frame = false; }
     if (z < 2) e.globalAlpha = z ? .8 : .45;
-    if (o.free && !full && r() < .16) out.shaky.push({ ...v, ph: r() * 40 }); else paintSign(e, v);
+    if (o.free && !full && shy) out.shaky.push({ ...v, ph }); else paintSign(e, v);
     e.globalAlpha = 1; halo(x + sw / 2, y + sh / 2, Math.max(sw, sh) * (z === 2 ? 1.25 : .9), col, z === 2 ? .3 : .18);
     k.fillStyle = mix(c, '#000000', .6); k.fillRect(x, y, sw, sh); // le panneau reste sombre sous les lettres
     out.signs.push({ x, y, w: sw, h: sh, col });
   };
+  r = rs;
   let y = T + (o.first || 6) + r() * 8;
   if (!z) { if (r() < .3 && w > 9) sign(X + 2, y | 0, pick(WORDS.filter(v => v.length < 4)), false, false); return out; }
   while (y < B - 8) {
     const v = r(), word = pick(WORDS), n = [...word].length, left = r() < .5;
     if (o.free && v < .22 && w > 20) { // écran géant, avec son cadre
       const sw = Math.min(w - 4, 34), sh = 20 + (r() * 10 | 0), x = X + 2 + (r() * (w - 3 - sw) | 0); solid(x - 1, (y | 0) - 1, sw + 2, sh + 2, '#05070d');
-      if (r() < on + .15) { const col = pick(NEON), v = { x, y: y | 0, w: sw, h: sh, col, col2: pick(NEON), kind: r() * 4 | 0, ph: r() * 9 }; out.screens.push(v); out.signs.push(v); halo(x + sw / 2, y + sh / 2, 34, col, .3); }
+      const go = r() < on * 1.1, col = pick(NEON), col2 = pick(NEON), kind = r() * 4 | 0, ph = r() * 9;
+      if (go) { const v = { x, y: y | 0, w: sw, h: sh, col, col2, kind, ph }; out.screens.push(v); out.signs.push(v); halo(x + sw / 2, y + sh / 2, 34, col, .3); }
       else { k.fillStyle = mix(c, '#05070d', .45); k.fillRect(x, y | 0, sw, sh); k.fillStyle = hi; k.fillRect(x - 1, (y | 0) - 1, sw + 2, 1); k.fillStyle = lo; for (let j = 2; j < sh; j += 3) k.fillRect(x, (y | 0) + j, sw, 1); k.fillStyle = mix(c, wc, .22); kana(k, 'ゼ', x + (sw >> 1) - 5, (y | 0) + (sh >> 1) - 5, 2); e.fillStyle = '#ff3b4e'; e.fillRect(x + sw - 3, (y | 0) + sh - 3, 1, 1); } // en veille
       y += sh + 6;
     } else if (v < .34 && n * 6 + 5 < w) { sign(X + (w - n * 6 - 3 >> 1), y | 0, word, true, false); y += 13; }
@@ -103,13 +107,13 @@ function buildCity(s, L) {
   // deux plans lointains, à plat
   City.far = [[.92, .72, 7, 7, .25], [.8, .52, 10, 9, .08]].map(([p, air, w0, w1, tint], n) => {
     const A = mk(W + M * 2, H + M), E = mk(W + M * 2, H + M), a = A.getContext('2d'), e = E.getContext('2d');
-    for (let x = -4; x < A.width;) { const w = w0 + r() * w1 | 0, q = edge(x + w / 2 - M), top = Math.round(vy - hz * ((n ? .16 : .1) + q * (n ? .4 : .28) + r() * .3)); const f = paintFace(r, D, L, 0, w, H + M - top, { base: mix(D.bld[0], D.sky[1], tint + r() * .15) }); a.drawImage(f.A, x - PAD, top - UP); e.globalAlpha = n ? .7 : .35; e.drawImage(f.E, x - PAD, top - UP); e.globalAlpha = 1; x += w + (r() * 4 | 0); }
+    for (let x = -4; x < A.width;) { const w = w0 + r() * w1 | 0, q = edge(x + w / 2 - M), top = Math.round(vy - hz * ((n ? .16 : .1) + q * (n ? .4 : .28) + r() * .3)); const f = paintFace(r() * 1e9 | 0, D, L, 0, w, H + M - top, { base: mix(D.bld[0], D.sky[1], tint + r() * .15) }); a.drawImage(f.A, x - PAD, top - UP); e.globalAlpha = n ? .7 : .35; e.drawImage(f.E, x - PAD, top - UP); e.globalAlpha = 1; x += w + (r() * 4 | 0); }
     fogOn(A, air * .6, air + .15); return { p, A, E };
   });
   // boîtes en 3D
   const box = (z, x, w, top, o) => {
-    const base = mix(D.bld[z], '#000000', r() * .18), F = paintFace(r, D, L, z, w, H + AMPY + 2 - top, { base, free: z === 2, first: Math.max(6, 8 - top) });
-    const right = x + w / 2 < vx, SH = Math.ceil((H + AMPY - vy) / o.s + vy - top) + 6, S = paintFace(r, D, L, z, o.dep, SH, { base: mix(base, '#000000', .3), side: true, first: Math.max(6, 8 - top) });
+    const base = mix(D.bld[z], '#000000', r() * .18), F = paintFace(r() * 1e9 | 0, D, L, z, w, H + AMPY + 2 - top, { base, free: z === 2, first: Math.max(6, 8 - top) });
+    const right = x + w / 2 < vx, SH = Math.ceil((H + AMPY - vy) / o.s + vy - top) + 6, S = paintFace(r() * 1e9 | 0, D, L, z, o.dep, SH, { base: mix(base, '#000000', .3), side: true, first: Math.max(6, 8 - top) });
     if (o.air) { fogOn(F.A, o.air * .5, o.air); fogOn(S.A, o.air * .7, o.air * 1.3); }
     return { x, w, top, F, S, SH, right, ...o, cap: mix(base, D.sky[2], .26) };
   };
@@ -126,7 +130,7 @@ function buildCity(s, L) {
   const cab = City.cab = new Spr(W + M * 2, hz + 10);
   for (const [ay, by, sag, li] of [[.34, .22, 12, 1], [.12, .3, 9, 0]]) for (let x = 0; x < cab.w; x++) {
     const t = (x - x0 + 9 - M) / (x1 - x0 + 17), y = Math.round(hz * (ay + (by - ay) * t) + sag * 4 * t * (1 - t)); if (t < -.02 || t > 1.02) continue; cab.a.fillStyle = '#05070d'; cab.a.fillRect(x, y, 1, 1);
-    if (li && x % 13 === 0) { cab.g(x - 1, y + 2, '#ff4a3d', 3, 3); cab.g(x, y + 3, '#ffd08a'); cab.a.fillStyle = '#05070d'; cab.a.fillRect(x - 1, y + 1, 3, 1); cab.a.fillRect(x - 1, y + 5, 3, 1); }
+    if (li && x % 13 === 0) { if ((x * 7 % 11) / 11 < L * 3) { cab.g(x - 1, y + 2, '#ff4a3d', 3, 3); cab.g(x, y + 3, '#ffd08a'); } else cab.p(x - 1, y + 2, '#5a1f22', 3, 3); cab.a.fillStyle = '#05070d'; cab.a.fillRect(x - 1, y + 1, 3, 1); cab.a.fillRect(x - 1, y + 5, 3, 1); }
   }
   // tout premier plan, flou et presque noir : gros câbles et tuyaux au bord de l'écran
   const f0 = mk(W + M * 4, H + M), f = f0.getContext('2d'); f.fillStyle = mix(D.bld[2], '#000000', .55);
@@ -196,7 +200,7 @@ function liveCity(em, s, T, L) {
     em.globalAlpha = 1;
   }
   // circulation en perspective : les files sortent du point de fuite et grossissent en approchant
-  const lanes = [[-.62, -.5, 1], [-.5, -.12, -1], [.56, -.36, 1], [.7, -.02, -1], [-.3, -.85, -1], [.34, -.72, 1]], n = 4 + Math.round(L * 6);
+  const lanes = [[-.62, -.5, 1], [-.5, -.12, -1], [.56, -.36, 1], [.7, -.02, -1], [-.3, -.85, -1], [.34, -.72, 1]], n = Math.round(L * 10);
   if (!calm) lanes.forEach(([ax, ay, dir], j) => { for (let i = 0; i < n; i++) {
     let u = (T * (.055 + j * .006) + i / n + j * .17) % 1; if (dir < 0) u = 1 - u;
     const q = 1 / (1 + (1 - u) * 11), x = vx + ax * W * q * 1.15 + cx * (1 - q * .8), y = vy + ay * hz * q * 1.3 + cy * (1 - q * .8), z = q > .6 ? 3 : q > .28 ? 2 : 1;
@@ -204,7 +208,7 @@ function liveCity(em, s, T, L) {
     if (z > 1) { em.globalAlpha *= .35; for (let g = 1; g < z * 3; g++) { const w = q * (1 - g * .035 * dir); em.fillRect(Math.round(vx + ax * W * w * 1.15 + cx * (1 - w * .8)), Math.round(vy + ay * hz * w * 1.3 + cy * (1 - w * .8)), 1, 1); } }
   } }); em.globalAlpha = 1;
   // train : il passe, puis la voie reste vide un moment
-  if (!calm) { const p = (T * 62) % (W * 3.4 + 260) - 130, y = Math.round(City.rail + cy * .4) - 6; for (let c = 0; c < 5; c++) { const X = Math.round(p - c * 25 + cx * .4); if (X > W || X < -24) continue; em.fillStyle = '#24354a'; em.fillRect(X, y, 24, 6); em.fillStyle = '#ffe2a8'; for (let i = 0; i < 5; i++) em.fillRect(X + 2 + i * 4, y + 1, 3, 2); em.fillStyle = D.neon[0]; em.fillRect(X, y + 4, 24, 1); } }
+  if (!calm && L > .2) { const p = (T * 62) % (W * 3.4 + 260) - 130, y = Math.round(City.rail + cy * .4) - 6; for (let c = 0; c < 5; c++) { const X = Math.round(p - c * 25 + cx * .4); if (X > W || X < -24) continue; em.fillStyle = '#24354a'; em.fillRect(X, y, 24, 6); em.fillStyle = '#ffe2a8'; for (let i = 0; i < 5; i++) em.fillRect(X + 2 + i * 4, y + 1, 3, 2); em.fillStyle = D.neon[0]; em.fillRect(X, y + 4, 24, 1); } }
   // ce qui précède passe derrière les tours proches
   for (const b of City.near) { const X = b.right ? b.x + b.w : b.x, xb = vx + (X - vx) * b.s + cx * b.pb, l = b.sx + PAD, a = Math.min(l, xb), z = Math.max(l + b.w, xb), y = Math.max(b.sy + UP, 0); em.clearRect(l, y, b.w, H); const yb = Math.max(b.sy + UP, vy + (b.top - vy) * b.s); em.clearRect(a, yb, z - a, H); }
   for (const b of City.near) {
@@ -227,12 +231,12 @@ function liveCity(em, s, T, L) {
 /* ---------- Faisceaux et premier plan ---------- */
 function beams(o, T, L) {
   const { vx, vy, cx, cy, D } = City, { W, hz } = R; o.globalCompositeOperation = 'lighter';
-  [[-.3, .21, 0], [.36, -.17, 2]].forEach(([ax, sp, c]) => { const x = vx + ax * W + cx * .8, y = vy + cy * .8, a = -1.57 + Math.sin((calm ? 1 : T) * sp + ax * 9) * .55; const g = o.createLinearGradient(x, y, x + Math.cos(a) * hz, y + Math.sin(a) * hz), q = rgb(D.neon[c]).join(); g.addColorStop(0, `rgba(${q},${.1 + .16 * L})`); g.addColorStop(1, `rgba(${q},0)`); o.fillStyle = g; o.beginPath(); o.moveTo(x, y); o.lineTo(x + Math.cos(a - .07) * hz * 1.3, y + Math.sin(a - .07) * hz * 1.3); o.lineTo(x + Math.cos(a + .07) * hz * 1.3, y + Math.sin(a + .07) * hz * 1.3); o.fill(); });
+  [[-.3, .21, 0], [.36, -.17, 2]].forEach(([ax, sp, c]) => { const x = vx + ax * W + cx * .8, y = vy + cy * .8, a = -1.57 + Math.sin((calm ? 1 : T) * sp + ax * 9) * .55; const g = o.createLinearGradient(x, y, x + Math.cos(a) * hz, y + Math.sin(a) * hz), q = rgb(D.neon[c]).join(); g.addColorStop(0, `rgba(${q},${.26 * L})`); g.addColorStop(1, `rgba(${q},0)`); o.fillStyle = g; o.beginPath(); o.moveTo(x, y); o.lineTo(x + Math.cos(a - .07) * hz * 1.3, y + Math.sin(a - .07) * hz * 1.3); o.lineTo(x + Math.cos(a + .07) * hz * 1.3, y + Math.sin(a + .07) * hz * 1.3); o.fill(); });
   o.globalCompositeOperation = 'source-over';
 }
 function steam(o, T) { // vapeur des bouches d'aération, de part et d'autre de la serre
   if (calm) return; const [x0, x1] = roofX(), l = lightSpr(mix(City.hot, '#ffffff', .5)); o.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 14; i++) { const u = (T * .11 + i / 14) % 1, x = (i % 2 ? x0 + 4 : x1 - 4) + Math.sin(u * 5 + i) * 5 * u, y = R.hz + 16 - u * R.hz * .75, q = 5 + u * 20; o.globalAlpha = .17 * Math.sin(u * 3.14); o.drawImage(l, x - q, y - q, q * 2, q * 2); }
+  for (let i = 0; i < 14; i++) { const u = (T * .11 + i / 14) % 1, x = (i % 2 ? x0 + 4 : x1 - 4) + Math.sin(u * 5 + i) * 5 * u, y = R.hz + 16 - u * R.hz * .75, q = 5 + u * 20; o.globalAlpha = (.05 + .13 * lit(S)) * Math.sin(u * 3.14); o.drawImage(l, x - q, y - q, q * 2, q * 2); }
   o.globalAlpha = 1; o.globalCompositeOperation = 'source-over';
 }
 function foreground(o) { const f = City.front; o.imageSmoothingEnabled = true; o.drawImage(f, -City.cx * .8 - City.M * 2, -City.cy * .8 - 4, f.width * 2, f.height * 2); o.imageSmoothingEnabled = false; }
