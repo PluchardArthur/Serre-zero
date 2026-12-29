@@ -23,3 +23,7 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 | `js/main.js` | Interface, gestes, sauvegarde, boucle |
 
 `node test/sim.js` lance un robot joueur qui mesure le rythme de progression.
+
+## En ligne
+
+https://serre-zero.pages.dev, mis à jour à chaque envoi sur `main`.
