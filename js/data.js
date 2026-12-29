@@ -32,14 +32,14 @@ const LAB = {
   eclair: { name: 'Départ éclair', info: 'Commence avec bien plus de lumens', max: 6 },
 };
 
-// sky : haut, milieu, horizon ; bld : immeubles lointains -> proches ; neon : enseignes
+// sky : haut, milieu, horizon et rue ; bld : tours lointaines -> proches ; neon : enseignes ; win : fenêtres
 const DISTRICTS = [
-  { name: 'Toits de Brume', sky: ['#04101c', '#0c2f45', '#c2417e'], bld: ['#1d3f58', '#12293f', '#0a1828'], win: ['#ffd9a0', '#7ff0ff', '#ff8cc6'] },
-  { name: 'Canal Écarlate', sky: ['#12061a', '#4a1238', '#ff6a3d'], bld: ['#5a2240', '#38132e', '#1d0a1c'], win: ['#ffcf7a', '#ff7a9a', '#8ff5e0'] },
-  { name: 'Halles Suspendues', sky: ['#021414', '#07403d', '#b7d94c'], bld: ['#155049', '#0c332f', '#061c1b'], win: ['#e9ff9a', '#6effc8', '#ffb45e'] },
-  { name: 'Port Magnétique', sky: ['#050a24', '#1b2a7a', '#48d6e8'], bld: ['#24378a', '#152059', '#0a1030'], win: ['#bfe9ff', '#ffe08a', '#ff86d5'] },
-  { name: 'Colline des Antennes', sky: ['#0d0820', '#3f1f6b', '#ff8fb0'], bld: ['#4a2d77', '#2d1a4e', '#170d2b'], win: ['#ffc6e6', '#ffe39a', '#8fe6ff'] },
-  { name: 'Zéro Central', sky: ['#0a0a0e', '#2c2c3c', '#ffe7b0'], bld: ['#444458', '#292936', '#14141c'], win: ['#ffffff', '#ffd23f', '#3df5ff'] },
+  { name: 'Néo-Shinjuku', sky: ['#0a0720', '#2a1450', '#ff3d8b'], bld: ['#33265f', '#1d1a40', '#100f26'], neon: ['#ff2e7e', '#23e5ff', '#ffb02e', '#ff4438', '#b45cff'], win: ['#ffd49a', '#ffe9c4', '#8fe9ff'] },
+  { name: 'Canal d’Akane', sky: ['#14040c', '#51101f', '#ff6a2d'], bld: ['#5c1f30', '#34121f', '#1b0a13'], neon: ['#ff3b30', '#ffb02e', '#ff5fa2', '#ffe9c4', '#3df5d0'], win: ['#ffc37a', '#ffdfae', '#ff8f7a'] },
+  { name: 'Halles de Midori', sky: ['#020f14', '#073b42', '#4dff9d'], bld: ['#12474c', '#0a2b30', '#05171b'], neon: ['#3dff9a', '#d7ff3d', '#23e5ff', '#ff4fa0', '#ffffff'], win: ['#d9ffb0', '#8effd8', '#ffe39a'] },
+  { name: 'Port d’Aoi', sky: ['#030a26', '#10307e', '#35c8ff'], bld: ['#1c3d8c', '#122457', '#0a1230'], neon: ['#2fd4ff', '#5a7dff', '#ffffff', '#ff4f8b', '#ffd23f'], win: ['#c4ecff', '#ffe9b8', '#8fb4ff'] },
+  { name: 'Colline Sakura', sky: ['#1a0a26', '#5a2260', '#ff9fc4'], bld: ['#66306c', '#3b1c46', '#200e28'], neon: ['#ff8fc0', '#ffffff', '#c98cff', '#ff4a70', '#7fe9ff'], win: ['#ffd3e6', '#ffe9c4', '#e0b8ff'] },
+  { name: 'Tokyo Zéro', sky: ['#050506', '#26262e', '#ffcf5a'], bld: ['#3c3c48', '#22222a', '#101014'], neon: ['#ffd23f', '#ffffff', '#ff3b30', '#23e5ff', '#ff8a2e'], win: ['#fff3cf', '#ffe08a', '#ffffff'] },
 ];
 
 const GOALS = [
@@ -57,5 +57,5 @@ const GOALS = [
   { t: 'Éclaire tout le quartier', ok: s => s.run >= goalOf(s) || s.district > 0, r: 0 },
   { t: 'Déclenche la Surcharge depuis le Labo', ok: s => s.district > 0, r: 0 },
   { t: 'Plante un arbre-étoile', ok: s => s.grid.some(p => p && p.k === 5), r: 5e5 },
-  { t: 'Atteins Zéro Central, le sixième quartier', ok: s => s.district >= 5, r: 0 },
+  { t: 'Atteins Tokyo Zéro, le sixième quartier', ok: s => s.district >= 5, r: 0 },
 ];
