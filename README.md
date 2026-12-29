@@ -8,9 +8,11 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 
 - Touche une cuve vide pour planter, une plante mûre pour récolter, une jeune pousse pour l'accélérer. Tu peux aussi glisser le doigt.
 - **Circuit** : glisse d'une plante mûre à ses voisines puis lâche. Plus la chaîne est longue et variée, plus elle rapporte, et elle donne du pollen.
-- **Croiser** : deux plantes mûres, voisines et différentes donnent un hybride contre du pollen. Il y en a 8 à trouver, notés dans l'herbier.
+- **Nouvelles espèces** : deux plantes voisines se croisent toutes seules en 25 s quand leurs conditions sont réunies (lumière, météo, équipement, cuve vide…). Les 14 recettes sont dans l'herbier. L'outil Croiser dit ce qui manque, ou force la naissance avec du pollen.
 - **Glitch** : une plante qui grésille est bloquée et contamine ses voisines de même espèce. Touche-la pour la soigner.
-- **Commandes** : récolte les plantes demandées avant la fin du temps.
+- **Quêtes** : récoltes, espèces à créer, circuits, glitchs à soigner.
+- **Météo** : pluie de pétales, orage, brume, pleine lune, nuée de lucioles.
+- **Équipement** : chaque amélioration se voit dans la serre et mute à partir d'un certain niveau.
 - Une plante mûre laissée en place éclaire à fond : l'outil Lampe empêche les drones de la récolter.
 - Chaque espèce différente à côté augmente la valeur de la récolte.
 - Clavier : `1` à `6` pour les graines, `L` pour la lampe, `X` pour arracher, `C` pour croiser.
@@ -26,7 +28,9 @@ L'interface est pensée pour le paysage (ville plein écran, commandes à droite
 | `js/sprites.js` | Pixel art dessiné par le code |
 | `js/city.js` | La ville en fausse 3D : plans, tours en perspective, caméra, enseignes, circulation, carpe |
 | `js/render.js` | Toit, serre, lumière, particules |
+| `js/gear.js` | Équipement visible de la serre et effets de météo |
 | `js/audio.js` | Sons synthétiques |
+| `js/music.js` | Musique lofi 8 bits générée en direct |
 | `js/main.js` | Interface, gestes, sauvegarde, boucle |
 | `functions/api/save.js` | Sauvegarde par code court (Cloudflare Pages + D1) |
 

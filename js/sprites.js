@@ -144,6 +144,36 @@ DRAW.push(
   hybrid(5, ['#06302a', '#128a68', '#39e0a8', '#eafff4'], (s, g, w, ripe) => { for (const x of [-11, -8, -5, 5, 8, 11]) { const L = Math.round((9 + (x * x) % 5) * g), Y = OY - Math.round(19 * g); for (let i = 0; i < L; i++) (ripe && i % 3 === 0) ? s.g(OX + x * g + w * .6, Y + i, '#b8ffe2') : s.p(OX + x * g + w * .6, Y + i, i % 2 ? '#1fae84' : '#128a68'); if (ripe) s.g(OX + x + w * .6, Y + L, '#ffffff'); } }),
   hybrid(5, ['#3a0620', '#c01f52', '#ff4d7e', '#fff0c4'], (s, g, w, ripe) => { if (g > .5) for (let a = 0; a < 6.28; a += .16) { const x = Math.cos(a) * 13 * g, y = Math.sin(a) * 4 * g; if (Math.sin(a) > -.3) s.g(OX + x + w * .6, OY - 23 * g + y, ripe ? '#ffd76a' : '#a8452f'); } }),
 );
+DRAW.push(
+  // Bambou-pixel : trois cannes à noeuds lumineux
+  (s, g, w, ripe) => { for (const [x, h, n] of [[-6, 20, 1], [5, 24, 2], [0, 29, 0]]) { const H = Math.round(4 + h * g - (g < .5 ? 2 : 0)); for (let y = 0; y < H; y++) { const X = OX + x * (.5 + .5 * g) + w * (y / 26); s.p(X - 1, OY - y, '#1c6b3f', 3); s.p(X - 1, OY - y, '#63c463'); if (y % 6 === 5) { s.p(X - 1, OY - y, '#0f4530', 3); (ripe || y > H - 8) && s.g(X - 1, OY - y, '#7dff8a', 3); } } const X = OX + x * (.5 + .5 * g) + w, Y = OY - H; for (const [a, b, l] of [[1, 2, 4], [-1, 5, 4], [1, 9, 3]]) if (H > b + 5) for (let q = 1; q <= l; q++) q === l && ripe ? s.g(X + a * (q + 1), Y + b + q * .6, '#d8ffc4') : s.p(X + a * (q + 1), Y + b + q * .6, q < 3 ? '#3f9d4c' : '#8fe07a'); } },
+  // Sakura holo : tronc penché, nuage de fleurs
+  (s, g, w, ripe) => {
+    const H = Math.round(4 + 12 * g), r = rng(3); for (let y = 0; y <= H; y++) { const x = OX - 3 * g + Math.sin(y * .28) * 3 * g; s.p(x - (y < 3 ? 1 : 0), OY - y, '#4a2a3e', y < 3 ? 3 : 2); s.p(x, OY - y, '#8a5a6a'); }
+    const T = OY - H, R0 = 2 + 5 * g; blob(s, OX - R0 + w, T + 1, Math.round(R0 * .8), Math.round(R0 * .6), '#8a2f62', '#d9609c', '#ff9ccc'); blob(s, OX + R0 + w, T, Math.round(R0 * .9), Math.round(R0 * .65), '#8a2f62', '#e070a8', '#ffb0dc'); blob(s, OX + w, T - Math.round(R0 * .7), Math.round(R0), Math.round(R0 * .75), '#a83c76', '#f088bc', '#ffd0ea');
+    for (let i = 0; i < 5 + 16 * g; i++) { const a = r() * 6.28, d = Math.sqrt(r()), x = OX + w + Math.cos(a) * d * R0 * 1.7, y = T - 2 + Math.sin(a) * d * R0; s.g(x, y, i % 3 ? '#ffb0dc' : '#ffffff'); if (ripe && i % 5 === 0) { s.g(x - 1, y, '#ffb0dc', 3); s.g(x, y - 1, '#ffb0dc', 1, 3); s.g(x, y, '#fffbe0'); } }
+  },
+  // Courge-lanterne : fruit côtelé qui luit de l'intérieur
+  (s, g, w, ripe) => {
+    for (const c of [curve(OX + 1, OY, OX + 10 * g + 1, OY - 6 * g - 1, .2), curve(OX - 1, OY, OX - 9 * g - 1, OY - 4 * g - 1, .2)]) for (const [x, y, t] of c) { s.p(x, y, '#3a7a3a'); if (t > .8) s.p(x - 1, y - 1, '#6fc45a', 3, 2); }
+    const q = Math.round(2 + 7 * g), h = Math.round(1.6 + 5 * g), cy = OY - h - 1; blob(s, OX, cy, q, h, '#7a3208', '#d9701c', '#ffb340');
+    for (const f of [-.62, 0, .62]) for (let y = -h + 1; y < h; y++) { const x = OX + f * q * Math.sqrt(1 - (y / (h + .5)) ** 2); (ripe || f === 0 || y % 2) ? s.g(x, cy + y, ripe ? '#fff0b0' : '#ffb340') : s.p(x, cy + y, '#8a3c0a'); }
+    if (ripe) { s.g(OX - 4, cy - 1, '#ffffff', 2, 2); s.g(OX + 3, cy - 1, '#ffffff', 2, 2); }
+    s.p(OX, cy - h - 3, '#4f8a3a', 2, 3); s.p(OX + 1, cy - h - 4, '#6fc45a', 2, 1);
+  },
+  // Corail-synthé : branches qui se divisent
+  (s, g, w, ripe) => {
+    const br = (x, y, a, l, d) => { for (let i = 0; i < l; i++) { x += Math.cos(a) * .95; y -= Math.sin(a) * .95; const o = w * (OY - y) / 26; s.p(x + o, y, d > 1 ? '#8a2038' : '#d9404c', d > 1 ? 2 : 1, d > 2 ? 2 : 1); s.p(x + o, y, d > 1 ? '#ff6464' : '#ff9a8a'); } if (d) { const n = l * .74; br(x, y, a + .5, n, d - 1); br(x, y, a - .45, n, d - 1); } else { const o = w * (OY - y) / 26; s.g(x + o, y, ripe ? '#ffffff' : '#ffb0a0'); if (ripe) { s.g(x + o - 1, y + 1, '#ff6464', 3, 1); s.g(x + o, y - 1, '#ffd0c4'); } } };
+    br(OX, OY + 1, 1.62, 2 + 7 * g, g > .75 ? 3 : g > .35 ? 2 : 1);
+  },
+  // Espèces nées des nouvelles graines
+  hybrid(14, ['#0a3a44', '#2aa0a0', '#a8fff0', '#ffffff'], (s, g, w, ripe) => { if (g > .5) for (const x of [-9, 9]) { s.p(OX + x + w * .6, OY - 22 * g, '#7a5a3a', 1, 4); s.g(OX + x - 1 + w * .6, OY - 22 * g + 4, ripe ? '#ffe04d' : '#c79a3a', 3, 3); s.g(OX + x + w * .6, OY - 22 * g + 8, '#ff8fd0'); } }),
+  hybrid(15, ['#1c0a3f', '#5a2fb0', '#b06bff', '#f0e0ff'], (s, g, w, ripe) => { if (ripe) for (const [x, y] of [[-12, 20], [11, 24], [2, 30], [-6, 27]]) { s.g(OX + x, OY - y, '#ffffff'); s.g(OX + x - 1, OY - y, '#8fb4ff'); s.g(OX + x + 1, OY - y, '#8fb4ff'); } }),
+  hybrid(16, ['#1c4a3c', '#6fb09a', '#d8ffe0', '#ffffff'], (s, g, w, ripe) => { const h = Math.round(1.6 + 5 * g), c = OY - h - 1; if (g > .4) { s.p(OX - 4, c - 1, '#0a2a24', 2, 3); s.p(OX + 3, c - 1, '#0a2a24', 2, 3); s.p(OX - 1, c + 3, '#0a2a24', 3, 1); } if (ripe) for (const x of [-8, 8]) for (let i = 0; i < 5; i++) s.g(OX + x + Math.sin(i) * 1.5, OY - 14 - i, '#a8ffd8'); }),
+  hybrid(17, ['#4a0410', '#c0101c', '#ff3b3b', '#ffe0d0'], (s, g, w, ripe) => { if (ripe) { s.g(OX - 14, OY - 13, '#ff3b3b', 29, 1); s.g(OX - 9, OY - 13, '#ffffff', 19, 1); } }),
+  hybrid(5, ['#0a3a2c', '#22a070', '#8affc1', '#ffffff'], (s, g, w, ripe) => { s.p(OX - 8, OY, '#5a4a7a', 17, 2); s.p(OX - 8, OY, '#a08fd0', 17, 1); if (g > .6) for (const [x, y] of [[-11, 15], [11, 19], [0, 31]]) { s.g(OX + x, OY - y, '#ff8fd0', 2, 2); s.g(OX + x, OY - y, '#ffffff'); } }),
+  hybrid(4, ['#6a3a08', '#e0a020', '#fff0a0', '#ffffff'], (s, g, w, ripe) => { const c = ['#ff5a78', '#ffb340', '#7dff8a', '#4db8ff', '#c98cff']; if (g > .4) c.forEach((q, i) => { for (let a = .35; a < 2.8; a += .09) (ripe || i % 2) && s.g(OX + Math.cos(a) * (10 + i) * g + w, OY - 12 * g - Math.sin(a) * (9 + i) * g, q); }); }),
+);
 const STAGES = 7, SWAY = [-1.5, -.7, 0, .7, 1.5];
 const SPR = PLANTS.map((_, k) => Array.from({ length: STAGES }, (_, st) => SWAY.map(w => {
   const s = new Spr(PW, PH); DRAW[k](s, st === STAGES - 1 ? 1 : .12 + .8 * st / (STAGES - 1), w, st === STAGES - 1); return s;
@@ -176,5 +206,5 @@ function pixText(k, str, x, y, col) {
 }
 
 // Icônes 8x8, une ligne = un octet
-const ICONS = { bobine: '3c4299a1a59a4438', terrasse: 'ff9999ffff9999ff', engrais: '10183c7e7e7e3c00', nutri: '183c7e183c7e1818', reflet: '185a3cffff3c5a18', prisme: '18182424424281ff', drone: 'c3c3187e7e182442', rotor: 'c3e73c18183ce7c3', main: '1818185a7e7e3c3c', batterie: '3c7e427e427e427e', luciole: '4224187edb183c18', seve: '081c3e7f77633e1c', racine: '18183c5a9999a581', eclair: '0c18307e0c183020', mutation: 'c3663c183c66c366', memoire: '5aff42dbdb42ff5a', halo: '3c4299a5a599423c', lampe: '3c7e7e7e3c183c18', arrache: 'c3e77e3c3c7ee7c3', son: '08186c6d6d6c1808', muet: '0818686a646a1808', disque: 'febbbb81bda5bdff', croix: '183c7edb18183c66', livre: '7e81bda5bd81bd7e', pollen: '185a3ce7e73c5a18', plein: 'e7818100008181e7', surcharge: '1c38707e0e1c3860' };
+const ICONS = { bobine: '3c4299a1a59a4438', terrasse: 'ff9999ffff9999ff', engrais: '10183c7e7e7e3c00', nutri: '183c7e183c7e1818', reflet: '185a3cffff3c5a18', prisme: '18182424424281ff', drone: 'c3c3187e7e182442', rotor: 'c3e73c18183ce7c3', main: '1818185a7e7e3c3c', batterie: '3c7e427e427e427e', luciole: '4224187edb183c18', seve: '081c3e7f77633e1c', racine: '18183c5a9999a581', eclair: '0c18307e0c183020', mutation: 'c3663c183c66c366', memoire: '5aff42dbdb42ff5a', halo: '3c4299a5a599423c', lampe: '3c7e7e7e3c183c18', arrache: 'c3e77e3c3c7ee7c3', son: '08186c6d6d6c1808', muet: '0818686a646a1808', disque: 'febbbb81bda5bdff', croix: '183c7edb18183c66', livre: '7e81bda5bd81bd7e', pollen: '185a3ce7e73c5a18', note: '0f0909090929f060', plein: 'e7818100008181e7', surcharge: '1c38707e0e1c3860' };
 const icon = n => { let r = ''; for (let y = 0; y < 8; y++) { const b = parseInt(ICONS[n].substr(y * 2, 2), 16); for (let x = 0; x < 8; x++) if (b >> (7 - x) & 1) r += `M${x} ${y}h1v1h-1z`; } return `<svg viewBox="0 0 8 8" aria-hidden="true"><path d="${r}"/></svg>`; };

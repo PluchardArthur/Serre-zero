@@ -8,17 +8,54 @@ const PLANTS = [
   { name: 'Cactus Tesla', col: '#ffd23f', cost: 7e3, time: 40, val: 480, light: .2, reach: 1, info: 'Récolté, il fait bondir ses voisines' },
   { name: 'Lotus plasma', col: '#9a7bff', cost: 1.2e5, time: 90, val: 5e3, light: .4, reach: 2, info: 'Éclaire à deux cases' },
   { name: 'Arbre-étoile', col: '#ff8a4a', cost: 2.5e6, time: 240, val: 9e4, light: .5, reach: 2, info: 'La lumière compte double pour lui' },
-  // Hybrides : obtenus en croisant deux espèces mûres et voisines (from), contre du pollen (pol).
-  { name: 'Mousse-écho', col: '#4dffc8', cost: 900, time: 12, val: 45, light: .2, reach: 1, from: [0, 1], pol: 8, info: 'Compte double dans un circuit' },
-  { name: 'Fil d’aurore', col: '#ffe04d', cost: 4e3, time: 20, val: 160, light: .12, reach: 1, from: [0, 2], pol: 16, info: 'Pousse trois fois plus vite sans jumelle à côté' },
-  { name: 'Morille-bobine', col: '#ff9b1e', cost: 3e4, time: 45, val: 900, light: .7, reach: 1, from: [1, 3], pol: 28, info: 'Éclaire à fond même quand elle pousse' },
-  { name: 'Liane-réseau', col: '#4d9bff', cost: 6e4, time: 40, val: 1500, light: .15, reach: 1, from: [2, 3], pol: 40, info: '+20 % pour chaque autre liane de la serre' },
-  { name: 'Nénuphar-miroir', col: '#dbeeff', cost: 4e5, time: 60, val: 3e3, light: .3, reach: 1, from: [1, 4], pol: 60, info: 'Copie la valeur de sa plus riche voisine' },
-  { name: 'Orchidée-orage', col: '#e85bff', cost: 1e6, time: 80, val: 12e3, light: .4, reach: 1, from: [3, 4], pol: 80, info: 'Dans un circuit, récolte aussi ses voisines mûres' },
-  { name: 'Saule-comète', col: '#39e0a8', cost: 1e7, time: 160, val: 1.2e5, light: .3, reach: 2, from: [2, 5], pol: 110, info: 'Récolté à la main, donne du pollen' },
-  { name: 'Baobab-nova', col: '#ff4d7e', cost: 5e7, time: 300, val: 6e5, light: .6, reach: 2, from: [4, 5], pol: 150, info: '+25 % par espèce différente dans la serre' },
+  // Espèces à créer. from : les deux parents, need : conditions à réunir, pol : pollen pour forcer la naissance.
+  // L'ordre du tableau est figé : les sauvegardes retiennent les numéros.
+  { name: 'Mousse-écho', col: '#4dffc8', cost: 900, time: 12, val: 45, light: .2, reach: 1, from: [0, 1], pol: 8, need: [['light', 1.3]], info: 'Compte double dans un circuit' },
+  { name: 'Fil d’aurore', col: '#ffe04d', cost: 4e3, time: 20, val: 160, light: .12, reach: 1, from: [0, 2], pol: 16, need: [['ripe']], info: 'Pousse trois fois plus vite sans jumelle à côté' },
+  { name: 'Morille-bobine', col: '#ff9b1e', cost: 3e4, time: 45, val: 900, light: .7, reach: 1, from: [1, 3], pol: 28, need: [['gear', 'bobine', 1]], info: 'Éclaire à fond même quand elle pousse' },
+  { name: 'Liane-réseau', col: '#4d9bff', cost: 6e4, time: 40, val: 1500, light: .15, reach: 1, from: [2, 3], pol: 40, need: [['near', 14]], info: '+20 % pour chaque autre liane de la serre' },
+  { name: 'Nénuphar-miroir', col: '#dbeeff', cost: 4e5, time: 60, val: 3e3, light: .3, reach: 1, from: [1, 4], pol: 60, need: [['lamp']], info: 'Copie la valeur de sa plus riche voisine' },
+  { name: 'Orchidée-orage', col: '#e85bff', cost: 1e6, time: 80, val: 12e3, light: .4, reach: 1, from: [3, 4], pol: 80, need: [['wx', 'orage']], info: 'Dans un circuit, récolte aussi ses voisines mûres' },
+  { name: 'Saule-comète', col: '#39e0a8', cost: 1e7, time: 160, val: 1.2e5, light: .3, reach: 2, from: [2, 5], pol: 110, need: [['gear', 'nutri', 4]], info: 'Récolté à la main, donne du pollen' },
+  { name: 'Baobab-nova', col: '#ff4d7e', cost: 5e7, time: 300, val: 6e5, light: .6, reach: 2, from: [4, 5], pol: 150, need: [['light', 2.5]], info: '+25 % par espèce différente dans la serre' },
+  // Graines de base ajoutées
+  { name: 'Bambou-pixel', col: '#7dff8a', cost: 200, time: 20, val: 30, light: .08, reach: 1, info: '+10 % à chaque récolte à la main, jusqu’à x2. Un drone remet à zéro' },
+  { name: 'Sakura holo', col: '#ffb0dc', cost: 2200, time: 32, val: 200, light: .22, reach: 1, info: 'Ses voisines poussent 15 % plus vite' },
+  { name: 'Courge-lanterne', col: '#ffb340', cost: 28e3, time: 60, val: 1500, light: .55, reach: 1, info: 'Laissée mûre, elle double de valeur en 25 s' },
+  { name: 'Corail-synthé', col: '#ff6464', cost: 6e5, time: 130, val: 26e3, light: .3, reach: 1, info: '+30 % par cuve vide autour de lui' },
+  // Espèces à créer avec elles
+  { name: 'Bambou-carillon', col: '#a8fff0', cost: 1500, time: 18, val: 75, light: .15, reach: 1, from: [0, 14], pol: 12, need: [['gear', 'nutri', 1], ['ripe']], info: 'Dans un circuit, donne un pollen' },
+  { name: 'Sakura de nuit', col: '#b06bff', cost: 9e5, time: 90, val: 15e3, light: .2, reach: 1, from: [4, 15], pol: 75, need: [['wx', 'lune']], info: 'Vaut le double sous une lumière de x1,5 ou moins' },
+  { name: 'Courge-fantôme', col: '#d8ffe0', cost: 1.2e5, time: 55, val: 2600, light: .6, reach: 1, from: [1, 16], pol: 45, need: [['wx', 'brume']], info: 'Protège ses voisines des glitchs' },
+  { name: 'Corail-laser', col: '#ff3b3b', cost: 5e6, time: 120, val: 6e4, light: .35, reach: 1, from: [3, 17], pol: 95, need: [['free', 3]], info: 'Récolté, fait pousser toute sa rangée' },
+  { name: 'Bonsaï quantique', col: '#8affc1', cost: 2.5e7, time: 200, val: 2.4e5, light: .4, reach: 1, from: [5, 14], pol: 130, need: [['gear', 'main', 3], ['light', 1.8]], info: 'Une fois sur quatre, mûrit de nouveau aussitôt' },
+  { name: 'Fleur de Kirin', col: '#fff0a0', cost: 3e8, time: 360, val: 2.2e6, light: .8, reach: 2, from: [5, 17], pol: 220, need: [['kinds', 8]], info: 'Toute la serre gagne 2 % par espèce créée' },
 ];
-const NB = 6; // nombre d'espèces de base, les suivantes sont des hybrides
+const isBase = k => !PLANTS[k].from;
+const BASE = PLANTS.map((_, k) => k).filter(isBase).sort((a, b) => PLANTS[a].cost - PLANTS[b].cost); // ordre de déblocage
+const HYB = PLANTS.map((_, k) => k).filter(k => !isBase(k)).sort((a, b) => PLANTS[a].cost - PLANTS[b].cost);
+
+// Mutations technologiques : [niveau, nom, effet]. L'équipement change aussi d'allure dans la serre.
+const TECH = {
+  engrais: [5, 'Bio-réacteur', 'une récolte sur douze donne du pollen'],
+  nutri: [5, 'Racines nano', 'les plantes repartent à 12 % après récolte'],
+  reflet: [4, 'Miroirs actifs', 'la lumière porte une case plus loin'],
+  prisme: [4, 'Spectre complet', 'circuits de 4 espèces ou plus : +40 %'],
+  bobine: [4, 'Supraconducteur', 'les circuits sautent par-dessus une case'],
+  main: [4, 'Main de foudre', 'toucher une pousse réveille aussi ses voisines'],
+  drone: [3, 'Ruche', 'les drones récoltent 10 % de plus par drone'],
+  rotor: [4, 'Drones soigneurs', 'ils réparent les glitchs'],
+  luciole: [2, 'Essaim', 'la frénésie dure 25 s'],
+  batterie: [2, 'Pile à fusion', 'hors ligne, les drones tournent à 75 %'],
+};
+
+const WEATHER = {
+  petales: { name: 'Pluie de pétales', info: 'tout pousse 50 % plus vite', time: 70, col: '#ffb0dc' },
+  orage: { name: 'Orage', info: 'la foudre fait mûrir des plantes', time: 75, col: '#ffe04d' },
+  brume: { name: 'Brume', info: 'moitié moins de lumière, mais les naissances vont deux fois plus vite', time: 80, col: '#b9d6e0' },
+  lune: { name: 'Pleine lune', info: 'le pollen compte double', time: 80, col: '#dbe6ff' },
+  essaim: { name: 'Nuée de lucioles', info: 'attrape-les', time: 40, col: '#ffd23f' },
+};
 
 const UPGRADES = {
   terrasse: { name: 'Terrasse', info: 'Agrandit la serre', costs: [250, 8e3, 4e5], max: 3 },
@@ -56,7 +93,7 @@ const DISTRICTS = [
 // Leçons : passent avant l'objectif en cours tant qu'elles ne sont pas faites.
 const LESSONS = [
   { t: 'Circuit : glisse d’une plante mûre à ses voisines, puis lâche. Plus il est long et varié, plus il rapporte', on: s => s.harv >= 5, ok: s => s.best >= 3 },
-  { t: 'Assez de pollen pour un croisement : outil Croiser, puis touche deux plantes mûres voisines et différentes', on: s => s.pol >= 8 && species(s) > 1, ok: s => s.found.length > 0 },
+  { t: 'Nouvelle espèce : un champi contre une lumiherbe, une cuve vide à côté, et une lumière de x1,3 sur les deux. Recettes dans l’Herbier', on: s => s.seen > 1 && s.harv > 15, ok: s => s.found.length > 0 },
 ];
 
 const GOALS = [
