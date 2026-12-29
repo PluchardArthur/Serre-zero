@@ -7,9 +7,13 @@ Petit jeu de ferme incrémental en pixel art néon. Tu cultives des plantes lumi
 Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 
 - Touche une cuve vide pour planter, une plante mûre pour récolter, une jeune pousse pour l'accélérer. Tu peux aussi glisser le doigt.
+- **Circuit** : glisse d'une plante mûre à ses voisines puis lâche. Plus la chaîne est longue et variée, plus elle rapporte, et elle donne du pollen.
+- **Croiser** : deux plantes mûres, voisines et différentes donnent un hybride contre du pollen. Il y en a 8 à trouver, notés dans l'herbier.
+- **Glitch** : une plante qui grésille est bloquée et contamine ses voisines de même espèce. Touche-la pour la soigner.
+- **Commandes** : récolte les plantes demandées avant la fin du temps.
 - Une plante mûre laissée en place éclaire à fond : l'outil Lampe empêche les drones de la récolter.
 - Chaque espèce différente à côté augmente la valeur de la récolte.
-- Clavier : `1` à `6` pour les graines, `L` pour la lampe, `X` pour arracher.
+- Clavier : `1` à `6` pour les graines, `L` pour la lampe, `X` pour arracher, `C` pour croiser.
 
 L'interface est pensée pour le paysage (ville plein écran, commandes à droite) et s'adapte au portrait.
 

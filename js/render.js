@@ -92,7 +92,8 @@ function draw(s, drones, dt) {
   const key = [W, H, s.district, Math.round(L * 30), lvl(s, 'terrasse')].join();
   if (key !== R.key) { buildCity(s, L); drawRoof(s); R.key = key; }
   moveCam(T, dt); composeCity();
-  const D = DISTRICTS[s.district % DISTRICTS.length], glow = 1 + (s.frenzy > 0 ? .3 : 0) + R.flash * 2.5;
+  const D = DISTRICTS[s.district % DISTRICTS.length], sum = s.grid.reduce((a, p) => a + (p ? glowOf(p) * (.5 + PLANTS[p.k].light) : 0), 0), expo = Math.min(1, Math.sqrt(8 / (sum + .01))), // exposition : une serre pleine n'éblouit pas
+    glow = (1 + (s.frenzy > 0 ? .3 : 0)) * expo + R.flash * 2.5;
 
   // 1. lumières ponctuelles
   const pl = b.pl; pl.globalCompositeOperation = 'source-over'; pl.globalAlpha = 1; pl.fillStyle = '#000'; pl.fillRect(0, 0, W, H); pl.globalCompositeOperation = 'lighter';
@@ -131,12 +132,30 @@ function draw(s, drones, dt) {
     // reflet dans l'eau
     em.save(); em.beginPath(); em.rect(x - 9, y - 1, 19, 6); em.clip(); em.globalAlpha = .5 * glowOf(p); em.translate(Math.round(Math.sin(T * 2 + i)), 2 * y + 1); em.scale(1, -1); em.drawImage(sw.E, x - OX, y - OY + 14); em.restore(); em.globalAlpha = 1;
     fg.fillStyle = 'rgba(0,10,20,.5)'; fg.fillRect(x - 5, y, 11, 1); fg.fillRect(x - 3, y + 1, 7, 1);
+    if (p.v) { // glitch : l'image se déchire et vire au rose et vert
+      const X = x - OX, Y = y - OY; for (let h = 0; h < PH; h += 4) { const o = calm ? (h % 8 ? 1 : -1) : Math.round(Math.sin(T * 23 + h * 5 + i) * 2.4); fg.drawImage(sw.A, 0, h, PW, 4, X + o, Y + h, PW, 4); em.globalAlpha = .35; em.drawImage(sw.E, 0, h, PW, 4, X - o, Y + h, PW, 4); em.globalAlpha = 1; }
+      for (let j = 0; j < 9; j++) { const a = calm ? j : (T * 9 | 0) + j; em.fillStyle = a % 2 ? '#ff2e7e' : '#5dff8f'; em.fillRect(X + 4 + (a * 37 + i * 11) % 20, Y + 14 + (a * 53 + i * 7) % 24, 2 + a % 4, 1); }
+      continue;
+    }
     put(sw, x - OX, y - OY);
     if (p.lamp) { em.fillStyle = '#fff4c9'; em.fillRect(x - 9, y + 4, 19, 1); em.fillRect(x - 9, y + 3, 1, 1); em.fillRect(x + 9, y + 3, 1, 1); }
+    else if (p.g >= 1) { em.fillStyle = Math.sin(T * 4 + i) > 0 || calm ? '#ffffff' : P.col; em.fillRect(x - 3, y + 4, 7, 1); } // prête à récolter
     else if (p.g < 1) { fg.fillStyle = '#0a1a26'; fg.fillRect(x - 7, y + 4, 15, 1); em.fillStyle = P.col; em.globalAlpha = .75; em.fillRect(x - 7, y + 4, Math.round(15 * p.g), 1); em.globalAlpha = 1; }
     if (p.g >= 1 && Math.random() < dt * 1.1 && R.parts.length < 260) R.parts.push({ x: x + Math.random() * 16 - 8, y: y - 8 - Math.random() * 12, vx: (Math.random() - .5) * 4, vy: -5 - Math.random() * 6, l: 1.2 + Math.random(), col: P.col, g: 0 });
   }
   for (const d of drones) { const x = gx + d.x * CW + 5, y = gy + d.y * CH - 13 + Math.sin(T * 3 + d.x) * 1.5; fg.fillStyle = 'rgba(0,8,16,.4)'; fg.fillRect(Math.round(x + 3), Math.round(y + 28), 9, 1); put(DRONE[(T * 20 | 0) % 2], x, y); }
+
+  if (R.mark >= 0 && s.grid[R.mark]) { // croisement : la plante choisie et ses partenaires possibles
+    const box = (j, col) => { const x = gx + (j % N) * CW, y = gy + ((j / N) | 0) * CH; em.fillStyle = col; em.fillRect(x, y, CW, 1); em.fillRect(x, y + CH - 2, CW, 1); em.fillRect(x, y, 1, CH - 1); em.fillRect(x + CW - 1, y, 1, CH - 1); };
+    for (const [j, d] of NEAR[R.mark]) { const q = s.grid[j]; if (d === 1 && q && q.g >= 1 && !q.v && q.k < NB && q.k !== s.grid[R.mark].k) box(j, '#ffd23f'); } box(R.mark, '#ffffff');
+  }
+  if (R.chain && R.chain.length) { // circuit en cours : un arc électrique relie les plantes
+    const pt = i => { const [x, y] = cellXY(i); return [x, y - 5]; }, seg = (a, b2, z) => { const n = Math.ceil(Math.hypot(b2[0] - a[0], b2[1] - a[1])); for (let j = 0; j <= n; j++) { const t = j / n, w = calm ? 0 : Math.sin(t * 9 + T * 18) * 1.4 * Math.sin(t * 3.14); const X = Math.round(a[0] + (b2[0] - a[0]) * t + w), Y = Math.round(a[1] + (b2[1] - a[1]) * t + w); if (z) { em.fillStyle = z; em.fillRect(X, Y, 2, 2); } else { em.fillStyle = '#06121c'; em.fillRect(X - 1, Y - 1, 4, 4); } } };
+    for (let n = 1; n < R.chain.length; n++) seg(pt(R.chain[n - 1]), pt(R.chain[n]));
+    for (let n = 1; n < R.chain.length; n++) seg(pt(R.chain[n - 1]), pt(R.chain[n]), n % 2 ? '#ffffff' : '#fff4b8');
+    if (R.ptr) { em.globalAlpha = .45; seg(pt(R.chain[R.chain.length - 1]), R.ptr, '#ffffff'); em.globalAlpha = 1; }
+    for (const i of R.chain) { const [x, y] = pt(i); em.fillStyle = '#06121c'; em.fillRect(x - 4, y - 4, 9, 9); em.fillStyle = s.grid[i] ? PLANTS[s.grid[i].k].col : '#fff'; em.fillRect(x - 3, y - 3, 7, 7); em.fillStyle = '#ffffff'; em.fillRect(x - 1, y - 1, 3, 3); }
+  }
 
   // 4. multiplication par la lumière, sans déborder de la matière
   const mk2 = b.msk; mk2.globalCompositeOperation = 'copy'; mk2.drawImage(fg.canvas, 0, 0);
