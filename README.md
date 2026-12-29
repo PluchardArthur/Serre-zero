@@ -18,7 +18,7 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 | `js/data.js` | Plantes, améliorations, quartiers, objectifs : tout l'équilibrage |
 | `js/core.js` | Règles du jeu, sans affichage |
 | `js/sprites.js` | Pixel art dessiné par le code |
-| `js/city.js` | La ville néo-Tokyo : tours, enseignes, écrans, train, carpe |
+| `js/city.js` | La ville en fausse 3D : plans, tours en perspective, caméra, enseignes, circulation, carpe |
 | `js/render.js` | Toit, serre, lumière, particules |
 | `js/audio.js` | Sons synthétiques |
 | `js/main.js` | Interface, gestes, sauvegarde, boucle |

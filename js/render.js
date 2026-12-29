@@ -5,7 +5,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const R = { lv: 0, n: 3, W: 0, H: 0, sc: 1, gx: 0, gy: 0, hz: 0, key: '', time: 0, parts: [], floats: [], arcs: [], waves: [], ptr: null, info: -1, infoT: 0, fly: null, flash: 0, dark: 0 };
 let view, vk;
 const buf = {}; // calques basse résolution
-const LAYERS = ['bg', 'bgE', 'st', 'stE', 'fg', 'msk', 'pl', 'lit', 'em', 'out', 'b1', 'b2', 'b3'];
+const LAYERS = ['bg', 'bgE', 'st', 'stE', 'fg', 'msk', 'pl', 'lit', 'em', 'far', 'out', 'b1', 'b2', 'b3'];
 
 function initView(c) { view = c; vk = c.getContext('2d', { alpha: false }); new ResizeObserver(resize).observe(c.parentElement); resize(); }
 // La serre grandit avec la terrasse (3 à 6 cases) et la caméra recule d'autant.
@@ -88,8 +88,9 @@ function wave(i, col) { const [x, y] = cellXY(i); R.waves.push({ x, y: y - 4, co
 function draw(s, drones, dt) {
   if (R.lv !== lvl(s, 'terrasse')) { R.lv = lvl(s, 'terrasse'); resize(); }
   const { W, H, gx, gy, hz } = R; R.time += dt; const T = R.time, L = lit(s), b = buf;
-  const key = [W, H, s.district, Math.round(L * 60), lvl(s, 'terrasse')].join();
-  if (key !== R.key) { drawCity(s, L); drawRoof(s); R.key = key; }
+  const key = [W, H, s.district, Math.round(L * 30), lvl(s, 'terrasse')].join();
+  if (key !== R.key) { buildCity(s, L); drawRoof(s); R.key = key; }
+  moveCam(T, dt); composeCity();
   const D = DISTRICTS[s.district % DISTRICTS.length], glow = 1 + (s.frenzy > 0 ? .3 : 0) + R.flash * 2.5;
 
   // 1. lumières ponctuelles
@@ -113,7 +114,7 @@ function draw(s, drones, dt) {
 
   // 3. matière, et pixels lumineux avec les bonnes superpositions
   const fg = b.fg, em = b.em; fg.globalCompositeOperation = 'source-over'; fg.clearRect(0, 0, W, H); fg.drawImage(b.st.canvas, 0, 0);
-  em.globalCompositeOperation = 'source-over'; em.globalAlpha = 1; em.clearRect(0, 0, W, H); em.drawImage(b.bgE.canvas, 0, 0);
+  em.globalCompositeOperation = 'source-over'; em.globalAlpha = 1; em.clearRect(0, 0, W, H);
   liveCity(em, s, T, L);
   em.globalCompositeOperation = 'destination-out'; em.drawImage(b.st.canvas, 0, 0); em.globalCompositeOperation = 'source-over'; em.drawImage(b.stE.canvas, 0, 0);
   const put = (sp, x, y) => { x = Math.round(x); y = Math.round(y); fg.drawImage(sp.A, x, y); em.globalCompositeOperation = 'destination-out'; em.drawImage(sp.A, x, y); em.globalCompositeOperation = 'source-over'; em.drawImage(sp.E, x, y); };
@@ -148,13 +149,15 @@ function draw(s, drones, dt) {
   if (R.fly) { const f = R.fly, X = Math.round(f.x), Y = Math.round(f.y), o = Math.sin(T * 30) > 0; em.fillStyle = '#ffd23f'; em.fillRect(X - 1, Y - 1, 3, 3); em.fillStyle = '#fff'; em.fillRect(X, Y, 1, 1); em.fillStyle = '#fff4b8'; if (o) { em.fillRect(X - 4, Y - 2, 3, 1); em.fillRect(X + 2, Y - 2, 3, 1); } else { em.fillRect(X - 3, Y - 3, 2, 1); em.fillRect(X + 2, Y - 3, 2, 1); } if (Math.random() < .5) R.parts.push({ x: X, y: Y + 1, vx: 0, vy: 5, l: .8, col: '#ffd23f', g: 0 }); }
 
   // 6. assemblage basse résolution
-  const o = b.out; o.globalCompositeOperation = 'source-over'; o.globalAlpha = 1; o.drawImage(b.bg.canvas, 0, 0); o.drawImage(fg.canvas, 0, 0); o.drawImage(em.canvas, 0, 0);
-  if (!calm) { o.fillStyle = '#a9dcf0'; for (let i = 0; i < W * H / 1100; i++) { const z = i % 3, v = 120 + z * 55, x = (i * 73.7 + T * -14 * (z + 1)) % W, y = (i * 41.3 + T * v) % H; o.globalAlpha = .07 + z * .05; o.fillRect(Math.round((x + W) % W), Math.round(y), 1, 3 + z * 2); } o.globalAlpha = 1; }
+  const o = b.out; o.globalCompositeOperation = 'source-over'; o.globalAlpha = 1; o.imageSmoothingEnabled = false; o.drawImage(b.bg.canvas, 0, 0); o.globalCompositeOperation = 'lighter'; o.drawImage(b.bgE.canvas, 0, 0); beams(o, T, L); o.globalCompositeOperation = 'source-over'; o.drawImage(fg.canvas, 0, 0); steam(o, T); o.drawImage(em.canvas, 0, 0);
+  if (!calm) { o.fillStyle = '#a9dcf0'; for (let i = 0; i < W * H / 1000; i++) { const z = i % 7 === 0 ? 4 : i % 3, v = 110 + z * 60, x = (i * 73.7 + T * -14 * (z + 1) + City.cx * (.7 - z * .5)) % W, y = (i * 41.3 + T * v) % H; o.globalAlpha = z === 4 ? .13 : .07 + z * .05; o.fillRect(Math.round((x + W) % W), Math.round(y), 1, 3 + z * 3); } o.globalAlpha = 1; }
+  foreground(o);
   R.floats = R.floats.filter(f => (f.l -= dt) > 0); for (const f of R.floats) { f.y -= dt * 11; o.globalAlpha = Math.min(1, f.l * 2.5); const x = Math.round(Math.max(1, Math.min(W - f.str.length * 4, f.x))), y = Math.round(f.y); pixText(o, f.str, x, y + 1, '#04101c'); pixText(o, f.str, x + 1, y, '#04101c'); pixText(o, f.str, x, y, f.col); } o.globalAlpha = 1;
 
   // 7. agrandissement net, puis halos doux par-dessus
   const w = W * R.sc, h = H * R.sc; vk.globalCompositeOperation = 'source-over'; vk.globalAlpha = 1; vk.imageSmoothingEnabled = false; vk.drawImage(o.canvas, 0, 0, w, h);
-  let src = em.canvas; for (const n of ['b1', 'b2', 'b3']) { const c = b[n]; c.globalCompositeOperation = 'copy'; c.imageSmoothingEnabled = true; c.drawImage(src, 0, 0, c.canvas.width, c.canvas.height); src = c.canvas; }
+  const fa = b.far; fa.globalCompositeOperation = 'copy'; fa.drawImage(b.bgE.canvas, 0, 0); fa.globalCompositeOperation = 'destination-out'; fa.drawImage(b.st.canvas, 0, 0); // la ville cachée par le toit ne brille pas
+  let src = em.canvas; for (const n of ['b1', 'b2', 'b3']) { const c = b[n]; c.globalCompositeOperation = 'copy'; c.imageSmoothingEnabled = true; c.drawImage(src, 0, 0, c.canvas.width, c.canvas.height); if (n === 'b1') { c.globalCompositeOperation = 'lighter'; c.drawImage(fa.canvas, 0, 0, c.canvas.width, c.canvas.height); } src = c.canvas; }
   vk.imageSmoothingEnabled = true; vk.imageSmoothingQuality = 'high'; vk.globalCompositeOperation = 'lighter';
   for (const [n, a, d] of [['b1', .22, 2], ['b2', .42, 4], ['b3', .8, 8]]) { vk.globalAlpha = Math.min(1, a * glow); const c = b[n].canvas; vk.drawImage(c, 0, 0, c.width * d * R.sc, c.height * d * R.sc); }
   vk.globalAlpha = .2 * glow; vk.drawImage(pl.canvas, 0, 0, w, h);
