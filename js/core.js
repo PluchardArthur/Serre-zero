@@ -9,7 +9,7 @@ const perFloor = (s, fn) => Array.from({ length: floorCount(s) }, (_, f) => onFl
 // Atouts : au 1er étage (fl 1) tout pousse 15 % plus vite, au rez-de-chaussée (fl 2) tout vaut 20 % de plus.
 // Change d'étage. Les glitchs n'apparaissent que sous les yeux du joueur : ils disparaissent quand il s'en va.
 function goFloor(s, f) { if (f === s.fl || f < 0 || f >= floorCount(s)) return false; for (const p of s.grid) if (p) p.v = 0; s.fl = f; return true; }
-const blank = () => ({ v: 3, lm: 12, run: 0, all: 0, district: 0, mut: 0, up: {}, lab: {}, floors: Array.from({ length: FLOORS }, emptyGrid), fl: 0, harv: 0, obj: 0, seen: 1, frenzy: 0, pol: 0, found: [], best: 1, ord: null, ordIn: 20, ordN: 0, vir: 50, aim: -1, film: -1, pats: [], tal: -1, talP: [], sea: { i: 0, t: SEASON_T }, tut: [], tutOff: false, cli: null, cliIn: 45, served: 0, xp: {}, vars: {}, caps: 0, lucky: 0, deco: [], day: null, streak: 0, wx: null, wxIn: 150, snd: true, mus: true, pause: false, t: Date.now() });
+const blank = () => ({ v: 3, lm: 12, run: 0, all: 0, district: 0, mut: 0, up: {}, lab: {}, floors: Array.from({ length: FLOORS }, emptyGrid), fl: 0, harv: 0, obj: 0, seen: 1, frenzy: 0, pol: 0, found: [], best: 1, ord: null, ordIn: 20, ordN: 0, vir: 50, aim: -1, film: -1, pats: [], tal: -1, talP: [], sea: { i: 0, t: SEASON_T }, tut: [], tutOff: false, son: 2, cli: null, cliIn: 45, served: 0, xp: {}, vars: {}, caps: 0, lucky: 0, deco: [], day: null, streak: 0, wx: null, wxIn: 150, snd: true, mus: true, pause: false, t: Date.now() });
 const lvl = (s, k) => s.up[k] || 0, lab = (s, k) => s.lab[k] || 0;
 const tech = (s, k) => lvl(s, k) >= TECH[k][0], wxIs = (s, k) => !!s.wx && s.wx.k === k;
 const mastery = (s, k) => { const n = s.xp[k] || 0; let l = 0; while (l < 3 && n >= mastNeed(k, l)) l++; return l; };
@@ -53,8 +53,26 @@ const lightK = s => (tal(s, 0) ? 1.3 : 1) * (1 + BAL.reflet * lvl(s, 'reflet')) 
 const soften = x => x <= BAL.soft ? x : BAL.soft + (x - BAL.soft) * BAL.softK; // au-delà d'un seuil, la lumière accélère de moins en moins
 const lightX = (s, i) => 1 + lightAt(s, i) * lightK(s); // la « lumière x1,6 » montrée au joueur
 const around = (s, i, f) => NEAR[i].reduce((n, [j, d]) => n + (d === 1 && isOpen(s, j) && f(s.grid[j]) ? 1 : 0), 0);
+// Une plante exigeante trouve-t-elle ce qu'il lui faut dans la case i ? k permet d'essayer une espèce sur une cuve vide.
+function growOk(s, i, k = s.grid[i] ? s.grid[i].k : -1) {
+  const q = BAL.needs && NEEDS[k]; if (!q) return true; const [c, a] = q, nb = f => around(s, i, f);
+  if (c === 'light') return lightX(s, i) >= a - 1e-9;
+  if (c === 'dark') return lightX(s, i) <= a + 1e-9;
+  if (c === 'kin') return nb(o => o && o.k === k) > 0;
+  if (c === 'alone') return nb(o => o && o.k === k) === 0;
+  if (c === 'void') return nb(o => !o) >= a;
+  if (c === 'crowd') return nb(o => !!o) >= a;
+  if (c === 'hyb') return nb(o => o && !isBase(o.k)) >= a;
+  if (c === 'wx') return !!s.wx;
+  if (c === 'edge') { const [m, n] = AREA[lvl(s, 'terrasse')], x = i % N, y = (i / N) | 0; return x === m || x === n || y === m || y === n; }
+  const set = new Set(); for (const [j, d] of NEAR[i]) if (d === 1 && s.grid[j] && s.grid[j].k !== k) set.add(s.grid[j].k); return set.size >= a; // mix
+}
+function needText(k) {
+  const q = NEEDS[k]; if (!q) return ''; const [c, a] = q, x = String(a).replace('.', ',');
+  return { light: `avec une lumière d’au moins x${x}`, dark: `dans l’ombre : lumière de x${x} au plus`, kin: 'à côté d’une plante de la même espèce', alone: 'loin des plantes de la même espèce', void: `avec ${a > 1 ? a + ' cuves vides' : 'une cuve vide'} à côté`, crowd: `avec au moins ${a} plantes autour`, mix: `avec au moins ${a} espèces différentes autour`, hyb: `à côté d’au moins ${a} espèces créées`, edge: 'au bord de la serre', wx: 'pendant une météo, quelle qu’elle soit' }[c];
+}
 function speedAt(s, i) {
-  const p = s.grid[i];
+  const p = s.grid[i]; if (p && !growOk(s, i)) return 0;
   const lone = p && p.k === 7 && !NEAR[i].some(([j, d]) => d === 1 && s.grid[j] && s.grid[j].k === 7) ? 3 : 1; // fil d'aurore isolé
   let near = 0, all = 0; for (const [j, d] of NEAR[i]) if (d === 1 && s.grid[j] && !s.grid[j].v) near += s.grid[j].k === 15 ? .15 : fxOf(s.grid[j].k).haste || 0;
   for (const q of s.grid) if (q && fxOf(q.k).hasteAll) all = Math.max(all, fxOf(q.k).hasteAll); // plusieurs ne s'ajoutent pas
@@ -236,7 +254,7 @@ function harvest(s, i, rnd = Math.random, mult = 1, hand = 0) {
 }
 function boost(s, i) {
   const p = s.grid[i];
-  if (!p || p.g >= 1 || p.v) return false;
+  if (!p || p.g >= 1 || p.v || !growOk(s, i)) return false;
   p.g = Math.min(1, p.g + (tal(s, 1) ? 1 : .5) * (1 + lvl(s, 'main')) / PLANTS[p.k].time);
   if (tech(s, 'main')) for (const [j, d] of NEAR[i]) { const q = s.grid[j]; if (d === 1 && q && q.g < 1 && !q.v) q.g = Math.min(1, q.g + .25 * (1 + lvl(s, 'main')) / PLANTS[q.k].time); }
   return true;
@@ -587,7 +605,8 @@ function cleanState(o) {
   for (const k of ['lm', 'run', 'all', 'mut', 'harv', 'frenzy', 't']) s[k] = num(o[k], s[k]);
   s.t = Math.min(s.t, Date.now());
   s.district = Math.floor(num(o.district, 0)); s.obj = Math.floor(num(o.obj, 0));
-  s.seen = Math.max(1, Math.min(BASE.length, Math.floor(num(o.seen, 1)))); s.snd = o.snd !== false; s.mus = o.mus !== false; s.pause = o.pause === true;
+  s.seen = Math.max(1, Math.min(BASE.length, Math.floor(num(o.seen, 1)))); s.snd = o.snd !== false; s.mus = o.mus !== false && (o.son === 2 || o.snd !== false); // avant, couper les sons coupait aussi la musique
+  s.pause = o.pause === true;
   if (o.v !== 3) { // des graines se sont intercalées depuis : on retrouve la plus chère déjà débloquée
     const was = BASE.filter(k => k < (o.v === 2 ? 24 : 6)), c = PLANTS[was[Math.min(was.length, s.seen) - 1]].cost; s.seen = BASE.filter(k => PLANTS[k].cost <= c).length; }
   for (const k in PLANTS) { const n = Math.floor(num(o.xp && o.xp[k], 0)), v = o.vars && o.vars[k]; if (n) s.xp[k] = n; if (Array.isArray(v) && v.some(Boolean)) s.vars[k] = [0, 1, 2].map(i => Math.floor(num(v[i], 0))); }

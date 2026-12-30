@@ -15,6 +15,7 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 - **Clients** : au rez-de-chaussée, un bouquet à récolter dans un seul circuit.
 - **Talents** : un au choix parmi trois en arrivant dans chaque ville.
 - **Tutoriel** : une carte à la fois (`TUTO` dans `js/data.js`), jusqu'à ce que chaque mécanique ait été vue. On peut la replier.
+- **Temps de pousse** : chaque graine pousse plus lentement que la précédente (`grow0`, `growA`, `growB` dans `BAL`). Certaines sont exigeantes et ne poussent qu'à bonne lumière, bien entourées, au bord, pendant une météo… (`NEEDS`).
 - **Glitch** : une plante qui grésille est bloquée et contamine ses voisines de même espèce. Touche-la pour la soigner.
 - **Quêtes** : récoltes, espèces à créer, circuits, glitchs à soigner.
 - **Météo** : pluie de pétales, orage, brume, pleine lune, nuée de lucioles.

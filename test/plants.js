@@ -2,7 +2,7 @@
 const vm = require('vm'), fs = require('fs'), path = require('path'), assert = require('assert');
 globalThis.assert = assert;
 vm.runInThisContext(['data', 'core'].map(f => fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8')).join('\n') + `;(function(){
- const neutre={inS:BAL.inS,inV:BAL.inV,offS:BAL.offS};Object.assign(BAL,{inS:1,inV:1,offS:1}); // les saisons ont leur propre test
+ const neutre={inS:BAL.inS,inV:BAL.inV,offS:BAL.offS,needs:1};Object.assign(BAL,{inS:1,inV:1,offS:1,needs:0}); // les saisons ont leur propre test
  const no=()=>.99,P=(k,g=1)=>({k,g,r:0,v:0});let s=newState();s.up.terrasse=3;
  [0,1,2].forEach((k,i)=>s.grid[i]=P(k));const m=chainMult(s,[0,1,2]);assert(Math.abs(m-1-2*BAL.diff)<1e-9);const cv=chainValue(s,[0,1,2]),q=harvestChain(s,[0,1,2],no);assert(Math.abs(cv-q.total)<1e-6,'gain annoncé');assert(q.res.length===3&&q.pol===1&&s.grid[0].g===0);
  // orchidée : emporte ses voisines mûres
@@ -90,6 +90,13 @@ vm.runInThisContext(['data', 'core'].map(f => fs.readFileSync(path.join(__dirnam
   s=newState();s.grid[14]=P(15);const v0=valueAt(s,14),w0=speedAt(s,14);for(let i=0;i<2;i++)assert(stepSeason(s,SEASON_T+1));near2(valueAt(s,14)*BAL.inV,v0);near2(speedAt(s,14)/w0,BAL.offS/BAL.inS);s.tal=9;near2(valueAt(s,14),v0);function near2(a,b){assert(Math.abs(a/b-1)<1e-9,a+' '+b)}
   s=newState();s.up.etage=2;s.up.terrasse=3;s.floors[2][14]=P(0);s.floors[2][15]=P(1);s.floors[2][16]=P(2);s.cliIn=0;assert(stepClient(s,1,()=>.3)==='arrive'&&s.cli.k.length===2);s.cli.k=[0,1];assert(harvestChain(s,[],no).client===null);s.fl=2;const all0=s.all,cr=harvestChain(s,[14,15],no);assert(cr.client&&Math.abs(cr.client.lm-cr.total*(BAL.client-1))<1e-6&&!s.cli&&s.served===1&&Math.abs(s.all-all0-cr.total*BAL.client)<1e-6);s.cli={k:[0,2],t:1,max:9};assert(stepClient(s,2)==='parti'&&!s.cli);
   s=newState();s.run=goalOf(s);surge(s);assert(s.talP.length===3&&new Set(s.talP).size===3&&!pickTalent(s,99)&&pickTalent(s,s.talP[1])&&s.tal>=0&&s.talP.length===0);s.tal=1;assert(chainMax(s)===6);s.tal=7;const c7=upCost(s,'terrasse');s.tal=-1;assert(upCost(s,'terrasse')>=c7*3.9);assert(cleanState({grid:[],district:2,v:3}).talP.length===3&&cleanState({grid:[],district:0,v:3}).talP.length===0);console.log('combinaisons, saisons, clients et talents : ok');}
+ // temps de pousse croissants, plantes exigeantes : chaque condition se remplit, et son absence bloque
+ {for(let n=1;n<BASE.length;n++)assert(PLANTS[BASE[n]].time>PLANTS[BASE[n-1]].time&&PLANTS[BASE[n]].val>PLANTS[BASE[n-1]].val,'temps '+PLANTS[BASE[n]].name);
+  const F=(...a)=>{const s=newState();s.up.terrasse=3;for(const[i,k]of a)s.grid[i]=P(k,.2);return s},kinds=[7,8,9,13,15,19,20,21];
+  const good={light:s=>{s.grid[15]=P(47);s.grid[13]=P(47);s.grid[8]=P(47)},dark:()=>{},kin:(s,k)=>{s.grid[15]=P(k)},alone:()=>{},void:()=>{},crowd:s=>kinds.forEach(i=>s.grid[i]=P(0)),mix:s=>kinds.forEach((i,n)=>s.grid[i]=P(24+n)),hyb:s=>{s.grid[15]=P(6);s.grid[13]=P(6)},edge:s=>{s.grid[0]=s.grid[14]},wx:s=>{s.wx={k:'orage',t:99}}};
+  const bad={light:()=>{},dark:s=>{s.grid[15]=P(47);s.grid[13]=P(47)},kin:()=>{},alone:(s,k)=>{s.grid[15]=P(k)},void:s=>kinds.forEach(i=>s.grid[i]=P(0)),crowd:()=>{},mix:s=>kinds.forEach(i=>s.grid[i]=P(0)),hyb:()=>{},edge:()=>{},wx:()=>{}};let n=0;
+  for(const k in NEEDS){const c=NEEDS[k][0],i=c==='edge'?0:14;let s=F([14,+k]);good[c](s,+k);assert(growOk(s,i)&&speedAt(s,i)>0,'pousse '+PLANTS[k].name);s=F([14,+k]);bad[c](s,+k);assert(!growOk(s,14)&&speedAt(s,14)===0&&!boost(s,14),'bloque '+PLANTS[k].name);s.pause=true;tend(s,[],5,()=>{});assert(s.grid[14].g===.2);assert(needText(+k)&&!needText(+k).includes('undefined'));assert(isFinite(ratePerSec(s)));n++}
+  console.log(n+' plantes exigeantes vérifiées');}
  // ancienne sauvegarde sans les nouveaux champs, et sauvegarde abîmée
  const old=cleanState({grid:[{k:2,g:.5,lamp:true}],lm:7});const top=(v,n)=>BASE[cleanState({grid:[],seen:n,v}).seen-1];assert(top(undefined,6)===5&&top(undefined,2)===1&&top(2,10)===5&&top(2,3)===14&&cleanState({grid:[],seen:12,v:3}).seen===12,'migration');assert(!('lamp' in old.grid[0])&&(old.grid[0].g=1,pickable(old,0)));assert(old.pol===0&&old.found.length===0&&old.grid[0].v===0);assert(cleanState({grid:[],found:[6,99,'x',6]}).found.length===1);
  console.log('plantes : ok');

@@ -7,6 +7,8 @@ const BAL = {
   mix: .08, mixUp: .02,         // valeur par espèce voisine différente, puis par niveau de Prisme
   fern: .15,                    // fougère fibre
   ladder: 10, ladderUp: .1, yield: .6, // prix d'une graine à l'autre, et part de cette hausse qui se retrouve dans les récoltes
+  grow0: 10, growA: .35, growB: .1, // temps de pousse de la graine de rang n : grow0 x (1 + growA n + growB n²) secondes
+  needs: 1, needV: 1.25, needWx: 2.2, // plantes exigeantes : actives, et ce que leur récolte vaut en plus
   unlock: .6,                   // part du prix à produire pour découvrir la graine suivante
   upMul: 1.4,                   // durcit la hausse de prix des améliorations
   droneSpeed: 1.5, droneWait: .9, droneCut: .5, // cases par seconde, pause après récolte, part de la valeur récoltée
@@ -133,15 +135,30 @@ const FEM = k => /^(Lumiherbe|Fougère|Mousse|Morille|Liane|Orchidée|Courge|Fle
 // x10, x10,1, x10,2... Les prix écrits plus haut ne servent qu'à fixer l'ordre et la place des espèces croisées entre les graines.
 const round2 = v => { const p = Math.pow(10, Math.floor(Math.log10(v)) - 1); return Math.round(v / p) * p; };
 let ladderAt = c => c;
+// Rang d'une espèce dans l'échelle : 0 pour la première graine, 29 pour la dernière. Une espèce croisée tombe entre deux graines.
+let rankAt = () => 0;
 function tunePlants() {
   for (const P of PLANTS) { P.raw = P.raw || P.val; P.old = P.old || P.cost; }
   const steps = PLANTS.filter(P => !P.from).map(P => P.old).sort((a, b) => a - b), now = [Math.log(10)];
   for (let n = 1; n < steps.length; n++) now.push(now[n - 1] + Math.log(BAL.ladder + BAL.ladderUp * (n - 1)));
   const last = steps.length - 1;
+  rankAt = c => { if (c >= steps[last]) return last + Math.log(c / steps[last]) / 8; let n = 0; while (c > steps[n + 1]) n++; return n + Math.log(c / steps[n]) / Math.log(steps[n + 1] / steps[n]); };
   ladderAt = c => { if (c > steps[last]) return round2(Math.exp(now[last]) * Math.pow(c / steps[last], .6)); let n = 0; while (n < steps.length - 2 && c > steps[n + 1]) n++; const t = Math.log(c / steps[n]) / Math.log(steps[n + 1] / steps[n]); return round2(Math.exp(now[n] + (now[n + 1] - now[n]) * t)); };
   const law = c => c <= 2.5e6 ? .67 * Math.pow(c / 10, .51) : 375 * Math.pow(c / 2.5e6, c > 2.5e6 ? .51 : 1); // rendement d'origine, pour garder les forces et faiblesses de chacune
-  for (const P of PLANTS) { P.cost = ladderAt(P.old); const own = Math.max(.6, Math.min(1.7, P.raw / P.time / law(P.old))); P.val = P.old <= 10 ? P.raw : round2(.67 * Math.pow(P.cost / 10, BAL.yield) * own * P.time); }
+  PLANTS.forEach((P, k) => {
+    P.t0 = P.t0 || P.time; const n = rankAt(P.old), own = Math.max(.6, Math.min(1.7, P.raw / P.t0 / law(P.old))), need = NEEDS[k];
+    P.cost = ladderAt(P.old); P.time = round2(BAL.grow0 * (1 + BAL.growA * n + BAL.growB * n * n));
+    P.val = round2(.67 * Math.pow(P.cost / 10, BAL.yield) * own * P.time * (!need ? 1 : need[0] === 'wx' ? BAL.needWx : BAL.needV));
+  });
 }
+// Plantes exigeantes : elles ne poussent que si leur condition est remplie là où elles sont. En échange, elles rapportent plus.
+// light, dark : lumière au moins, au plus ; kin : une jumelle à côté ; alone : aucune jumelle à côté ; void, crowd : cuves vides, plantes autour ;
+// mix : espèces différentes autour ; hyb : espèces créées autour ; edge : au bord de la serre ; wx : pendant une météo.
+const NEEDS = {
+  14: ['kin'], 26: ['light', 1.3], 3: ['void', 1], 16: ['crowd', 3], 28: ['light', 1.6], 4: ['mix', 2], 29: ['edge'], 17: ['void', 2], 5: ['light', 1.8], 30: ['mix', 3], 31: ['wx'],
+  33: ['kin'], 34: ['dark', 1.6], 35: ['crowd', 5], 36: ['mix', 3], 37: ['light', 2], 38: ['hyb', 2], 39: ['alone'], 40: ['wx'], 41: ['edge'], 42: ['light', 2.2], 43: ['mix', 5],
+  10: ['crowd', 4], 19: ['dark', 1.6], 22: ['alone'], 48: ['edge'], 49: ['dark', 1.6], 53: ['light', 2], 57: ['mix', 3], 61: ['void', 1], 63: ['mix', 4], 66: ['light', 2], 69: ['wx'], 70: ['void', 2], 71: ['mix', 3], 78: ['light', 2.2], 82: ['void', 1], 85: ['dark', 1.6], 88: ['light', 2.2], 89: ['mix', 6],
+};
 const isBase = k => !PLANTS[k].from;
 const BASE = PLANTS.map((_, k) => k).filter(isBase).sort((a, b) => PLANTS[a].cost - PLANTS[b].cost); // ordre de déblocage
 const HYB = PLANTS.map((_, k) => k).filter(k => !isBase(k)).sort((a, b) => PLANTS[a].cost - PLANTS[b].cost);
@@ -222,7 +239,7 @@ const UPGRADES = {
 };
 
 // L'Atelier est rangé par thème.
-const SHELVES = [['Serre', ['terrasse', 'etage']], ['Culture', ['engrais', 'nutri', 'reflet', 'prisme']], ['Récolte à la main', ['main', 'bobine', 'luciole']], ['Drones', ['drone', 'rotor', 'combo', 'batterie']]];
+const SHELVES = [['Serre', ['terrasse', 'etage'], 'terrasse'], ['Culture', ['engrais', 'nutri', 'reflet', 'prisme'], 'engrais'], ['Récolte', ['main', 'bobine', 'luciole'], 'main'], ['Drones', ['drone', 'rotor', 'combo', 'batterie'], 'drone']];
 
 const LAB = {
   seve: { name: 'Sève ancestrale', info: 'Récoltes +25 %' },
@@ -256,14 +273,15 @@ const TUTO = [
   { id: 'lumiere', t: 'Lumière', d: 'Les plantes s’éclairent entre elles, et la lumière accélère la pousse. Colle deux lumiherbes à un champi-néon', ok: s => s.district > 0 || s.grid.filter((p, i) => p && p.k === 0 && lightAt(s, i) >= .3).length >= 2, on: s => s.seen > 2, r: 100 },
   { id: 'melange', t: 'Mélange', d: 'Chaque espèce différente à côté d’une plante augmente sa valeur. Cultive 3 espèces', ok: s => species(s) >= 3, on: s => s.seen > 2, r: 200 },
   { id: 'naissance', t: 'Croisement', d: 'Un champi contre une lumiherbe, une cuve vide à côté et une lumière de x1,3 : une espèce inconnue naît en 25 s', el: '#aim', ok: s => s.found.length > 0, on: s => s.seen > 2 && s.harv > 15, r: 300 },
-  { id: 'herbier', t: 'Herbier', d: 'Toutes les recettes sont ici. Ouvre une fiche et choisis « Suivre cette espèce »', el: '#aim', ev: 1, on: s => s.found.length > 0 },
+  { id: 'herbier', t: 'Herbier', d: 'Toutes les recettes sont ici. Ouvre une fiche et choisis « Suivre cette espèce »', el: '.menu[data-tab=herbier]', ev: 1, on: s => s.found.length > 0 },
   { id: 'motif', t: 'Combinaisons', d: 'Certaines formes donnent un bonus. Essaie quatre plantes identiques en ligne', ok: s => s.pats.length > 0, on: s => s.harv > 25 && lvl(s, 'terrasse') > 0, r: 400 },
-  { id: 'carnet', t: 'Carnet', d: 'Ouvre le Carnet : il garde tes combinaisons et donne un indice pour chacune des autres', el: '.menu[data-tab=atelier]', ev: 1, on: s => s.pats.length > 0 },
+  { id: 'carnet', t: 'Carnet', d: 'Ouvre l’Herbier, puis l’onglet Carnet : il garde tes combinaisons et donne un indice pour chacune des autres', el: '.menu[data-tab=herbier]', ev: 1, on: s => s.pats.length > 0 },
+  { id: 'besoin', t: 'Plantes exigeantes', d: 'Certaines plantes ne poussent que dans de bonnes conditions. Choisis le bambou-pixel : les cuves où il se plairait s’allument en vert. Plantes-en deux côte à côte', ok: s => s.floors.some((g, f) => g.some((p, i) => p && NEEDS[p.k] && p.g > .1 && onFloor(s, f, () => growOk(s, i)))), on: s => s.seen > 4, r: 300 },
   { id: 'terrasse', t: 'Terrasse', d: 'Agrandis la serre avec la Terrasse, dans l’Atelier', el: '.menu[data-tab=atelier]', ok: s => lvl(s, 'terrasse') > 0 || s.district > 0, on: s => s.seen > 3, r: 200 },
   { id: 'geante', t: 'Plante géante', d: 'Quatre plantes identiques en carré n’en font plus qu’une, géante', ok: s => s.pats.includes(GIANT), on: s => s.pats.length > 0, r: 600 },
   { id: 'saison', t: 'Saisons', d: 'La saison change toutes les 4 minutes. Une plante de saison pousse plus vite et vaut plus ; elle porte une pastille dans la liste', el: '#sea', lu: 1, on: s => s.harv > 40 },
   { id: 'maitrise', t: 'Maîtrise', d: 'Récolte souvent la même espèce : elle passe bronze, argent puis or, et rapporte plus, pour toujours', ok: s => PLANTS.some((_, k) => mastery(s, k) > 0), on: s => s.harv > 20, r: 300 },
-  { id: 'code', t: 'Sauvegarde', d: 'Ta partie s’enregistre seule sur ce téléphone. Crée un code pour la mettre à l’abri', el: '#bSet', ev: 1, on: s => s.harv > 90 },
+  { id: 'code', t: 'Sauvegarde', d: 'Ta partie s’enregistre seule sur ce téléphone. Dans les Paramètres, crée un code pour la mettre à l’abri', el: '#bSet', ev: 1, on: s => s.harv > 90 },
   { id: 'pollen', t: 'Pollen', d: 'Avec Croiser, touche une plante : tu sauras ce qui manque pour un croisement, ou tu le forceras avec du pollen', el: '[data-tool=croix]', ev: 1, on: s => s.found.length > 0 && s.pol >= 8 },
   { id: 'arracher', t: 'Arracher', d: 'Avec Arracher, tu libères une cuve et récupères la moitié du prix payé', el: '[data-tool=arrache]', ev: 1, on: s => s.seen > 4 },
   { id: 'glitch', t: 'Glitch', d: 'Une plante grésille : elle est bloquée et contamine ses voisines identiques. Touche-la pour la soigner', ev: 1, vite: 1, on: s => s.grid.some(p => p && p.v) },
@@ -278,9 +296,9 @@ const TUTO = [
   { id: 'etage', t: 'Étages', d: 'Achète l’étage inférieur : une deuxième serre, sous la première', el: '.menu[data-tab=atelier]', ok: s => floorCount(s) > 1, on: s => s.run > rawUp(UPGRADES.etage, 0) * priceK(s) * .1 },
   { id: 'ascenseur', t: 'Ascenseur', d: 'Change d’étage avec ces boutons. Tous les étages produisent en même temps', el: '#floors', ev: 1, on: s => floorCount(s) > 1 },
   { id: 'client', t: 'Clients', d: 'Un client attend au rez-de-chaussée. Récolte toutes les fleurs de son bouquet dans un même circuit', el: '#floors', ok: s => s.served > 0, on: s => floorCount(s) > 2, r: 0 },
-  { id: 'train', t: 'Le train de nuit', d: 'La ville est rallumée. Depuis le Labo, pars pour la suivante quand tu veux', el: '.menu[data-tab=labo]', ok: s => s.district > 0, on: s => lit(s) >= 1 },
-  { id: 'talent', t: 'Talent', d: 'Choisis ton talent pour cette ville : il est dans le Carnet', el: '.menu[data-tab=atelier]', ok: s => s.tal >= 0, vite: 1, on: s => s.talP.length > 0 },
-  { id: 'labo', t: 'Labo', d: 'Dépense tes graines mutantes au Labo : ces bonus restent pour toujours', el: '.menu[data-tab=labo]', ok: s => Object.values(s.lab).some(n => n > 0), on: s => s.mut > 0 && s.district > 0 },
+  { id: 'train', t: 'Le train de nuit', d: 'La ville est rallumée. Le billet est tout en haut de l’Atelier : pars pour la suivante quand tu veux', el: '.menu[data-tab=atelier]', ok: s => s.district > 0, on: s => lit(s) >= 1 },
+  { id: 'talent', t: 'Talent', d: 'Choisis ton talent pour cette ville : il est dans le Carnet, à côté de l’Herbier', el: '.menu[data-tab=herbier]', ok: s => s.tal >= 0, vite: 1, on: s => s.talP.length > 0 },
+  { id: 'labo', t: 'Pour toujours', d: 'Dépense tes graines mutantes en bas de l’Atelier, rayon « Pour toujours » : ces bonus ne se perdent jamais', el: '.menu[data-tab=atelier]', ok: s => Object.values(s.lab).some(n => n > 0), on: s => s.mut > 0 && s.district > 0 },
 ];
 // Étape à montrer, ou null. Celles déjà réussies sont cochées au passage et rendues dans won.
 function tutoStep(s) {

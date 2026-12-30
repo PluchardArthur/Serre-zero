@@ -1,7 +1,7 @@
 // Petits sons synthétiques : chaque espèce a sa note, une récolte joue donc une mélodie.
 const Snd = {
   c: null, on: true, last: 0,
-  wake() { if (!this.on) return; try { this.c = this.c || new (window.AudioContext || window.webkitAudioContext)(); if (this.c.state === 'suspended') this.c.resume(); } catch (e) { this.c = null; } },
+  wake() { if (!this.on && !Mus.on) return; try { this.c = this.c || new (window.AudioContext || window.webkitAudioContext)(); if (this.c.state === 'suspended') this.c.resume(); } catch (e) { this.c = null; } },
   tone(f, d = .25, v = .08, type = 'triangle', to = f, at = 0) {
     if (!this.on || !this.c || this.c.state !== 'running') return;
     const t = this.c.currentTime + at, o = this.c.createOscillator(), g = this.c.createGain();
