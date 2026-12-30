@@ -311,4 +311,5 @@ function draw(s, drones, dt) {
   if (R.flash > 0) { vk.fillStyle = `rgba(235,255,250,${Math.min(1, R.flash)})`; vk.fillRect(0, 0, view.width, view.height); }
   if (R.dark > 0) { vk.fillStyle = `rgba(2,8,14,${Math.min(1, R.dark)})`; vk.fillRect(0, 0, view.width, view.height); }
   R.infoT = Math.max(0, R.infoT - dt);
+  R.flash = Math.max(0, R.flash - dt * .45); // l'éclair s'éteint en moins d'une seconde
 }
