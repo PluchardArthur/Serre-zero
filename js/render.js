@@ -13,6 +13,7 @@ const QUALITY = [{ out: 1, every: 3 }, { out: 1, every: 2 }, { out: 2, every: 1 
 R.ql = 1; R.tick = 0; R.hud = [];
 function setQuality(n) { if (R.ql === n) return; R.ql = n; if (view) resize(); }
 
+const ZOOM = 1.2; // taille de la serre à l'écran
 function initView(c) { view = c; vk = c.getContext('2d', { alpha: false }); new ResizeObserver(resize).observe(c.parentElement); resize(); }
 // La serre grandit avec la terrasse (3 à 6 cases) et la caméra recule d'autant.
 // bx, by : coin de la partie ouverte ; gx, gy : coin de la case 0, qui peut être hors de la serre.
@@ -24,7 +25,9 @@ function resize() {
   R.size = key; const [o, z] = AREA[R.lv], n = R.n = z - o + 1;
   // La serre prend toute la place libre entre les panneaux : z0 et z1 en sont les bords, en pixels d'écran. Côté court, elle peut passer un peu dessous.
   const wide = w > h, [z0, z1] = DESK.matches ? [322, b.width - 134] : wide ? [246, b.width - 172] : [0, b.width], st = dpr < 1.5 ? 2 : 1;
-  R.sc = Math.max(1, Math.floor(st * Math.min((z1 - z0) * dpr / (CW * n + (wide ? 16 : 24)), (h - low) / (CH * n + (low ? 38 : wide ? 34 : 66)), (dpr < 1.5 || low ? 160 : 112) * dpr / CW)) / st);
+  // base : la taille d'origine. On vise ZOOM fois plus grand, sans jamais dépasser la place libre (max).
+  const base = Math.floor(Math.min(w / (CW * n + 26), (h - low) / (CH * n + (low ? 48 : wide ? 70 : 66)), (dpr < 1.5 ? 96 : wide ? 66 : 72) * dpr / CW)), max = Math.min((z1 - z0) * dpr / (CW * n + (wide ? 16 : 24)), (h - low) / (CH * n + (low ? 38 : wide ? 34 : 66)));
+  R.sc = Math.max(1, Math.min(Math.round(base * ZOOM * st), Math.floor(max * st)) / st);
   R.dpr = dpr; R.W = Math.ceil(w / R.sc); R.H = Math.ceil(h / R.sc); R.q = Math.min(R.sc, QUALITY[R.ql].out);
   { const a = R.W * R.q, c = R.H * R.q; if (view.width !== a || view.height !== c) { view.width = a; view.height = c; } view.style.width = R.W * R.sc / dpr + 'px'; view.style.height = R.H * R.sc / dpr + 'px'; }
   for (const k of LAYERS) { const d = k === 'b1' ? 2 : k === 'b2' ? 4 : k === 'b3' ? 8 : k === 'bd' ? 1.2 : k === 'h1' || k === 'pl' ? 2 : k === 'h2' ? 6 : 1; /* bd : léger flou du lointain, les tours proches restent nettes */ const c = mk(Math.ceil(R.W / d), Math.ceil(R.H / d)); buf[k] = c.getContext('2d'); }
