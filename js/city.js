@@ -176,7 +176,7 @@ function bigTree(s, kind, x, top, base, r, L) {
 function buildCity(s, L) {
   const deep = floorCount(s) - 1, more = k => Math.ceil(deep * R.H * DROP[k]);
   const D = DISTRICTS[s.district % DISTRICTS.length], { W, H, hz } = R, r = rng(23 + s.district * 97), M = AMPX + 3;
-  const kind = ['plage', 'parc', 'neige'].includes(D.kind) ? D.kind : '', dens = D.dens || .7; City.kind = D.kind; City.D = D; City.hot = mix(D.sky[1], D.sky[2], .4 + .5 * L); City.vx = W / 2; City.vy = Math.round(hz * .66); City.last = ''; City.M = M;
+  const kind = ['plage', 'parc', 'neige'].includes(D.kind) ? D.kind : '', dens = D.dens || .7; City.kind = D.kind; City.D = D; City.hot = mix(D.sky[1], D.sky[2], .4 + .5 * L); City.vx = R.cx; City.vy = Math.round(hz * .66); City.last = ''; City.M = M;
   const { vx, vy, hot } = City;
   // ciel et lune : une seule toile, un peu plus grande que l'écran
   const sky = City.sky = mk(W + M * 2, H + M + more('sky')), k = sky.getContext('2d');
@@ -222,8 +222,8 @@ function buildCity(s, L) {
       if (room > 40) { put(0, Math.min(62, room * .46) | 0, hz + Q * (left ? .42 : .56)); for (const [o, t] of room > 76 ? [[.62, .2], [.95, .46]] : [[.85, .3]]) bigTree(wood, kind, Math.round(rim + dir * room * o) + M, Math.round(hz + Q * t), Math.round(foot), r, L); } else grow((a + b) / 2); return; }
     if (kind) { for (let x = a + 8 + r() * 10; x < b; x += 30 + r() * 34) grow(x); if (room > 60 && deep) { const w = Math.min(room - 8, 46 + r() * 24) | 0; City.near.push(box(2, Math.round(a + r() * (room - w)), w, Math.round(foot - H * .3), { p: .2, pb: .46, s: .6, dep: 30 })); } return; } if (room < 48) { City.near.push(box(2, a, room, Math.round(hz * (-.12 + r() * .3)), { p: .2, pb: .46, s: .6, dep: 46 })); return; }
     for (let x = a; x < b;) { let w = Math.min(b - x, 54 + (r() * 40 | 0)); if (w < 20) break; if (b - x - w < 34) w = Math.min(b - x, 104); /* pas de tour maigre dans le reste */ if (room > 90 && r() > .5 + .35 * dens) { x += 30 + r() * 24; continue; } const low = room > 90 && r() < .78 - .3 * dens; /* la plupart sont basses : on voit le ciel et le lointain */ City.near.push(box(2, x, w, Math.round(low ? hz + (H - hz) * (.22 + r() * .55) : hz * (-.15 + r() * .5)), { p: .2, pb: .46, s: .6, dep: 46 })); x += w + (12 + r() * 30) / dens | 0; } };
-  const nx = Math.max(x0 - 7, Math.round(W * .15)); // écran étroit : elles passent derrière le toit et la verrière
-  side(nx < 56 ? -4 : -14, nx); side(W - nx, nx < 56 ? W + 4 : W + 14);
+  const nx = Math.max(x0 - 7, Math.round(W * .15)), nr = Math.min(x1 + 8, Math.round(W * .85)); // écran étroit : elles passent derrière le toit et la verrière
+  side(nx < 56 ? -4 : -14, nx); side(nr, W - nr < 56 ? W + 4 : W + 14);
   if (wood) { for (const c of ['A', 'E']) wood[c] = Spr.bake(wood[c]); City.wood = wood; }
   // voie du train
   City.rail = Math.round(hz - 17);
