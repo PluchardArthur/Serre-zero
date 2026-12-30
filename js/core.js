@@ -1,5 +1,5 @@
 // Règles du jeu, sans aucun affichage.
-const newState = () => ({ v: 2, lm: 12, run: 0, all: 0, district: 0, mut: 0, up: {}, lab: {}, grid: Array(N * N).fill(null), harv: 0, obj: 0, seen: 1, frenzy: 0, pol: 0, found: [], best: 1, ord: null, ordIn: 20, ordN: 0, vir: 50, wx: null, wxIn: 150, snd: true, mus: true, t: Date.now() });
+const newState = () => ({ v: 2, lm: 12, run: 0, all: 0, district: 0, mut: 0, up: {}, lab: {}, grid: Array(N * N).fill(null), harv: 0, obj: 0, seen: 1, frenzy: 0, pol: 0, found: [], best: 1, ord: null, ordIn: 20, ordN: 0, vir: 50, aim: -1, wx: null, wxIn: 150, snd: true, mus: true, t: Date.now() });
 const lvl = (s, k) => s.up[k] || 0, lab = (s, k) => s.lab[k] || 0;
 const tech = (s, k) => lvl(s, k) >= TECH[k][0], wxIs = (s, k) => !!s.wx && s.wx.k === k;
 const unlocked = (s, k) => isBase(k) ? BASE.indexOf(k) < s.seen : s.found.includes(k);
@@ -188,6 +188,29 @@ function pollinate(s, br, i) {
   return birth(s, k, i, j);
 }
 
+// Espèce visée : celle de la quête, sinon celle choisie par le joueur, sinon la plus accessible.
+function aimOf(s) {
+  if (s.ord && s.ord.type === 'espece' && !s.ord.need[0].d) return s.ord.need[0].k;
+  if (s.aim >= 0 && !s.found.includes(s.aim)) return s.aim;
+  const left = HYB.filter(k => !s.found.includes(k)); if (!left.length) return -1;
+  return left.find(k => PLANTS[k].from.every(p => unlocked(s, p))) ?? left[0];
+}
+function bestPair(s, k) {
+  let best = null; const [a, b] = PLANTS[k].from;
+  for (let i = 0; i < N * N; i++) if (s.grid[i] && s.grid[i].k === a) for (const [j, d] of NEAR[i]) if (d === 1 && s.grid[j] && s.grid[j].k === b) { const n = missing(s, k, i, j).length; if (!best || n < best.n) best = { i, j, n }; }
+  return best;
+}
+// Liste des étapes vers une espèce, avec l'état en direct.
+function track(s, k, br = {}) {
+  const P = PLANTS[k], q = bestPair(s, k), out = P.from.map(p => ({ t: unlocked(s, p) ? PLANTS[p].name : `Débloquer ${PLANTS[p].name}`, ok: s.grid.some(o => o && o.k === p), k: p }));
+  out.push({ t: 'Côte à côte', ok: !!q });
+  for (const c of recipe(k)) {
+    const [n, a, b] = c, free = n === 'gear' || n === 'wx' || n === 'kinds', ok = q ? condOk(s, c, q.i, q.j) : free && condOk(s, c, 0, 0);
+    out.push({ ok, t: n === 'light' ? `Lumière ${xs(a)}${q && !ok ? ` (ici ${xs((Math.floor(Math.min(lightX(s, q.i), lightX(s, q.j)) * 10) / 10).toFixed(1))})` : ''}` : n === 'ripe' ? 'Toutes deux mûres' : n === 'gear' ? `${UPGRADES[a].name} niv. ${b}` : n === 'near' ? `${PLANTS[a].name} à côté` : n === 'wx' ? `Attendre : ${WEATHER[a].name.toLowerCase()}` : n === 'free' ? `${a} cuves vides autour` : n === 'kinds' ? `${a} espèces en serre (${species(s)})` : 'Une cuve vide à côté' });
+  }
+  return { steps: out, done: out.filter(o => o.ok).length, grow: q ? Math.min(1, (br[Math.min(q.i, q.j) + '-' + Math.max(q.i, q.j)] || 0) / BREED) : 0 };
+}
+
 /* ---------- Météo ---------- */
 function stepWeather(s, dt, rnd = Math.random) {
   if (s.wx) { s.wx.t -= dt; if (s.wx.t <= 0) { s.wx = null; s.wxIn = 110 + rnd() * 90; return { end: true }; }
@@ -315,7 +338,7 @@ function cleanState(o) {
   s.district = Math.floor(num(o.district, 0)); s.obj = Math.floor(num(o.obj, 0));
   s.seen = Math.max(1, Math.min(BASE.length, Math.floor(num(o.seen, 1)))); s.snd = o.snd !== false; s.mus = o.mus !== false;
   if (o.v !== 2) { const c = PLANTS[Math.min(6, s.seen) - 1].cost; s.seen = BASE.filter(k => PLANTS[k].cost <= c).length; } // les 4 graines ajoutées s'intercalent
-  s.pol = Math.floor(num(o.pol, 0)); s.best = Math.max(1, Math.floor(num(o.best, 1))); s.ordN = Math.floor(num(o.ordN, 0));
+  s.aim = HYB.includes(o.aim) ? o.aim : -1; s.pol = Math.floor(num(o.pol, 0)); s.best = Math.max(1, Math.floor(num(o.best, 1))); s.ordN = Math.floor(num(o.ordN, 0));
   if (Array.isArray(o.found)) s.found = [...new Set(o.found)].filter(k => Number.isInteger(k) && !!PLANTS[k] && !isBase(k));
   for (const k in UPGRADES) s.up[k] = Math.min(UPGRADES[k].max || 999, Math.floor(num(o.up && o.up[k], 0)));
   for (const k in LAB) s.lab[k] = Math.min(LAB[k].max || 999, Math.floor(num(o.lab && o.lab[k], 0)));

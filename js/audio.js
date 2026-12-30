@@ -12,6 +12,7 @@ const Snd = {
   pluck(k, soft) { const n = performance.now(); if (n - this.last < 55) return; this.last = n; const f = [659, 523, 440, 392, 330, 262][k % 6] * [1, 1.5, 2][Math.random() * 3 | 0]; this.tone(f, .4, soft ? .025 : .07); this.tone(f * 2, .2, soft ? .008 : .025, 'sine'); },
   link(n) { this.tone([523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760, 2093][Math.min(10, n)], .16, .05); },
   zap() { this.tone(1400, .12, .05, 'sawtooth', 200); },
+  birth() { [262, 330, 392, 523].forEach((f, i) => this.tone(f, .9 - i * .12, .05, 'triangle', f * 2, i * .16)); [784, 988, 1175, 1568, 1976].forEach((f, i) => { this.tone(f, .5, .06, 'square', f, 1.15 + i * .075); this.tone(f / 2, .8, .05, 'triangle', f / 2, 1.15 + i * .075); }); },
   thunder() { this.tone(90, .9, .12, 'sawtooth', 34); this.tone(1800, .06, .05, 'square', 300); },
   plant() { this.tone(180, .12, .07, 'sine', 320); },
   tick() { this.tone(900, .04, .02, 'square'); },

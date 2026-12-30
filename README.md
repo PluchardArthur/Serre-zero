@@ -29,6 +29,7 @@ L'interface est pensée pour le paysage (ville plein écran, commandes à droite
 | `js/city.js` | La ville en fausse 3D : plans, tours en perspective, caméra, enseignes, circulation, carpe |
 | `js/render.js` | Toit, serre, lumière, particules |
 | `js/gear.js` | Équipement visible de la serre et effets de météo |
+| `js/reveal.js` | Animation de naissance d'une espèce |
 | `js/audio.js` | Sons synthétiques |
 | `js/music.js` | Musique lofi 8 bits générée en direct |
 | `js/main.js` | Interface, gestes, sauvegarde, boucle |

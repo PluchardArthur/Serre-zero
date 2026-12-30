@@ -6,7 +6,9 @@ const mix = (a, b, t) => { const A = rgb(a), B = rgb(b); return '#' + A.map((v, 
 function rng(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 class Spr {
-  constructor(w, h) { this.w = w; this.h = h; this.A = mk(w, h); this.E = mk(w, h); this.a = this.A.getContext('2d'); this.e = this.E.getContext('2d'); }
+  // cpu : pour les grandes textures peintes pixel par pixel, bien plus rapide ; bake() en fait ensuite des images ordinaires
+  constructor(w, h, cpu) { this.w = w; this.h = h; this.A = mk(w, h); this.E = mk(w, h); const o = cpu ? { willReadFrequently: true } : undefined; this.a = this.A.getContext('2d', o); this.e = this.E.getContext('2d', o); }
+  static bake(c) { const d = mk(c.width, c.height); d.getContext('2d').drawImage(c, 0, 0); return d; }
   // tilt < 1 : l'image est vue de plus haut, les hauteurs se tassent vers le pied sans perdre de détail
   low(y, h) { return this.tilt ? [Math.round(OY - (OY - y) * this.tilt), Math.max(1, Math.round(h * this.tilt))] : [Math.round(y), h]; }
   p(x, y, c, w = 1, h = 1) { x = Math.round(x); [y, h] = this.low(y, h); this.a.fillStyle = c; this.a.fillRect(x, y, w, h); this.e.clearRect(x, y, w, h); }
@@ -177,9 +179,8 @@ DRAW.push(
   hybrid(4, ['#6a3a08', '#e0a020', '#fff0a0', '#ffffff'], (s, g, w, ripe) => { const c = ['#ff5a78', '#ffb340', '#7dff8a', '#4db8ff', '#c98cff']; if (g > .4) c.forEach((q, i) => { for (let a = .35; a < 2.8; a += .09) (ripe || i % 2) && s.g(OX + Math.cos(a) * (10 + i) * g + w, OY - 12 * g - Math.sin(a) * (9 + i) * g, q); }); }),
 );
 const STAGES = 7, SWAY = [-1.5, -.7, 0, .7, 1.5];
-const SPR = PLANTS.map((_, k) => Array.from({ length: STAGES }, (_, st) => SWAY.map(w => {
-  const s = new Spr(PW, PH); s.tilt = .7; DRAW[k](s, st === STAGES - 1 ? 1 : .12 + .8 * st / (STAGES - 1), w, st === STAGES - 1); return s;
-})));
+function plantSpr(k, st, w, tilt) { const s = new Spr(PW, PH); s.tilt = tilt; DRAW[k](s, st === STAGES - 1 ? 1 : .12 + .8 * st / (STAGES - 1), w, st === STAGES - 1); return s; }
+const SPR = PLANTS.map((_, k) => Array.from({ length: STAGES }, (_, st) => SWAY.map(w => plantSpr(k, st, w, .7))));
 const stageOf = g => g >= 1 ? STAGES - 1 : Math.min(STAGES - 2, Math.floor(g * (STAGES - 1)));
 
 const DRONE = [0, 1].map(f => {

@@ -27,7 +27,7 @@ function paintSign(k, s) { // tubes et lettres, sans le panneau
 function paintFace(seed, D, L, z, w, h, o) {
   // trois tirages indépendants de L : quand le courant monte, les mêmes tours s'allument, rien ne bouge
   let r = rng(seed); const rw = rng(seed + 1), rs = rng(seed + 2);
-  const s = new Spr(w + PAD * 2, h + UP), k = s.a, e = s.e, pick = a => a[r() * a.length | 0], on = .015 + .985 * L, NEON = D.neon;
+  const s = new Spr(w + PAD * 2, h + UP, true), k = s.a, e = s.e, pick = a => a[r() * a.length | 0], on = .015 + .985 * L, NEON = D.neon;
   const X = PAD, T = UP, B = UP + h, c = o.base, out = { ...s, A: s.A, E: s.E, screens: [], shaky: [], signs: [] };
   const hot = mix(D.sky[1], D.sky[2], .4 + .5 * L), hi = mix(c, D.sky[2], .2 + .14 * L), lo = mix(c, '#000000', .32);
   const solid = (x, y, a, b, col) => { k.fillStyle = col; k.fillRect(x, y, a, b); e.fillStyle = '#000'; e.fillRect(x, y, a, b); };
@@ -53,6 +53,21 @@ function paintFace(seed, D, L, z, w, h, o) {
       else { k.fillStyle = lo; k.fillRect(x, y, wd, wh); }
     }
     if (z === 2 && rw() < .16) { const x = X + 2 + rw() * Math.max(1, w - 8) | 0; k.fillStyle = hi; k.fillRect(x, y + 3, 4, 1); k.fillStyle = lo; k.fillRect(x, y + 4, 4, 2); }
+  }
+  // végétation : jardins de toit, arbres, lierre et lianes. Elle gagne du terrain quand le quartier se rallume.
+  const rv = rng(seed + 3), lush = .45 + .55 * L, GR = ['#1d6b3c', '#2f9a4e', '#7ed36a'].map(q => mix(mix(c, q, [.45, .62, .78][z]), hot, [.3, .14, .04][z])), leaf = (x, y, n = 1, m = 1, q = 1) => { if (y < B) solid(Math.round(x), Math.round(y), n, m, GR[q]); };
+  const bloom = (x, y, v) => { if (z && v < .5 * L + .05) { e.globalAlpha = z === 2 ? .9 : .5; e.fillStyle = NEON[v * 97 % NEON.length | 0]; e.fillRect(Math.round(x), Math.round(y), 1, 1); e.globalAlpha = 1; } };
+  if (!o.side) {
+    const dense = rv(), ph = rv() * 9; for (let x = 0; x < w; x++) { const v = rv(), n = Math.round((1 + Math.sin(x * .8 + ph) * 1.3 + v * 2) * (z ? 1 : .6)); if (dense < .8 && n > 0) { leaf(X + x, T - n, 1, n + 1, v > .6 ? 2 : 1); leaf(X + x, T + 1, 1, 1 + (v * 3 | 0), 0); } }
+    for (let i = 0, n = z ? 1 + (rv() * 2 | 0) : 0; i < n; i++) { const x = X + 3 + rv() * Math.max(1, w - 6), h = (z === 2 ? 5 : 3) + rv() * 4 | 0, q = z === 2 ? 4 : 2, yes = rv() < .3 + .7 * L; if (yes) { solid(Math.round(x), T - h, 1, h, mix(c, '#7a5038', .5)); for (let a = -q; a <= q; a++) for (let b = -q; b <= q; b++) if (a * a + b * b * 1.6 <= q * q + 1) leaf(x + a, T - h - q + 1 + b, 1, 1, a + b < -1 ? 2 : a + b > 2 ? 0 : 1); } }
+  }
+  if (z) {
+    for (let i = 0, n = Math.round(w * h / (z === 2 ? 420 : 520)) + 2; i < n; i++) { // lianes qui pendent des corniches
+      const x0 = X + rv() * w, y0 = i < 3 && !o.side ? T : T + rv() * h * .9, len = (6 + rv() * (z === 2 ? 44 : 24)) * lush, sw = rv() * 9, on2 = rv() < lush; if (on2) leaf(x0 - 2, y0, 5, 2, 1);
+      for (let y = 0; y < len; y++) { const v = rv(); if (!on2) continue; const x = x0 + Math.sin(y * .16 + sw) * 1.6; leaf(x, y0 + y, 1, 1, v > .5 ? 1 : 0); if (v > .55) leaf(x + (v > .78 ? 1 : -1), y0 + y, 1, 1, v > .9 ? 2 : 1); if (v < .05) bloom(x, y0 + y, v * 20); }
+    }
+    for (const sd of [0, 1]) { const n = rv() * h * .7, from = rv() * h, wd = (z === 2 ? 5 : 3) * lush; for (let y = 0; y < n; y++) { const v = rv(), q = Math.round((wd * Math.sin(Math.PI * y / n) + v * 2) * (.6 + .4 * Math.sin(y * .3))); for (let j = 0; j < q; j++) leaf(sd ? X + w - 1 - j : X + j, T + from + y, 1, 1, (j * 3 + y * 5) % 7 < 2 ? 2 : (j + y) % 3 ? 1 : 0); if (v < .04) bloom(sd ? X + w - 2 : X + 1, T + from + y, v * 25); } } // lierre d'angle
+    for (let i = 0; i < h / 26; i++) { const x = X + 1 + rv() * Math.max(1, w - 9), y0 = T + 10 + rv() * h, yes = rv() < lush; for (let j = 0; j < 7; j++) { const v = rv(); if (yes) { leaf(x + j, y0 - (v * 3 | 0), 1, 3, v > .6 ? 2 : 1); if (v > .5) leaf(x + j, y0 + 2, 1, v * 6 | 0, 0); } } } // jardinières
   }
   const halo = (x, y, rad, col, a) => { k.save(); k.beginPath(); k.rect(X, T, w, h); k.clip(); k.globalCompositeOperation = 'lighter'; k.globalAlpha = a; k.drawImage(lightSpr(col), x - rad, y - rad, rad * 2, rad * 2); k.restore(); };
   const sign = (x, y, word, hor, big) => {
@@ -115,6 +130,7 @@ function buildCity(s, L) {
     const base = mix(D.bld[z], '#000000', r() * .18), F = paintFace(r() * 1e9 | 0, D, L, z, w, H + AMPY + 2 - top, { base, free: z === 2, first: Math.max(6, 8 - top) });
     const right = x + w / 2 < vx, SH = Math.ceil((H + AMPY - vy) / o.s + vy - top) + 6, S = paintFace(r() * 1e9 | 0, D, L, z, o.dep, SH, { base: mix(base, '#000000', .3), side: true, first: Math.max(6, 8 - top) });
     if (o.air) { fogOn(F.A, o.air * .5, o.air); fogOn(S.A, o.air * .7, o.air * 1.3); }
+    for (const q of [F, S]) { q.A = Spr.bake(q.A); q.E = Spr.bake(q.E); }
     return { x, w, top, F, S, SH, right, ...o, cap: mix(base, D.sky[2], .26) };
   };
   City.mid = [];
@@ -130,6 +146,7 @@ function buildCity(s, L) {
   const cab = City.cab = new Spr(W + M * 2, hz + 10);
   for (const [ay, by, sag, li] of [[.34, .22, 12, 1], [.12, .3, 9, 0]]) for (let x = 0; x < cab.w; x++) {
     const t = (x - x0 + 9 - M) / (x1 - x0 + 17), y = Math.round(hz * (ay + (by - ay) * t) + sag * 4 * t * (1 - t)); if (t < -.02 || t > 1.02) continue; cab.a.fillStyle = '#05070d'; cab.a.fillRect(x, y, 1, 1);
+    { const v = (x * 37 % 23) / 23, n = v > .45 ? Math.round((v - .4) * (li ? 12 : 18)) : 0; for (let j = 1; j <= n; j++) { cab.a.fillStyle = mix(D.bld[2], j % 3 ? '#2f8a48' : '#66c05a', .35 + .35 * L); cab.a.fillRect(x + (j % 4 === 3 ? 1 : 0), y + j, 1, 1); } }
     if (li && x % 13 === 0) { if ((x * 7 % 11) / 11 < L * 3) { cab.g(x - 1, y + 2, '#ff4a3d', 3, 3); cab.g(x, y + 3, '#ffd08a'); } else cab.p(x - 1, y + 2, '#5a1f22', 3, 3); cab.a.fillStyle = '#05070d'; cab.a.fillRect(x - 1, y + 1, 3, 1); cab.a.fillRect(x - 1, y + 5, 3, 1); }
   }
   // tout premier plan, flou et presque noir : gros câbles et tuyaux au bord de l'écran
@@ -181,8 +198,9 @@ function composeCity() {
   veil(.2); drawBoxes(k, e, City.mid);
   const ry = Math.round(City.rail + cy * .4), rx = Math.round(cx * .4); k.fillStyle = mix(D.bld[2], '#8fa6b8', .35); k.fillRect(0, ry, W, 1); k.fillStyle = D.bld[2]; k.fillRect(0, ry + 1, W, 2); e.fillStyle = '#000'; e.fillRect(0, ry, W, 3);
   for (let x = -28 + rx; x < W; x += 37) { k.fillRect(x, ry, 3, H - ry); e.fillRect(x, ry, 3, H - ry); }
-  veil(.1); drawBoxes(k, e, City.near);
-  const c = [Math.round(cx * .13) - M, Math.round(cy * .13)]; k.drawImage(City.cab.A, ...c); e.drawImage(City.cab.E, ...c);
+  veil(.1); const k2 = buf.nr, e2 = buf.nrE; for (const q of [k2, e2]) { q.globalAlpha = 1; q.globalCompositeOperation = 'source-over'; q.imageSmoothingEnabled = false; q.clearRect(0, 0, W, H); }
+  drawBoxes(k2, e2, City.near);
+  const c = [Math.round(cx * .13) - M, Math.round(cy * .13)]; k2.drawImage(City.cab.A, ...c); e2.drawImage(City.cab.E, ...c);
 }
 
 /* ---------- Parties animées, dessinées dans le calque lumineux ---------- */
@@ -209,8 +227,10 @@ function liveCity(em, s, T, L) {
   } }); em.globalAlpha = 1;
   // train : il passe, puis la voie reste vide un moment
   if (!calm && L > .2) { const p = (T * 62) % (W * 3.4 + 260) - 130, y = Math.round(City.rail + cy * .4) - 6; for (let c = 0; c < 5; c++) { const X = Math.round(p - c * 25 + cx * .4); if (X > W || X < -24) continue; em.fillStyle = '#24354a'; em.fillRect(X, y, 24, 6); em.fillStyle = '#ffe2a8'; for (let i = 0; i < 5; i++) em.fillRect(X + 2 + i * 4, y + 1, 3, 2); em.fillStyle = D.neon[0]; em.fillRect(X, y + 4, 24, 1); } }
-  // ce qui précède passe derrière les tours proches
-  for (const b of City.near) { const X = b.right ? b.x + b.w : b.x, xb = vx + (X - vx) * b.s + cx * b.pb, l = b.sx + PAD, a = Math.min(l, xb), z = Math.max(l + b.w, xb), y = Math.max(b.sy + UP, 0); em.clearRect(l, y, b.w, H); const yb = Math.max(b.sy + UP, vy + (b.top - vy) * b.s); em.clearRect(a, yb, z - a, H); }
+}
+// Enseignes capricieuses et écrans des tours proches
+function liveNear(em, T) {
+  const t = calm ? 3 : T;
   for (const b of City.near) {
     for (const q0 of b.F.shaky) { const q = { ...q0, x: q0.x + b.sx, y: q0.y + b.sy }; const v = (t + q.ph) % 9; if (calm || v > .9 || (v > .25 && v < .5)) paintSign(em, q); else { em.globalAlpha = .18; paintSign(em, q); em.globalAlpha = 1; } }
     for (const q0 of b.F.screens) { const q = { ...q0, x: q0.x + b.sx, y: q0.y + b.sy };
