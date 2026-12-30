@@ -251,13 +251,19 @@ const LAB = {
 };
 
 // sky : haut, milieu, horizon et rue ; bld : tours lointaines -> proches ; neon : enseignes ; win : fenêtres
+// kind : décor de fond (plage, parc, neige ; nuit : enseignes serrées). dens : quantité de tours. pave, road : couleurs du sol en bas.
 const DISTRICTS = [
-  { name: 'Néo-Shinjuku', sky: ['#0a0720', '#2a1450', '#ff3d8b'], bld: ['#33265f', '#1d1a40', '#100f26'], neon: ['#ff2e7e', '#23e5ff', '#ffb02e', '#ff4438', '#b45cff'], win: ['#ffd49a', '#ffe9c4', '#8fe9ff'] },
-  { name: 'Canal d’Akane', sky: ['#14040c', '#51101f', '#ff6a2d'], bld: ['#5c1f30', '#34121f', '#1b0a13'], neon: ['#ff3b30', '#ffb02e', '#ff5fa2', '#ffe9c4', '#3df5d0'], win: ['#ffc37a', '#ffdfae', '#ff8f7a'] },
-  { name: 'Halles de Midori', sky: ['#020f14', '#073b42', '#4dff9d'], bld: ['#12474c', '#0a2b30', '#05171b'], neon: ['#3dff9a', '#d7ff3d', '#23e5ff', '#ff4fa0', '#ffffff'], win: ['#d9ffb0', '#8effd8', '#ffe39a'] },
-  { name: 'Port d’Aoi', sky: ['#030a26', '#10307e', '#35c8ff'], bld: ['#1c3d8c', '#122457', '#0a1230'], neon: ['#2fd4ff', '#5a7dff', '#ffffff', '#ff4f8b', '#ffd23f'], win: ['#c4ecff', '#ffe9b8', '#8fb4ff'] },
-  { name: 'Colline Sakura', sky: ['#1a0a26', '#5a2260', '#ff9fc4'], bld: ['#66306c', '#3b1c46', '#200e28'], neon: ['#ff8fc0', '#ffffff', '#c98cff', '#ff4a70', '#7fe9ff'], win: ['#ffd3e6', '#ffe9c4', '#e0b8ff'] },
-  { name: 'Tokyo Zéro', sky: ['#050506', '#26262e', '#ffcf5a'], bld: ['#3c3c48', '#22222a', '#101014'], neon: ['#ffd23f', '#ffffff', '#ff3b30', '#23e5ff', '#ff8a2e'], win: ['#fff3cf', '#ffe08a', '#ffffff'] },
+  { id: 'neo', name: 'Néo-Shinjuku', sky: ['#0a0720', '#2a1450', '#ff3d8b'], bld: ['#33265f', '#1d1a40', '#100f26'], neon: ['#ff2e7e', '#23e5ff', '#ffb02e', '#ff4438', '#b45cff'], win: ['#ffd49a', '#ffe9c4', '#8fe9ff'] },
+  { id: 'umi', kind: 'plage', dens: .45, name: 'Baie d’Umi', sky: ['#04102a', '#164672', '#ff9a6a'], bld: ['#2c4c6c', '#1b3249', '#0d1c2c'], neon: ['#ffb36a', '#5fe0ff', '#ff7a8a', '#fff0c0', '#7dffd0'], win: ['#ffdca0', '#ffe9c4', '#a8e8ff'], pave: ['#7a5a40', '#9a7654'], road: ['#c0a078', '#d8bc90'] },
+  { id: 'canal', name: 'Canal d’Akane', sky: ['#14040c', '#51101f', '#ff6a2d'], bld: ['#5c1f30', '#34121f', '#1b0a13'], neon: ['#ff3b30', '#ffb02e', '#ff5fa2', '#ffe9c4', '#3df5d0'], win: ['#ffc37a', '#ffdfae', '#ff8f7a'] },
+  { id: 'parc', kind: 'parc', dens: .35, name: 'Parc Hoshi', sky: ['#050a18', '#17324a', '#7fd6a0'], bld: ['#24444c', '#173230', '#0b1c1a'], neon: ['#ffe08a', '#8dffb0', '#ffb46a', '#ff9ad0', '#9fe8ff'], win: ['#ffe9b8', '#ffd48a', '#c4ffe0'], pave: ['#5a5a48', '#74725a'], road: ['#1f4a34', '#2f6a44'] },
+  { id: 'halles', name: 'Halles de Midori', sky: ['#020f14', '#073b42', '#4dff9d'], bld: ['#12474c', '#0a2b30', '#05171b'], neon: ['#3dff9a', '#d7ff3d', '#23e5ff', '#ff4fa0', '#ffffff'], win: ['#d9ffb0', '#8effd8', '#ffe39a'] },
+  { id: 'kabuki', kind: 'nuit', dens: 1.15, signs: .25, name: 'Nuits de Kabuki', sky: ['#12021a', '#4a0a4a', '#ff2a7a'], bld: ['#4a1a4a', '#2c1030', '#16081a'], neon: ['#ff2a6a', '#ffd23f', '#ff5adf', '#3df5ff', '#ff7a2a'], win: ['#ffd49a', '#ff9ac0', '#ffe9c4'] },
+  { id: 'port', name: 'Port d’Aoi', sky: ['#030a26', '#10307e', '#35c8ff'], bld: ['#1c3d8c', '#122457', '#0a1230'], neon: ['#2fd4ff', '#5a7dff', '#ffffff', '#ff4f8b', '#ffd23f'], win: ['#c4ecff', '#ffe9b8', '#8fb4ff'] },
+  { id: 'yuki', kind: 'neige', dens: .4, name: 'Onsen de Yuki', sky: ['#060c20', '#27406f', '#b8d4ff'], bld: ['#3d4e70', '#283552', '#151d32'], neon: ['#ffb45a', '#ffe0a0', '#ff8a5a', '#9fd0ff', '#ffffff'], win: ['#ffcf8a', '#ffe0a8', '#ffb870'], pave: ['#8fa4c0', '#c4d4e8'], road: ['#a8bcd8', '#d4e2f2'] },
+  { id: 'colline', name: 'Colline Sakura', sky: ['#1a0a26', '#5a2260', '#ff9fc4'], bld: ['#66306c', '#3b1c46', '#200e28'], neon: ['#ff8fc0', '#ffffff', '#c98cff', '#ff4a70', '#7fe9ff'], win: ['#ffd3e6', '#ffe9c4', '#e0b8ff'] },
+  { id: 'akiba', kind: 'nuit', dens: .95, signs: .4, name: 'Akiba Électrique', sky: ['#03081c', '#1a1a6a', '#4dffe0'], bld: ['#26307a', '#161c4c', '#0a0e28'], neon: ['#3df5ff', '#ff3fd0', '#a0ff3d', '#ffe04d', '#6a7aff'], win: ['#c4f4ff', '#ffc4f0', '#e8ffc4'] },
+  { id: 'zero', name: 'Tokyo Zéro', sky: ['#050506', '#26262e', '#ffcf5a'], bld: ['#3c3c48', '#22222a', '#101014'], neon: ['#ffd23f', '#ffffff', '#ff3b30', '#23e5ff', '#ff8a2e'], win: ['#fff3cf', '#ffe08a', '#ffffff'] },
 ];
 
 // Tutoriel : une carte à la fois, jusqu'à ce que chaque mécanique ait été vue. on : l'étape a un sens maintenant ; ok : elle est faite.
@@ -292,7 +298,7 @@ const TUTO = [
   { id: 'variante', t: 'Variantes', d: 'Une plante peut repousser dorée, holographique ou noire et valoir jusqu’à 25 fois plus. Les longs circuits aident', ok: s => varCount(s) > 0, on: s => s.harv > 120 },
   { id: 'drone', t: 'Drone', d: 'Un drone récolte à ta place, mais garde la moitié de la valeur. C’est cher : économise', el: '.menu[data-tab=atelier]', ok: s => droneCount(s) > 0, on: s => s.seen > 7 },
   { id: 'pause', t: 'Pause des drones', d: 'Ce bouton arrête les drones, pratique pour garder tes plantes mûres et faire un long circuit', el: '#bPause', ev: 1, on: s => droneCount(s) > 0 },
-  { id: 'ville', t: 'Rallumer la ville', d: 'Tout ce que tu produis rallume le quartier. Atteins 100 %', ok: s => lit(s) >= 1 || s.district > 0, on: s => s.seen > 6 },
+  { id: 'ville', t: 'Rallumer la ville', d: 'La jauge tout en haut montre la lumière de la ville. Tout ce que tu produis la remplit. À 100 %, tu pars pour la ville suivante', el: '#lum', ok: s => lit(s) >= 1 || s.district > 0, on: s => s.seen > 6 },
   { id: 'etage', t: 'Étages', d: 'Achète l’étage inférieur : une deuxième serre, sous la première', el: '.menu[data-tab=atelier]', ok: s => floorCount(s) > 1, on: s => s.run > rawUp(UPGRADES.etage, 0) * priceK(s) * .1 },
   { id: 'ascenseur', t: 'Ascenseur', d: 'Change d’étage avec ces boutons. Tous les étages produisent en même temps', el: '#floors', ev: 1, on: s => floorCount(s) > 1 },
   { id: 'client', t: 'Clients', d: 'Un client attend au rez-de-chaussée. Récolte toutes les fleurs de son bouquet dans un même circuit', el: '#floors', ok: s => s.served > 0, on: s => floorCount(s) > 2, r: 0 },

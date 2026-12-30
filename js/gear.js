@@ -51,7 +51,7 @@ function wxGlow(em, T) { // calque lumineux
   em.globalAlpha = 1;
 }
 function seasonFront(o, s, T) { // quelques pétales, lucioles, feuilles ou flocons selon la saison ; en bas, seulement dehors
-  if (calm) return; const { W, H } = R, i0 = s.sea.i, a = Math.min(1, (SEASON_T - s.sea.t) / 3, s.sea.t / 3), room = s.fl ? R.room : null; if (a <= 0) return;
+  if (calm) return; const { W, H } = R, cold = City.kind === 'neige', i0 = cold ? 3 : s.sea.i, a = cold ? 1 : Math.min(1, (SEASON_T - s.sea.t) / 3, s.sea.t / 3), room = s.fl ? R.room : null; if (a <= 0) return;
   const n = W * H / [2600, 3600, 2400, 900][i0]; for (let i = 0; i < n; i++) { const z = 1 + i % 3, v = [7, -3, 9, 10][i0] * z, x = ((i * 67.3 + T * [8, 2, 11, 4][i0] * z + Math.sin(T * 1.1 + i) * [8, 5, 12, 5][i0]) % (W + 10) + W + 10) % (W + 10) - 5, y = ((i * 41.9 + T * v) % (H + 8) + H + 8) % (H + 8) - 4; if (room && x > room.a0 - 9 && x < room.a1 + 9) continue;
     if (i0 === 1) { o.globalAlpha = a * (.3 + .6 * Math.abs(Math.sin(T * 2 + i))); o.fillStyle = '#ffe27a'; o.fillRect(x | 0, y | 0, 1, 1); continue; }
     const f = Math.sin(T * 3 + i) > 0; o.globalAlpha = a * (.35 + .17 * z); o.fillStyle = i0 === 0 ? '#ffb8dc' : i0 === 2 ? ['#ff8a3a', '#d9502a', '#f0b040'][i % 3] : '#f0f8ff'; o.fillRect(x | 0, y | 0, i0 === 3 ? (z > 2 ? 2 : 1) : f ? 2 : 1, i0 === 3 ? (z > 2 ? 2 : 1) : f ? 1 : 2); } o.globalAlpha = 1;

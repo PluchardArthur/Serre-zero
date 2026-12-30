@@ -13,6 +13,7 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 - **Combinaisons** : neuf formes de plantation à découvrir (rangée, croix, damier, plante géante…), notées dans le Carnet avec un indice pour les autres. Leur effet est dans `PATTERNS`.
 - **Saisons** : quatre minutes chacune ; une plante de saison pousse plus vite et vaut plus.
 - **Clients** : au rez-de-chaussée, un bouquet à récolter dans un seul circuit.
+- **Onze villes** : gratte-ciel, bord de mer, parc, quartiers de nuit, montagne enneigée… La jauge en haut de l'écran montre la lumière de la ville ; à 100 %, le train part pour la suivante.
 - **Talents** : un au choix parmi trois en arrivant dans chaque ville.
 - **Tutoriel** : une carte à la fois (`TUTO` dans `js/data.js`), jusqu'à ce que chaque mécanique ait été vue. On peut la replier.
 - **Temps de pousse** : chaque graine pousse plus lentement que la précédente (`grow0`, `growA`, `growB` dans `BAL`). Certaines sont exigeantes et ne poussent qu'à bonne lumière, bien entourées, au bord, pendant une météo… (`NEEDS`).
@@ -29,7 +30,7 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 - Chaque espèce différente à côté augmente la valeur de la récolte.
 - Clavier : `1` à `6` pour les graines, `X` pour arracher, `C` pour croiser, `P` pour mettre les drones en pause.
 
-L'interface est pensée pour le paysage (ville plein écran, commandes à droite) et s'adapte au portrait.
+L'interface est pensée pour le paysage (ville plein écran, boutons en colonnes sur les côtés) et s'adapte au portrait.
 
 ## Installer sur un téléphone
 

@@ -138,10 +138,12 @@ function build() {
   $('fSkip').onclick = e => { e.stopPropagation(); Film.skip(); }; $('fGo').onclick = () => { Film.stop(); depart(); }; $('fStay').onclick = () => { Film.stop(); tell('Tu restes ici. Le billet de train t’attend en haut de l’Atelier', 'goal', 5000); };
   $('film').onclick = e => { if (e.target.id === 'fCv' && Film.i < Film.list.length - 1) Film.cut(); };
   for (const k in LAB) ui.labs[k] = row(L, k, LAB[k], () => { if (buyLab(S, k)) { bought(ui.labs[k], k); Snd.buy(); refresh(true); save(true); } else Snd.no(); });
+  document.querySelectorAll('.menu').forEach(b => b.insertAdjacentHTML('afterbegin', icon(b.dataset.tab === 'atelier' ? 'main' : 'livre'))); $('lIc').innerHTML = icon('ampoule');
+  $('lum').onclick = () => { const L = lit(S), to = Film.where(S.district + 1); tell(L < 1 ? `Ville rallumée à ${Math.floor(L * 100)} %. Chaque récolte rallume des immeubles. À 100 %, le train part pour ${to}` : `La ville brille à 100 % : prends le train pour ${to} dans l’Atelier`, 'goal', 6000); };
   document.querySelectorAll('.menu').forEach(b => b.onclick = () => openPanel(panel === b.dataset.tab ? null : b.dataset.tab));
   document.querySelectorAll('nav [data-tab]').forEach(b => b.onclick = () => openPanel(panel === b.dataset.tab ? null : b.dataset.tab));
   // toucher à côté du panneau le referme ; sur la serre, ce premier appui ne fait que ça
-  document.addEventListener('pointerdown', e => { if (!panel || e.target.closest('#panel, .menu, #aim, #floors, #tuto, dialog, #born, #film')) return; if (e.target.id === 'view') { e.stopPropagation(); e.preventDefault(); } openPanel(null); }, true);
+  document.addEventListener('pointerdown', e => { if (!panel || e.target.closest('#panel, .menu, #lum, #aim, #floors, #tuto, dialog, #born, #film')) return; if (e.target.id === 'view') { e.stopPropagation(); e.preventDefault(); } openPanel(null); }, true);
   $('sea').onclick = () => { const q = SEASONS[S.sea.i]; tell(`${q[0]}, encore ${Math.ceil(S.sea.t)} s. Les plantes de saison poussent plus vite et valent plus`, 'goal', 4000); };
   $('client').onclick = () => S.cli && tell(`Bouquet demandé : ${bouquet(S.cli)}, dans un même circuit`, 'goal', 5000);
   $('tOk').onclick = () => { const { now } = tutoStep(S); if (now) tuto(now.id); goals(); }; $('tX').onclick = () => { S.tutOff = !S.tutOff; tutKey = ''; Snd.tick(); goals(); save(); };
@@ -188,6 +190,9 @@ function refresh() {
   const r = hist.length > 1 ? (S.all - hist[0][1]) / Math.max(1, (performance.now() - hist[0][0]) / 1000) : 0;
   set($('rate'), r > .05 ? '+' + fmt(r) + '/s' : '');
   const L = lit(S); set($('dist'), DISTRICTS[S.district % DISTRICTS.length].name + (S.district >= DISTRICTS.length ? ' ' + (1 + S.district / DISTRICTS.length | 0) : '')); set($('pct'), Math.floor(L * 100) + ' %'); $('bar').style.width = L * 100 + '%';
+  { const nx = DISTRICTS[(S.district + 1) % DISTRICTS.length].name, B = $('lum'), z = Math.floor(L * 10 + 1e-6); if ($('next').dataset.k !== nx) { $('next').dataset.k = nx; $('next').innerHTML = icon('train') + `<span>${nx}</span>`; } B.classList.toggle('plein', L >= 1);
+    // chaque dizaine rallumée se fête
+    if (ui.dz && ui.dz[0] === S.district && z > ui.dz[1]) { B.classList.remove('cran'); void B.offsetWidth; B.classList.add('cran'); R.pulse = Math.max(R.pulse, .7); if (z < 10 && !(warn && warn.t > performance.now())) tell(`${DISTRICTS[S.district % DISTRICTS.length].name} : ${z * 10} % de la ville rallumée`, 'goal', 2600); } ui.dz = [S.district, z]; }
   ui.seeds.forEach((b, k) => {
     const lock = !unlocked(S, k), c = seedCost(S, k); b.classList.toggle('lock', lock); b.classList.toggle('poor', c > S.lm); b.setAttribute('aria-pressed', tool === k); b.classList.toggle('sais', !lock && mood(S, k) > 0 && seasonOf(k) >= 0); b.style.setProperty('--s', SEASONS[S.sea.i][1]);
     const nx = BASE.indexOf(k) - S.seen; b.hidden = (lock && nx !== 0) || isBase(k) !== !seedTab; if (nx === 0 && isBase(k)) b.style.setProperty('--p', Math.min(100, S.run / PLANTS[k].cost / BAL.unlock * 100) + '%');
@@ -208,7 +213,7 @@ function refresh() {
   $('pol').hidden = !S.pol && !S.found.length; if ($('pol').dataset.n !== String(S.pol)) { $('pol').dataset.n = S.pol; $('pol').innerHTML = icon('pollen') + fmt(S.pol); }
   drawFloors(); drawClient(); drawAim(); if (panel === 'carnet') drawCarnet();
   { const q = SEASONS[S.sea.i]; if ($('sea').dataset.k !== q[2]) { $('sea').dataset.k = q[2]; $('sea').innerHTML = icon(q[2]); $('sea').style.color = q[1]; $('sea').setAttribute('aria-label', 'Saison : ' + q[0]); } }
-  { const b = $('bPause'), k = droneCount(S) ? S.pause ? 'pause' : 'drone' : ''; if (b.dataset.k !== k) { b.dataset.k = k; b.hidden = !k; if (k) { b.innerHTML = icon(k) + `<span>${S.pause ? 'En pause' : 'Drones actifs'}</span>`; b.setAttribute('aria-pressed', S.pause); } } }
+  { const b = $('bPause'), k = droneCount(S) ? S.pause ? 'pause' : 'drone' : ''; if (b.dataset.k !== k) { b.dataset.k = k; b.hidden = !k; if (k) { b.innerHTML = icon(k) + `<span>${S.pause ? 'En pause' : 'Drones'}</span>`; b.setAttribute('aria-pressed', S.pause); } } }
   drawOrder();
   $('wx').hidden = !S.wx; if (S.wx) { set($('wx'), `${WEATHER[S.wx.k].name} ${Math.ceil(S.wx.t)} s`); $('wx').style.color = WEATHER[S.wx.k].col; }
   Mus.lit = Math.pow(L, 1.1); Mus.key = [0, -3, 2, -5, 4, -1][S.district % 6];
@@ -331,7 +336,7 @@ let filmWait = 0;
 function cityFilm(again) {
   const g = mutGain(S), nx = Film.where(S.district + 1); S.film = S.district; save(); openPanel(null); chain = null; drones.hold = null; hideCombo();
   $('fMsg').textContent = `Partir pour ${nx} te donne ${g} graine${g > 1 ? 's' : ''} mutante${g > 1 ? 's' : ''}. Lumens, plantes, étages et améliorations de l’Atelier repartent de zéro ; tes espèces et tes bonus « Pour toujours » restent. Là-bas, équiper la serre coûte ${BAL.price} fois plus cher.`;
-  $('fGo').textContent = 'Prendre le train'; $('fTitle').textContent = `${DISTRICTS[S.district % 6].name} brille à nouveau`;
+  $('fGo').textContent = 'Prendre le train'; $('fTitle').textContent = `${DISTRICTS[S.district % DISTRICTS.length].name} brille à nouveau`;
   Film.city({ district: S.district, plants: myPlants() });
 }
 
