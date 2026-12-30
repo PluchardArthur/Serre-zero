@@ -1,12 +1,15 @@
 // Toutes les valeurs d'équilibrage sont ici.
 // Curseurs d'équilibre. node test/sim.js mesure leur effet sur la durée de chaque ville.
 const BAL = {
-  goals: [1e9, 3e10, 3e11, 5e12, 4e13, 2e14], goalMul: 4, // lumens pour rallumer chaque ville, puis multiplicateur au-delà
-  price: 12,                    // les améliorations coûtent tant de fois plus cher à chaque ville
+  goalSeed: [9, 12, 14, 16, 18, 20, 22, 24, 26, 28], goalMul: 30, // rang de la graine dont le prix sert d'objectif à chaque ville, puis multiplicateur au-delà
+  price: 10,                    // les améliorations coûtent tant de fois plus cher à chaque ville
   engrais: .12, nutri: .07, reflet: .1, rotor: .15, // gain par niveau
   mix: .08, mixUp: .02,         // valeur par espèce voisine différente, puis par niveau de Prisme
   fern: .15,                    // fougère fibre
-  steep: .1,                    // rendement décroissant des espèces chères
+  ladder: 10, ladderUp: .1, yield: .6, // prix d'une graine à l'autre, et part de cette hausse qui se retrouve dans les récoltes
+  unlock: .6,                   // part du prix à produire pour découvrir la graine suivante
+  upMul: 1.4,                   // durcit la hausse de prix des améliorations
+  droneSpeed: 1.5, droneWait: .9, droneCut: .5, // cases par seconde, pause après récolte, part de la valeur récoltée
   soft: 2, softK: .4,           // la lumière accélère à fond jusqu'à x2, puis à 40 %
   same: .03, diff: .12, prisme: .25, // maillons d'un circuit, bonus du prisme muté
   seed: 1.2,                    // une même graine coûte 20 % de plus à chaque exemplaire
@@ -124,9 +127,19 @@ const PLANTS = [
 const fxOf = k => PLANTS[k].fx || NOFX, NOFX = {};
 const genOf = k => PLANTS[k].from ? 1 + Math.max(...PLANTS[k].from.map(genOf)) : 0;
 const FEM = k => /^(Lumiherbe|Fougère|Mousse|Morille|Liane|Orchidée|Courge|Fleur|Pivoine|Glycine|Méduse|Anémone|Tulipe|Rose|Passiflore|Citrouille|Vigne|Lanterne|Treille|Belladone|Lune|Forêt|Forge|Ombre)/.test(PLANTS[k].name);
-// Les espèces chères rapportent un peu moins que leur prix ne le laisserait croire : c'est ce qui donne sa longueur au jeu.
+// Échelle des prix. Chaque graine coûte ladder fois la précédente, et ce facteur augmente lui-même de ladderUp à chaque marche :
+// x10, x10,1, x10,2... Les prix écrits plus haut ne servent qu'à fixer l'ordre et la place des espèces croisées entre les graines.
 const round2 = v => { const p = Math.pow(10, Math.floor(Math.log10(v)) - 1); return Math.round(v / p) * p; };
-function tunePlants() { for (const P of PLANTS) { P.raw = P.raw || P.val; P.val = P.cost > 1000 ? round2(P.raw * Math.pow(P.cost / 1000, -BAL.steep)) : P.raw; } }
+let ladderAt = c => c;
+function tunePlants() {
+  for (const P of PLANTS) { P.raw = P.raw || P.val; P.old = P.old || P.cost; }
+  const steps = PLANTS.filter(P => !P.from).map(P => P.old).sort((a, b) => a - b), now = [Math.log(10)];
+  for (let n = 1; n < steps.length; n++) now.push(now[n - 1] + Math.log(BAL.ladder + BAL.ladderUp * (n - 1)));
+  const last = steps.length - 1;
+  ladderAt = c => { if (c > steps[last]) return round2(Math.exp(now[last]) * Math.pow(c / steps[last], .6)); let n = 0; while (n < steps.length - 2 && c > steps[n + 1]) n++; const t = Math.log(c / steps[n]) / Math.log(steps[n + 1] / steps[n]); return round2(Math.exp(now[n] + (now[n + 1] - now[n]) * t)); };
+  const law = c => c <= 2.5e6 ? .67 * Math.pow(c / 10, .51) : 375 * Math.pow(c / 2.5e6, c > 2.5e6 ? .51 : 1); // rendement d'origine, pour garder les forces et faiblesses de chacune
+  for (const P of PLANTS) { P.cost = ladderAt(P.old); const own = Math.max(.6, Math.min(1.7, P.raw / P.time / law(P.old))); P.val = P.old <= 10 ? P.raw : round2(.67 * Math.pow(P.cost / 10, BAL.yield) * own * P.time); }
+}
 const isBase = k => !PLANTS[k].from;
 const BASE = PLANTS.map((_, k) => k).filter(isBase).sort((a, b) => PLANTS[a].cost - PLANTS[b].cost); // ordre de déblocage
 const HYB = PLANTS.map((_, k) => k).filter(k => !isBase(k)).sort((a, b) => PLANTS[a].cost - PLANTS[b].cost);
@@ -163,27 +176,30 @@ const WEATHER = {
 };
 
 const UPGRADES = {
-  terrasse: { name: 'Terrasse', info: 'Agrandit la serre', costs: [250, 8e3, 4e5], max: 3 },
-  etage: { name: 'Étage inférieur', info: 'D’abord le 1er étage (pousse +15 %), puis la boutique au rez-de-chaussée (valeur +20 %). Chacun a ses drones', costs: [2e6, 1.2e9], max: 2 },
-  drone: { name: 'Drone', info: 'Récolte tout seul', base: 400, mul: 9, max: 5 },
+  terrasse: { name: 'Terrasse', info: 'Agrandit la serre', costs: [200, 3e3, 5e4], max: 3 },
+  etage: { name: 'Étage inférieur', info: 'D’abord le 1er étage (pousse +15 %), puis la boutique au rez-de-chaussée (valeur +20 %). Chacun a ses drones', costs: [3e4, 6e5], max: 2 },
+  drone: { name: 'Drone', info: 'Récolte tout seul, mais ne garde que la moitié de la valeur', base: 2e7, mul: 60, max: 5 },
   bobine: { name: 'Bobine', info: 'Circuits plus longs d’une plante', base: 200, mul: 3.2, max: 12 },
   engrais: { name: 'Engrais quantique', info: 'Récoltes +12 %', base: 60, mul: 2.3 },
   nutri: { name: 'Nutriments', info: 'Pousse +7 %', base: 150, mul: 2.5 },
   reflet: { name: 'Réflecteurs', info: 'Effet de la lumière +10 %', base: 400, mul: 2.9 },
   prisme: { name: 'Prisme', info: 'Bonus de mélange +2 pts', base: 1200, mul: 3.4, max: 12 },
   main: { name: 'Main chaude', info: 'Toucher une pousse : +0,5 s', base: 60, mul: 2.5, max: 15 },
-  combo: { name: 'Pilote de combos', info: 'Les drones récoltent en circuit, une plante de plus par niveau', base: 6e3, mul: 3.5, max: 10 },
-  rotor: { name: 'Rotors', info: 'Drones 15 % plus rapides', base: 900, mul: 3, max: 10 },
+  combo: { name: 'Pilote de combos', info: 'Les drones récoltent en circuit, une plante de plus par niveau', base: 5e8, mul: 6, max: 10 },
+  rotor: { name: 'Rotors', info: 'Drones 15 % plus rapides', base: 5e7, mul: 5, max: 10 },
   luciole: { name: 'Appât à lucioles', info: 'Lucioles dorées plus fréquentes', base: 3e3, mul: 6, max: 5 },
-  batterie: { name: 'Batteries', info: '+2 h de récolte hors ligne', base: 2e3, mul: 6, max: 5 },
+  batterie: { name: 'Batteries', info: '+2 h de récolte hors ligne', base: 5e7, mul: 9, max: 5 },
 };
+
+// L'Atelier est rangé par thème.
+const SHELVES = [['Serre', ['terrasse', 'etage']], ['Culture', ['engrais', 'nutri', 'reflet', 'prisme']], ['Récolte à la main', ['main', 'bobine', 'luciole']], ['Drones', ['drone', 'rotor', 'combo', 'batterie']]];
 
 const LAB = {
   seve: { name: 'Sève ancestrale', info: 'Récoltes +25 %' },
   racine: { name: 'Racines vives', info: 'Pousse +12 %' },
   halo: { name: 'Halo mutant', info: 'Effet de la lumière +12 %' },
   mutation: { name: 'Mutation', info: '+1 % de chance de récolte x8', max: 8 },
-  memoire: { name: 'Mémoire de vol', info: 'Un drone dès le départ', max: 3 },
+  memoire: { name: 'Mémoire de vol', info: 'Un drone dès le départ', max: 3, from: 8 },
   eclair: { name: 'Départ éclair', info: 'Commence avec cinq fois plus de lumens', max: 6 },
 };
 
@@ -209,14 +225,15 @@ const GOALS = [
   { t: 'Plante un champi-néon', ok: s => s.grid.some(p => p && p.k === 1), r: 20 },
   { t: 'Colle des lumiherbes au champi : sa lumière les fait pousser', ok: s => s.grid.filter((p, i) => p && p.k === 0 && lightAt(s, i) >= .3).length >= 2, r: 40 },
   { t: 'Achète une amélioration dans l’Atelier', ok: s => Object.values(s.up).some(n => n > 0), r: 60 },
-  { t: 'Achète ton premier drone', ok: s => droneCount(s) > 0, r: 100 },
+  { t: 'Réussis un circuit de 4 plantes', ok: s => s.best >= 4, r: 100 },
   { t: 'Fais naître une nouvelle espèce : les recettes sont dans l’Herbier', ok: s => s.found.length > 0, r: 200 },
   { t: 'Cultive 3 espèces : chaque couleur voisine augmente la valeur', ok: s => species(s) >= 3, r: 600 },
   { t: 'Agrandis la terrasse', ok: s => lvl(s, 'terrasse') > 0, r: 800 },
   { t: 'Plante un cactus Tesla', ok: s => s.grid.some(p => p && p.k === 3), r: 4e3 },
-  { t: 'Plante un lotus plasma', ok: s => s.grid.some(p => p && p.k === 4), r: 4e4 },
   { t: 'Éclaire tout le quartier', ok: s => s.run >= goalOf(s) || s.district > 0, r: 0 },
   { t: 'Déclenche la Surcharge depuis le Labo', ok: s => s.district > 0, r: 0 },
+  { t: 'Achète ton premier drone', ok: s => droneCount(s) > 0, r: 0 },
+  { t: 'Plante un lotus plasma', ok: s => s.grid.some(p => p && p.k === 4), r: 4e4 },
   { t: 'Plante un arbre-étoile', ok: s => s.grid.some(p => p && p.k === 5), r: 5e5 },
   { t: 'Atteins Tokyo Zéro, le sixième quartier', ok: s => s.district >= 5, r: 0 },
 ];

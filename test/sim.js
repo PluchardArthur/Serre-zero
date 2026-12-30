@@ -5,13 +5,14 @@ vm.runInThisContext(['data', 'core'].map(f => fs.readFileSync(path.join(__dirnam
 ;(function(){
 const E=process.env.BAL;if(E){Object.assign(BAL,JSON.parse(E));tunePlants()}
  const GEST=+(process.env.GESTES||1),Q=+(process.env.Q||5),MAX=+(process.env.MAX||10)*3600,LOG=process.env.LOG;
- const s=newState();let sq=[[],[],[]],T=0,t0=0,act=0,ordT=0,bred=0;const src={plantes:0,quetes:0,lucioles:0,capsules:0};const max={};
+ const s=newState();let sq=[[],[],[]],T=0,t0=0,act=0,ordT=0,bred=0;const src={plantes:0,quetes:0,lucioles:0,capsules:0};const max={};let seen=1,lastS=0;const say2=m=>process.env.SEEDS&&console.log(m);
  const say=m=>console.log(m);
  // rendement estimé : ce que drones et joueur ont le temps de cueillir
- const est=()=>perFloor(s,f=>{const l=[];for(let i=0;i<36;i++){const p=s.grid[i];if(p)l.push([valueAt(s,i),1/(PLANTS[p.k].time/speedAt(s,i)+4)])}l.sort((a,b)=>b[0]-a[0]);let cap=droneCount(s)*.55*(1+.2*lvl(s,'rotor'))*(lvl(s,'combo')?1.5:1)+GEST*2/floorCount(s),r=0;for(const[v,q]of l){const n=Math.min(cap,q);r+=v*n;cap-=n}return r*(1+.1*Math.min(10,chainMax(s)))}).reduce((a,b)=>a+b,0);
+ const est=()=>perFloor(s,f=>{const l=[];for(let i=0;i<36;i++){const p=s.grid[i];if(p)l.push([valueAt(s,i),1/(PLANTS[p.k].time/speedAt(s,i)+4)])}l.sort((a,b)=>b[0]-a[0]);let cap=GEST*2/floorCount(s),r=0,j=0;for(;j<l.length&&cap>0;j++){const n=Math.min(cap,l[j][1]);r+=l[j][0]*n;cap-=n}cap=droneCount(s)*.45*(1+BAL.rotor*lvl(s,'rotor'))*(lvl(s,'combo')?1.5:1);for(;j<l.length&&cap>0;j++){const n=Math.min(cap,l[j][1]);r+=l[j][0]*n*BAL.droneCut;cap-=n}return r*(1+.1*Math.min(10,chainMax(s)))}).reduce((a,b)=>a+b,0);
  while(T<MAX&&s.district<Q){
   T+=.5;const a0=s.all;stepAll(s,sq,.5,()=>{},()=>{},()=>{});
   act+=.5*GEST;while(act>=1){act--;const n=s.grid.filter(p=>p&&p.g>=1).length;if(n>=Math.min(chainMax(s),Math.max(1,s.grid.filter(Boolean).length*.4))){const c=bestChain(s,i=>pickable(s,i),chainMax(s),12);if(c)harvestChain(s,c)}else{const i=s.grid.findIndex(p=>p&&p.g<1);if(i>=0)boost(s,i)}}
+  while(s.seen>seen){say2('graine '+(++seen)+' : '+PLANTS[BASE[seen-1]].name.padEnd(20)+fmt(PLANTS[BASE[seen-1]].cost).padStart(9)+'  à '+(T/60).toFixed(1).padStart(6)+' min  (+'+((T-lastS)/60).toFixed(1)+')  ville '+(s.district+1));lastS=T}
   if(LOG&&s.run>=(max.n||1e3)){say('   '+((T-t0)/60).toFixed(1).padStart(6)+' min : '+fmt(max.n||1e3)+' produits, meilleure plante '+PLANTS[s.grid.reduce((a,p)=>p&&PLANTS[p.k].cost>PLANTS[a].cost?p.k:a,0)].name+', '+fmt(est())+'/s, '+s.grid.filter(Boolean).length+' plantes, amélios '+Object.values(s.up).reduce((a,b)=>a+b,0));max.n=(max.n||1e3)*10}
   src.plantes+=s.all-a0;stepWeather(s,.5);
   if(T%15===0&&floorCount(s)>1)goFloor(s,(T/15)%floorCount(s));
@@ -24,7 +25,7 @@ const E=process.env.BAL;if(E){Object.assign(BAL,JSON.parse(E));tunePlants()}
    for(const k in UPGRADES){if(k==='batterie'||k==='luciole'||k==='main')continue;const c=upCost(s,k);if(c===Infinity||c>s.lm*30+500)continue;s.up[k]=lvl(s,k)+1;let g=est()-r0;s.up[k]--;if(k==='terrasse'||k==='etage')g=Math.max(g,r0*.45);if(k==='bobine')g=Math.max(g,r0*.03);opt.push({c,g,f:()=>buyUp(s,k)})}
    const ks=[...BASE.slice(0,s.seen),...s.found].filter(k=>seedCost(s,k)<=s.lm).sort((a,b)=>PLANTS[b].val/PLANTS[b].time-PLANTS[a].val/PLANTS[a].time).slice(0,3);
    perFloor(s,f=>{let w=-1,wv=1e99;for(let i=0;i<36;i++)if(isOpen(s,i)){const p=s.grid[i],v=p?PLANTS[p.k].val/PLANTS[p.k].time:0;if(v<wv){wv=v;w=i}}if(w<0)return;for(const k of ks){const g=PLANTS[k].val/PLANTS[k].time-wv;if(g<=0)continue;const scale=r0/Math.max(1e-9,perFloor(s,()=>s.grid.reduce((a,p)=>a+(p?PLANTS[p.k].val/PLANTS[p.k].time:0),0)).reduce((a,b)=>a+b,0)||1);opt.push({c:seedCost(s,k),g:g*(r0?scale:1),f:()=>onFloor(s,f,()=>{if(s.grid[w])pull(s,w);plant(s,w,k)})})}});
-   const o=opt.filter(o=>o.g>0).map(o=>({...o,t:Math.max(0,o.c-s.lm)/Math.max(r0,1e-6)+o.c/o.g})).sort((a,b)=>a.t-b.t)[0];if(!o||o.c>s.lm)break;o.f();
+   const o=opt.filter(o=>o.g>0).map(o=>({...o,t:Math.max(0,o.c-s.lm)/Math.max(r0,1e-6)+o.c/o.g})).sort((a,b)=>a.t-b.t)[0];if(!o||o.c>s.lm)break;const d0=lvl(s,'drone'),e0=lvl(s,'etage');o.f();if(lvl(s,'drone')>d0)say2('   drone '+(d0+1)+' à '+(T/60).toFixed(0)+' min, ville '+(s.district+1));if(lvl(s,'etage')>e0)say2('   étage '+(e0+1)+' à '+(T/60).toFixed(0)+' min, ville '+(s.district+1));
   }
   if(mutGain(s)){const m=(T-t0)/60;say('ville '+(s.district+1)+' : '+m.toFixed(1).padStart(6)+' min · espèces '+s.found.length+' · collection x'+collBonus(s).toFixed(2)+' · labo '+Object.values(s.lab).reduce((a,b)=>a+b,0)+' · amélios '+Object.entries(s.up).filter(q=>q[1]).map(([k,n])=>k.slice(0,4)+n).join(' ')+' · quêtes '+Math.round(src.quetes/s.run*100)+' % lucioles '+Math.round(src.lucioles/s.run*100)+' % caps '+Math.round(src.capsules/s.run*100)+' %');for(const k in src)src[k]=0;t0=T;max.n=0;surge(s);sq=[[],[],[]];let c=1;while(c){c=0;for(const k of Object.keys(LAB).sort((a,b)=>labCost(s,a)-labCost(s,b)))if(k!=='memoire'&&buyLab(s,k)){c=1;break}}}
  }

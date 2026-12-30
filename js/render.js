@@ -6,7 +6,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const R = { lv: 0, n: 3, W: 0, H: 0, sc: 1, gx: 0, gy: 0, hz: 0, key: '', time: 0, parts: [], floats: [], arcs: [], waves: [], ptr: null, info: -1, infoT: 0, fly: null, flash: 0, dark: 0, pulse: 0 };
 let view, vk;
 const buf = {}; // calques basse résolution
-const LAYERS = ['bg', 'bgE', 'st', 'stE', 'fg', 'msk', 'pl', 'lit', 'em', 'far', 'sp', 'city', 'nr', 'nrE', 'cn', 'lb', 'ln', 'bd', 'bn', 'out', 'b1', 'b2', 'b3', 'mvO', 'mvE'];
+const LAYERS = ['bg', 'bgE', 'st', 'stE', 'fg', 'msk', 'pl', 'lit', 'em', 'far', 'sp', 'city', 'nr', 'nrE', 'cn', 'lb', 'ln', 'bd', 'out', 'b1', 'b2', 'b3', 'mvO', 'mvE'];
 
 function initView(c) { view = c; vk = c.getContext('2d', { alpha: false }); new ResizeObserver(resize).observe(c.parentElement); resize(); }
 // La serre grandit avec la terrasse (3 à 6 cases) et la caméra recule d'autant.
@@ -19,7 +19,7 @@ function resize() {
   if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
   R.sc = Math.max(1, Math.floor(Math.min(w / (CW * n + 26), h / (CH * n + (w > h ? 70 : 66)), (dpr < 1.5 ? 96 : w > h ? 66 : 72) * dpr / CW)));
   R.dpr = dpr; R.W = Math.ceil(w / R.sc); R.H = Math.ceil(h / R.sc);
-  for (const k of LAYERS) { const d = k === 'b1' ? 2 : k === 'b2' ? 4 : k === 'b3' ? 8 : k === 'bd' ? 2.6 : k === 'bn' ? 1.55 : 1; const c = mk(Math.ceil(R.W / d), Math.ceil(R.H / d)); buf[k] = c.getContext('2d'); }
+  for (const k of LAYERS) { const d = k === 'b1' ? 2 : k === 'b2' ? 4 : k === 'b3' ? 8 : k === 'bd' ? 1.2 : 1; /* bd : léger flou du lointain, les tours proches restent nettes */ const c = mk(Math.ceil(R.W / d), Math.ceil(R.H / d)); buf[k] = c.getContext('2d'); }
   R.bx = Math.floor((R.W - CW * n) / 2);
   R.by = Math.round((R.H - CH * n) / 2 + (w > h ? 14 : 0)); // au milieu de l'écran, la verrière comptant un peu
   R.gx = R.bx - o * CW; R.gy = R.by - o * CH;
@@ -266,8 +266,7 @@ function draw(s, drones, dt) {
   // 7. agrandissement net, puis halos doux par-dessus
   const w = W * R.sc, h = H * R.sc; vk.globalCompositeOperation = 'source-over'; vk.globalAlpha = 1; // profondeur de champ : lointain flou, tours proches légèrement adoucies, serre parfaitement nette
   const bd = b.bd; bd.globalCompositeOperation = 'copy'; bd.imageSmoothingEnabled = true; bd.imageSmoothingQuality = 'medium'; bd.drawImage(b.city.canvas, 0, 0, bd.canvas.width, bd.canvas.height);
-  vk.imageSmoothingEnabled = true; vk.imageSmoothingQuality = 'low'; const bn = b.bn; bn.globalCompositeOperation = 'copy'; bn.imageSmoothingEnabled = true; bn.imageSmoothingQuality = 'medium'; bn.drawImage(b.cn.canvas, 0, 0, bn.canvas.width, bn.canvas.height);
-  vk.drawImage(bd.canvas, 0, 0, w, h); vk.drawImage(bn.canvas, 0, 0, w, h);
+  vk.imageSmoothingEnabled = true; vk.imageSmoothingQuality = 'low';   vk.drawImage(bd.canvas, 0, 0, w, h); vk.imageSmoothingEnabled = false; vk.drawImage(b.cn.canvas, 0, 0, w, h);
   vk.imageSmoothingEnabled = false; vk.drawImage(oc, 0, 0, w, h);
   const fa = b.far; fa.globalCompositeOperation = 'copy'; fa.drawImage(b.bgE.canvas, 0, 0); fa.globalCompositeOperation = 'source-over'; for (const q of [b.lb, b.nrE, b.ln]) fa.drawImage(q.canvas, 0, 0); fa.globalCompositeOperation = 'destination-out'; fa.drawImage(R.move ? oc : b.st.canvas, 0, 0); // la ville cachée par le toit ne brille pas
   let src = ec; for (const n of ['b1', 'b2', 'b3']) { const c = b[n]; c.globalCompositeOperation = 'copy'; c.imageSmoothingEnabled = true; c.drawImage(src, 0, 0, c.canvas.width, c.canvas.height); if (n === 'b1') { c.globalCompositeOperation = 'lighter'; c.drawImage(fa.canvas, 0, 0, c.canvas.width, c.canvas.height); } src = c.canvas; }

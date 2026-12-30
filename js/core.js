@@ -17,7 +17,7 @@ const varCount = s => Object.values(s.vars).reduce((n, v) => n + v.filter(Boolea
 // Bonus permanent : par espèce créée, par palier (MILES) et par variante trouvée.
 function collBonus(s) { let m = (1 + BAL.coll * s.found.length) * (1 + BAL.vari * varCount(s)), p = 1; for (const [n, x] of MILES) if (s.found.length >= n) p = x; return m * p; }
 const unlocked = (s, k) => isBase(k) ? BASE.indexOf(k) < s.seen : s.found.includes(k);
-const goalOf = s => BAL.goals[Math.min(s.district, BAL.goals.length - 1)] * Math.pow(BAL.goalMul, Math.max(0, s.district - BAL.goals.length + 1));
+const goalOf = s => PLANTS[BASE[BAL.goalSeed[Math.min(s.district, BAL.goalSeed.length - 1)]]].cost * Math.pow(BAL.goalMul, Math.max(0, s.district - BAL.goalSeed.length + 1));
 const priceK = s => Math.pow(BAL.price, s.district); // chaque ville est plus chère à équiper que la précédente
 const lit = s => Math.min(1, Math.pow(s.run / goalOf(s), .3));
 const droneCount = s => lvl(s, 'drone') + lab(s, 'memoire');
@@ -122,12 +122,13 @@ function valueAt(s, i) {
 }
 
 const seedCost = (s, k) => Math.ceil(PLANTS[k].cost * Math.pow(BAL.seed, s.grid.filter(p => p && p.k === k).length));
+const rawUp = (u, n) => u.costs ? ladderAt(u.costs[n]) : u.base * Math.pow(u.mul, n * BAL.upMul);
 function upCost(s, k) {
   const u = UPGRADES[k], n = lvl(s, k);
   if (u.max && n >= u.max) return Infinity;
-  return Math.ceil((u.costs ? u.costs[n] : u.base * Math.pow(u.mul, n)) * priceK(s));
+  return Math.ceil(rawUp(u, n) * priceK(s));
 }
-const labCost = (s, k) => LAB[k].max && lab(s, k) >= LAB[k].max ? Infinity : 1 + lab(s, k) * (lab(s, k) + 1) / 2;
+const labCost = (s, k) => LAB[k].max && lab(s, k) >= LAB[k].max ? Infinity : (LAB[k].from || 1) * (1 + lab(s, k) * (lab(s, k) + 1) / 2);
 
 function earn(s, n) { s.lm += n; s.run += n; s.all += n; }
 const sprout = k => ({ k, g: 0, r: 0, v: 0, s: 0, q: 0 });
@@ -135,13 +136,13 @@ function addPollen(s, n) { if (wxIs(s, 'lune')) n *= 2; s.pol += n; dayHit(s, 'p
 function plant(s, i, k) {
   const c = seedCost(s, k);
   if (s.grid[i] || !isOpen(s, i) || s.lm < c) return false;
-  s.lm -= c; s.grid[i] = sprout(k);
+  s.lm -= c; s.grid[i] = sprout(k); s.grid[i].c = c;
   return true;
 }
 function pull(s, i) {
   const p = s.grid[i]; if (!p) return 0;
   s.grid[i] = null;
-  const back = Math.floor(seedCost(s, p.k) / 2);
+  const back = Math.floor((p.c || 0) / 2); // moitié du prix payé ; une plante née d'un croisement n'a rien coûté
   s.lm += back;
   return back;
 }
@@ -364,7 +365,7 @@ function cure(s, i) {
 
 /* ---------- Commandes ---------- */
 const boostK = s => Math.pow(1 + BAL.engrais, lvl(s, 'engrais')) * Math.pow(BAL.seve, lab(s, 'seve'));
-const upBase = ([, k, n], s) => UPGRADES[k].base * Math.pow(UPGRADES[k].mul, n - 1) * priceK(s);
+const upBase = ([, k, n], s) => rawUp(UPGRADES[k], n - 1) * priceK(s);
 function newOrder(s, rnd = Math.random) {
   const rich = Math.max(ratePerSec(s) * 60 * BAL.order, s.lm * .03, 60), roll = rnd();
   // une quête sur trois demande de créer une espèce encore inconnue, si ses deux parents sont débloqués
@@ -430,7 +431,7 @@ function bestChain(s, ok, max, width) { const g = chainSearch(s, ok, max, width)
 const restOf = p => fxOf(p.k).aged ? fxOf(p.k).aged[1] : p.k === 16 || p.q ? 25 : PATIENCE;
 const droneReady = (s, drones, i) => pickable(s, i) && s.grid[i].r >= restOf(s.grid[i]) && !(drones.hold && drones.hold.includes(i)) && !(drones.lock && drones.lock.has(i));
 function stepSquad(s, drones, dt, onHarvest, onCombo) {
-  const sp = 2.4 * (1 + BAL.rotor * lvl(s, 'rotor')), max = droneLen(s), taken = new Set(drones.flatMap(d => d.path || []));
+  const sp = BAL.droneSpeed * (1 + BAL.rotor * lvl(s, 'rotor')), max = droneLen(s), taken = new Set(drones.flatMap(d => d.path || []));
   drones.plan = (drones.plan || 0) - dt;
   for (const d of drones) {
     if (d.wait > 0) { d.wait -= dt; continue; }
@@ -448,9 +449,9 @@ function stepSquad(s, drones, dt, onHarvest, onCombo) {
     if (d.at < d.path.length) continue;
     // le joueur a pu cueillir au milieu : on garde le plus rentable des morceaux encore reliés
     const parts = [[]]; for (const i of d.path) { const p = parts[parts.length - 1]; if (!droneReady(s, drones, i)) { if (p.length) parts.push([]); } else if (p.length && !linkable(s, p[p.length - 1], i)) parts.push([i]); else p.push(i); }
-    const c = parts.filter(p => p.length).sort((a, b) => chainValue(s, b) - chainValue(s, a))[0]; d.path = null; d.wait = .5; if (!c) continue;
+    const c = parts.filter(p => p.length).sort((a, b) => chainValue(s, b) - chainValue(s, a))[0]; d.path = null; d.wait = BAL.droneWait * 1.5; if (!c) continue;
     const m = chainMult(s, c), list = chainList(s, c).filter(i => c.includes(i) || (droneReady(s, drones, i) && !taken.has(i))); let total = 0;
-    for (const i of list) { const k = s.grid[i].k, r = harvest(s, i, Math.random, m * (tech(s, 'drone') ? 1 + .05 * drones.length : 1)); if (r) { total += r.v; onHarvest(i, r, true, k); } }
+    for (const i of list) { const k = s.grid[i].k, r = harvest(s, i, Math.random, m * BAL.droneCut * (tech(s, 'drone') ? 1 + .05 * drones.length : 1)); if (r) { total += r.v; onHarvest(i, r, true, k); } }
     const pol = tech(s, 'combo') && c.length >= 4 ? addPollen(s, Math.floor(c.length / 4)) : 0; if (c.length > 1 && onCombo) onCombo(c, m, total, pol);
   }
 }
@@ -465,7 +466,7 @@ function stepDrones(s, drones, dt, onHarvest, onCombo) {
     return;
   }
   if (droneLen(s)) return stepSquad(s, drones, dt, onHarvest, onCombo);
-  const sp = 2.4 * (1 + BAL.rotor * lvl(s, 'rotor'));
+  const sp = BAL.droneSpeed * (1 + BAL.rotor * lvl(s, 'rotor'));
   for (const d of drones) {
     let left = dt; d.path = null;
     if (d.wait > 0) { d.wait -= left; continue; }
@@ -482,8 +483,8 @@ function stepDrones(s, drones, dt, onHarvest, onCombo) {
     const dx = d.to % N - d.x, dy = ((d.to / N) | 0) - d.y, L = Math.hypot(dx, dy);
     if (L <= sp * left) {
       d.x += dx; d.y += dy;
-      const r = harvest(s, d.to, Math.random, tech(s, 'drone') ? 1 + .05 * n : 1); if (r) onHarvest(d.to, r, true);
-      d.to = -1; d.wait = .35;
+      const r = harvest(s, d.to, Math.random, BAL.droneCut * (tech(s, 'drone') ? 1 + .05 * n : 1)); if (r) onHarvest(d.to, r, true);
+      d.to = -1; d.wait = BAL.droneWait;
     } else { d.x += dx / L * sp * left; d.y += dy / L * sp * left; }
   }
 }
@@ -496,7 +497,7 @@ function stepAll(s, squads, dt, onHarvest, onCombo, onFar) {
 function step(s, drones, dt, onHarvest, onCombo) {
   tend(s, drones, dt, onHarvest, onCombo);
   s.frenzy = Math.max(0, s.frenzy - dt);
-  while (s.seen < BASE.length && s.run >= PLANTS[BASE[s.seen]].cost * .35) s.seen++;
+  while (s.seen < BASE.length && s.run >= PLANTS[BASE[s.seen]].cost * BAL.unlock) s.seen++;
 }
 function tend(s, drones, dt, onHarvest, onCombo) {
   const f = s.frenzy > 0 ? 3 : 1;
@@ -510,9 +511,9 @@ function floorRate(s) {
   const list = [];
   for (let i = 0; i < N * N; i++) { const p = s.grid[i]; if (p) list.push([valueAt(s, i), 1 / (PLANTS[p.k].time / speedAt(s, i) + PATIENCE)]); }
   list.sort((a, b) => b[0] - a[0]);
-  let cap = droneCount(s) / (.35 + 1.6 / (2.4 * (1 + BAL.rotor * lvl(s, 'rotor')))), r = 0;
+  let cap = droneCount(s) / (BAL.droneWait + 1.6 / (BAL.droneSpeed * (1 + BAL.rotor * lvl(s, 'rotor')))), r = 0;
   for (const [v, f] of list) { const n = Math.min(cap, f); r += v * n; cap -= n; }
-  const c = droneLen(s); return c > 1 ? r * (1 + .1 * (c - 1)) : r; // combos : estimation prudente
+  r *= BAL.droneCut; const c = droneLen(s); return c > 1 ? r * (1 + .1 * (c - 1)) : r; // combos : estimation prudente
 }
 function flyPrize(s) { const g = Math.max(25, s.lm * BAL.flyLm, ratePerSec(s) * BAL.fly); earn(s, g); return g; } // luciole dorée
 const offlineHours = s => 2 + 2 * lvl(s, 'batterie');
@@ -540,7 +541,7 @@ function cleanState(o) {
   if (Array.isArray(o.found)) s.found = [...new Set(o.found)].filter(k => Number.isInteger(k) && !!PLANTS[k] && !isBase(k));
   for (const k in UPGRADES) s.up[k] = Math.min(UPGRADES[k].max || 999, Math.floor(num(o.up && o.up[k], 0)));
   for (const k in LAB) s.lab[k] = Math.min(LAB[k].max || 999, Math.floor(num(o.lab && o.lab[k], 0)));
-  const src = Array.isArray(o.floors) ? o.floors : [o.grid]; s.floors = s.floors.map((g, f) => g.map((_, i) => { const p = Array.isArray(src[f]) && src[f][i]; return p && PLANTS[p.k] ? { k: p.k, g: Math.min(1, num(p.g, 0)), r: 0, v: 0, s: Math.min(10, num(p.s, 0)), q: [1, 2, 3].includes(p.q) ? p.q : 0 } : null; }));
+  const src = Array.isArray(o.floors) ? o.floors : [o.grid]; s.floors = s.floors.map((g, f) => g.map((_, i) => { const p = Array.isArray(src[f]) && src[f][i]; return p && PLANTS[p.k] ? { k: p.k, g: Math.min(1, num(p.g, 0)), r: 0, v: 0, s: Math.min(10, num(p.s, 0)), q: [1, 2, 3].includes(p.q) ? p.q : 0, c: num(p.c, 0) } : null; }));
   s.fl = Math.min(floorCount(s) - 1, Math.floor(num(o.fl, 0)));
   return s;
 }
@@ -548,7 +549,7 @@ function cleanState(o) {
 // Texte de sauvegarde : trois décimales suffisent, et le code reste court.
 const packState = s => JSON.stringify(s, (_, v) => typeof v === 'number' && Math.abs(v) < 1e3 && !Number.isInteger(v) ? Math.round(v * 1e3) / 1e3 : v);
 
-const SUF = ['', ' k', ' M', ' Md', ' Bn', ' Bd', ' Tn', ' Td', ' Qa', ' Qd', ' Qi'];
+const SUF = ['', ' k', ' M', ' Md', ' Bn', ' Bd', ' Tn', ' Td', ' Qa', ' Qd', ' Qi', ' Qn', ' Sx', ' Sd'];
 function fmt(n) {
   if (!isFinite(n)) return '–';
   if (n < 1000) return n < 10 && n % 1 > .05 ? n.toFixed(1).replace('.', ',') : String(Math.floor(n));

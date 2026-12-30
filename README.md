@@ -46,7 +46,7 @@ Ouvre https://serre-zero.pages.dev puis « Installer l'application » ou « Ajou
 | `js/main.js` | Interface, gestes, sauvegarde, boucle |
 | `functions/api/save.js` | Sauvegarde par code court (Cloudflare Pages + D1) |
 
-Tous les curseurs d'équilibre sont dans `BAL`, en haut de `js/data.js`. `node test/sim.js` lance un robot joueur attentif qui mesure la durée de chaque ville ; `GESTES=.35` simule un joueur plus lent. Repère : 10 à 15 min pour la première ville, une heure environ pour la cinquième.
+Tous les curseurs d'équilibre sont dans `BAL`, en haut de `js/data.js`. `node test/sim.js` lance un robot joueur attentif qui mesure la durée de chaque ville ; `GESTES=.35` simule un joueur plus lent. `SEEDS=1` affiche l'heure de découverte de chaque graine. Prix : chaque graine coûte `ladder` fois la précédente, et ce facteur grandit de `ladderUp` à chaque marche. Repère : une demi-heure et dix graines pour la première ville.
 
 ## Sauvegarde
 

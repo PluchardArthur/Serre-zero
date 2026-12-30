@@ -92,6 +92,7 @@ dialog textarea{width:100%;height:76px;background:var(--bg);color:var(--ink);bor
 /* bascule graines / espèces créées */
 #swap{display:grid;grid-template-columns:1fr 1fr;padding:0;background:var(--glass);font:400 16px/1 var(--px);color:#9fc0c8}#swap[hidden]{display:none}#swap b{font-weight:400;display:grid;place-items:center}#swap .on{background:#1f5468;color:#fff;box-shadow:inset 0 -2px var(--cy,#3df5ff)}
 #hGrid h4{grid-column:1/-1;margin:5px 0 0;font:400 20px/1 var(--px);color:#d5e8eb;display:flex;justify-content:space-between}#hGrid h4 b{font-weight:400;color:var(--ye)}#coll [hidden]{display:none}
+#atelier h4{margin:8px 0 0;font:400 21px/1 var(--px);color:#d5e8eb;border-bottom:2px solid var(--line);padding-bottom:5px}#atelier h4:first-child{margin-top:2px}
 /* étages */
 #floors{position:absolute;display:grid;gap:3px}#floors button{position:relative;min-width:46px;height:40px;background:var(--glass);font:400 19px/1 var(--px);color:#b9d3d9;display:grid;place-content:center;justify-items:center;border-left:3px solid #35586a}
 #floors [aria-pressed=true]{color:#fff;background:#1f5468;border-color:var(--cy)}#floors .lock{color:#7f9ba4;border-style:dashed}#floors small{font-size:14px;color:#7f9ba4}#floors .can small{color:var(--cy)}#floors small:empty{display:none}#floors i{position:absolute;top:4px;right:4px;width:7px;height:7px;background:var(--ye)}
