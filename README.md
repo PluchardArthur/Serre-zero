@@ -21,6 +21,7 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 - **Mécaniques par ville** : saisons, plantes exigeantes et combinaisons arrivent à la 2e ville ; météo, glitchs et clients à la 3e (`GATE` dans `js/data.js`, `BAL.gates` pour tout ouvrir).
 - **Guide** : quand un croisement est possible, les cuves à remplir s'allument et le bouton Placer plante les parents (`guide`, `followGuide`).
 - **Replanter** : remet dans chaque cuve vide la dernière plante qui y poussait.
+- **Fiche d'une plante** : sur ordinateur, les graines sont en barre au bas de l'écran ; un clic montre ce que la plante sert à créer (`drawFiche`), et « Me guider » suit l'espèce. Sur téléphone : appui long sur la graine.
 - **Cadeaux** : un tous les 5 % de lumière (`GIFTS`, `stepGift`).
 - **Fièvre** : récolter remplit une jauge ; pleine, tout pousse trois fois plus vite pendant 15 s.
 - **Retour** : après une absence, une plante de la serre a muté.
@@ -51,7 +52,7 @@ Ouvre https://serre-zero.pages.dev puis « Installer l'application » ou « Ajou
 | `js/data.js` | Plantes, améliorations, quartiers, objectifs : tout l'équilibrage |
 | `js/core.js` | Règles du jeu, sans affichage |
 | `js/sprites.js` | Pixel art dessiné par le code |
-| `js/city.js` | La ville en fausse 3D : plans, tours en perspective, caméra, enseignes, circulation, carpe |
+| `js/city.js` | La ville en fausse 3D fixe : plans, tours en perspective, enseignes, circulation, carpe |
 | `js/render.js` | Toit, serre, lumière, particules |
 | `js/gear.js` | Équipement visible de la serre et effets de météo |
 | `js/reveal.js` | Animation de naissance d'une espèce |

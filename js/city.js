@@ -10,7 +10,7 @@ const KANA = { // 5x5, une ligne par groupe de 5
   'ミ': '1111000000011100000011111', 'イ': '0001000100011001010000100', 'ト': '0100001000011100100001000', 'ョ': '0000001110000100111001110',
 };
 const WORDS = ['ラーメン', 'ゼロ', 'ホテル', 'ヒカリ', 'ハナ', 'ネオン', 'サケ', 'デンキ', 'ミライ', 'トーキョー'];
-const City = { mx: 0, my: 0, cx: 0, cy: 0, tilt: null, mouse: null, g0: null, far: [], mid: [], near: [], screens: [], shaky: [], glows: [], last: '', d: 0 };
+const City = { cx: 0, cy: 0, far: [], mid: [], near: [], screens: [], shaky: [], glows: [], last: '', d: 0 };
 const PAD = 7, UP = 26; // marge des textures pour les enseignes qui dépassent et les antennes
 const AMPX = 12, AMPY = 6;
 
@@ -43,13 +43,13 @@ function paintFace(seed, D, L, z, w, h, o) {
     if (z && r() < .5) { e.fillStyle = pick(NEON); e.globalAlpha = r() < on ? .9 : .12; e.fillRect(X, T, w, 1); if (r() < .5) e.fillRect(X + w - 1, T, 1, Math.min(h, 20 + r() * 60 | 0)); e.globalAlpha = 1; }
   }
   // fenêtres : points, bandes ou balcons
-  const style = r(), wc = pick(D.win), sy = [3, 4, 5][z], sx = [2, 3, 4][z], ww = z === 2 ? 2 : 1, den = (.012 + .52 * L) * (o.side ? .8 : 1) * (z ? 1 : .55);
+  const style = r(), wc = pick(D.win), sy = [3, 4, 5][z], sx = [3, 3, 4][z], ww = z === 2 ? 2 : 1, den = (.012 + .52 * L) * (o.side ? .8 : 1) * (z ? 1 : .8);
   for (let y = T + 3, f = 0; y < B; y += sy, f++) {
     if (z && style > .72) { k.fillStyle = f % 2 ? lo : hi; k.fillRect(X + 1, y + sy - 1, w - 2, 1); }
     const band = style < .25 && rw() < .4;
     for (let x = X + 2; x < X + w - 2; x += band ? 1 : sx) {
       const v = rw(), n = rw(), at = a => a[n * 9973 % a.length | 0], wh = z ? 2 : 1, wd = band ? 1 : ww;
-      if (v < den * (band ? 1.4 : 1)) { const col = n > .88 ? at(NEON) : n > .8 ? at(D.win) : wc; k.fillStyle = mix(c, col, [.3, .45, .5][z]); k.fillRect(x, y, wd, wh); if (n > .6) { e.globalAlpha = [.2, .38, .55][z]; e.fillStyle = col; e.fillRect(x, y, wd, wh); e.globalAlpha = 1; } }
+      if (v < den * (band ? 1.4 : 1)) { const col = n > .88 ? at(NEON) : n > .8 ? at(D.win) : wc; k.fillStyle = mix(c, col, [.3, .45, .5][z]); k.fillRect(x, y, wd, wh); if (n > (z ? .6 : .35)) { e.globalAlpha = [.75, .5, .55][z]; e.fillStyle = col; e.fillRect(x, y, wd, wh); e.globalAlpha = 1; } }
       else { k.fillStyle = lo; k.fillRect(x, y, wd, wh); }
     }
     if (z === 2 && rw() < .16) { const x = X + 2 + rw() * Math.max(1, w - 8) | 0; k.fillStyle = hi; k.fillRect(x, y + 3, 4, 1); k.fillStyle = lo; k.fillRect(x, y + 4, 4, 2); }
@@ -190,7 +190,7 @@ function buildCity(s, L) {
   const fogOn = (c, a, b) => { const x = c.getContext('2d'), q = rgb(hot).join(), dk = rgb(mix(D.bld[1], hot, .16)).join(), g = x.createLinearGradient(0, 0, 0, Math.max(H, c.height * .6)), z = Math.min(.5, hz * 1.1 / Math.max(H, c.height * .6)); g.addColorStop(0, `rgba(${q},${a * .3})`); g.addColorStop(z, `rgba(${q},${b * .85})`); g.addColorStop(Math.min(1, z + .4), `rgba(${dk},${Math.min(.8, b)})`); g.addColorStop(1, `rgba(${dk},${Math.min(.85, b + .1)})`); x.globalCompositeOperation = 'source-atop'; x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'source-over'; };
   const edge = x => Math.min(1, Math.abs(x - vx) / (W / 2)); // 0 au centre, 1 au bord : les tours forment un canyon
   // deux plans lointains, à plat
-  City.far = [[.92, .72, 7, 7, .25], [.8, .52, 10, 9, .08]].slice(0, kind ? 1 : 2).map(([p, air, w0, w1, tint], n) => {
+  City.far = [[.92, .72, 16, 22, .25], [.8, .52, 24, 30, .08]].slice(0, kind ? 1 : 2).map(([p, air, w0, w1, tint], n) => {
     const hh = H + M + more('far' + n), A = mk(W + M * 2, hh), E = mk(W + M * 2, hh), a = A.getContext('2d'), e = E.getContext('2d');
     for (let x = -4; x < A.width;) { const w = w0 + r() * w1 | 0, q = edge(x + w / 2 - M), top = Math.round(vy - hz * ((n ? .16 : .1) + q * (n ? .4 : .28) + r() * .3) * (kind ? kind === 'plage' ? .6 : .42 : 1)); const f = paintFace(r() * 1e9 | 0, D, L, 0, w, hh - top, { base: mix(D.bld[0], D.sky[1], tint + r() * .15) }); a.drawImage(f.A, x - PAD, top - UP); e.globalAlpha = n ? .7 : .35; e.drawImage(f.E, x - PAD, top - UP); e.globalAlpha = 1; x += w + (kind === 'plage' ? 1 + r() * 9 : kind ? 6 + r() * 34 : n ? 3 + r() * 16 : r() * 6) | 0; }
     fogOn(A, air * .6, air + .15); return { p, A, E };
@@ -214,14 +214,14 @@ function buildCity(s, L) {
     return { x, w, top, F, S, SH, right, ...o, cap: mix(base, D.sky[2], .26) };
   };
   City.mid = [];
-  for (let x = -M; x < W + M;) { const w = 14 + r() * 12 | 0, q = edge(x + w / 2); if (kind) break; if (r() < .7 * Math.min(1.2, dens) + .1) City.mid.push(box(1, x, w, Math.round(vy - hz * (-.12 + q * .62 + r() * .3)), { p: .52, pb: .7, s: .74, dep: 20, air: .24 })); x += w + (14 + r() * 26) / dens | 0; }
+  for (let x = -M; x < W + M;) { const w = 34 + r() * 30 | 0, q = edge(x + w / 2); if (kind) break; if (r() < .7 * Math.min(1.2, dens) + .1) City.mid.push(box(1, x, w, Math.round(vy - hz * (-.12 + q * .62 + r() * .3)), { p: .52, pb: .7, s: .74, dep: 32, air: .24 })); x += w + (14 + r() * 26) / dens | 0; }
   City.near = []; const [x0, x1] = roofX();
   const wood = kind ? new Spr(W + M * 2, H + M + more('near'), true) : null, foot = R.H * (.84 + DROP.near * 2); City.wood = null;
   const grow = x => bigTree(wood, kind, x + M, Math.round(foot - H * (kind === 'neige' ? 1.25 + r() * .7 : 1.3 + r() * .75)), Math.round(foot), r, L);
   const side = (a, b) => { const room = b - a; if (room < 9) return; if (kind === 'plage') { const left = b < vx, rim = left ? a : b, dir = left ? 1 : -1, put = (o, w, top) => { const x = rim + dir * o - (left ? 0 : w); City.near.push(box(2, Math.round(x), w, Math.round(top), { p: .2, pb: .46, s: .6, dep: 30 })); }; const Q = H - hz;
-      if (room > 40) { put(0, Math.min(30, room * .28) | 0, hz + Q * (left ? .42 : .56)); for (const [o, t] of room > 76 ? [[.44, .2], [.9, .46]] : [[.8, .3]]) bigTree(wood, kind, Math.round(rim + dir * room * o) + M, Math.round(hz + Q * t), Math.round(foot), r, L); } else grow((a + b) / 2); return; }
-    if (kind) { for (let x = a + 8 + r() * 10; x < b; x += 30 + r() * 34) grow(x); if (room > 60 && deep) { const w = 26 + r() * 12 | 0; City.near.push(box(2, Math.round(a + r() * (room - w)), w, Math.round(foot - H * .3), { p: .2, pb: .46, s: .6, dep: 30 })); } return; } if (room < 48) { City.near.push(box(2, a, room, Math.round(hz * (-.12 + r() * .3)), { p: .2, pb: .46, s: .6, dep: 34 })); return; }
-    for (let x = a; x < b;) { const w = Math.min(b - x, 24 + (r() * 16 | 0)); if (w < 10) break; if (room > 90 && r() > .5 + .35 * dens) { x += 30 + r() * 24; continue; } const low = room > 90 && r() < .78 - .3 * dens; /* la plupart sont basses : on voit le ciel et le lointain */ City.near.push(box(2, x, w, Math.round(low ? hz + (H - hz) * (.22 + r() * .55) : hz * (-.15 + r() * .5)), { p: .2, pb: .46, s: .6, dep: 34 })); x += w + (12 + r() * 30) / dens | 0; } };
+      if (room > 40) { put(0, Math.min(62, room * .46) | 0, hz + Q * (left ? .42 : .56)); for (const [o, t] of room > 76 ? [[.62, .2], [.95, .46]] : [[.85, .3]]) bigTree(wood, kind, Math.round(rim + dir * room * o) + M, Math.round(hz + Q * t), Math.round(foot), r, L); } else grow((a + b) / 2); return; }
+    if (kind) { for (let x = a + 8 + r() * 10; x < b; x += 30 + r() * 34) grow(x); if (room > 60 && deep) { const w = Math.min(room - 8, 46 + r() * 24) | 0; City.near.push(box(2, Math.round(a + r() * (room - w)), w, Math.round(foot - H * .3), { p: .2, pb: .46, s: .6, dep: 30 })); } return; } if (room < 48) { City.near.push(box(2, a, room, Math.round(hz * (-.12 + r() * .3)), { p: .2, pb: .46, s: .6, dep: 46 })); return; }
+    for (let x = a; x < b;) { let w = Math.min(b - x, 54 + (r() * 40 | 0)); if (w < 20) break; if (b - x - w < 34) w = Math.min(b - x, 104); /* pas de tour maigre dans le reste */ if (room > 90 && r() > .5 + .35 * dens) { x += 30 + r() * 24; continue; } const low = room > 90 && r() < .78 - .3 * dens; /* la plupart sont basses : on voit le ciel et le lointain */ City.near.push(box(2, x, w, Math.round(low ? hz + (H - hz) * (.22 + r() * .55) : hz * (-.15 + r() * .5)), { p: .2, pb: .46, s: .6, dep: 46 })); x += w + (12 + r() * 30) / dens | 0; } };
   const nx = Math.max(x0 - 7, Math.round(W * .15)); // écran étroit : elles passent derrière le toit et la verrière
   side(nx < 56 ? -4 : -14, nx); side(W - nx, nx < 56 ? W + 4 : W + 14);
   if (wood) { for (const c of ['A', 'E']) wood[c] = Spr.bake(wood[c]); City.wood = wood; }
@@ -243,22 +243,7 @@ function buildCity(s, L) {
   City.glows = []; for (const b of City.near) for (const g of b.F.signs) { const q = { x: b.x + g.x - PAD, y: b.top + g.y - UP, w: g.w, h: g.h, col: g.col }; if (q.y + q.h > hz * .5 && q.x + q.w > x0 - 45 && q.x < x1 + 45) City.glows.push(q); }
 }
 
-/* ---------- Caméra : inclinaison du téléphone, souris, sinon lente dérive ---------- */
-function moveCam(T, dt) {
-  if (calm) return;
-  const c = v => Math.max(-1, Math.min(1, v)), a = City.tilt || City.mouse;
-  const tx = c(Math.sin(T * .21) * (a ? .25 : .8) + (a ? a[0] : 0)), ty = c(Math.sin(T * .13 + 1) * (a ? .2 : .6) + (a ? a[1] : 0)), q = 1 - Math.exp(-dt * 3.2);
-  City.mx += (tx - City.mx) * q; City.my += (ty - City.my) * q;
-  City.cx = City.mx * AMPX; City.cy = City.my * AMPY;
-}
-addEventListener('deviceorientation', e => {
-  if (e.gamma == null || e.beta == null) return; const [g, b] = innerWidth > innerHeight ? [e.beta, -e.gamma] : [e.gamma, e.beta];
-  if (!City.g0) City.g0 = [g, b]; if (Math.abs(g - City.g0[0]) > 60) City.g0 = [g, b];
-  City.g0[0] += (g - City.g0[0]) * .004; City.g0[1] += (b - City.g0[1]) * .004; // la position de repos s'adapte à la main
-  City.tilt = [-(g - City.g0[0]) / 16, -(b - City.g0[1]) / 18];
-});
-addEventListener('pointermove', e => { if (e.pointerType === 'mouse') City.mouse = [-(e.clientX / innerWidth * 2 - 1) * .9, -(e.clientY / innerHeight * 2 - 1) * .8]; });
-
+// Pas de parallaxe : le décor reste fixe (cx = cy = 0). Seul un changement d'étage fait défiler les plans.
 function drawBoxes(k, e, list, up) {
   const { vx, vy, cx, cy } = City;
   for (const b of list) { const top = b.top - up; // côtés d'abord : ils sont derrière toutes les façades du même plan

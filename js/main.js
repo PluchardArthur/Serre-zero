@@ -110,10 +110,13 @@ let seedTab = 0; // 0 : graines de base, 1 : espèces créées
 let card = -1, aimKey = '', cardKey = '';
 function build() {
   const G = $('strip'), sw = document.createElement('button'); sw.id = 'swap'; sw.onclick = () => { seedTab ^= 1; Snd.tick(); refresh(); toSeed(); }; G.append(sw);
+  G.addEventListener('wheel', e => { if (!DESK.matches || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; G.scrollLeft += e.deltaY; e.preventDefault(); }, { passive: false });
   [...BASE, ...HYB].forEach(k => {
-    const P = PLANTS[k], b = document.createElement('button'); b.className = 'seed'; b.style.setProperty('--c', P.col); b.innerHTML = '<canvas width="30" height="33"></canvas><span></span><small></small>';
+    const P = PLANTS[k], b = document.createElement('button'); b.className = 'seed'; b.style.setProperty('--c', P.col); b.innerHTML = '<canvas width="30" height="33"></canvas><span></span><small></small><em></em>'; let hold = 0;
     const c = b.firstChild.getContext('2d'), s = SPR[k][STAGES - 1][2]; c.drawImage(s.A, 0, -7);
-    b.onclick = () => { if (!unlocked(S, k)) { tell(`Prochaine graine à ${fmt(P.cost * BAL.unlock)} lumens produits dans ce quartier. Tu en es à ${fmt(S.run)}`); return; } tell(pick(k) ? `${P.name} : ${P.info[0].toLowerCase() + P.info.slice(1)} · ${fmt(P.val)} lm toutes les ${clock(P.time)}${needy(k) ? `, et ${onlyIf(k)}` : ''}` : `${P.name} désélectionné${FEM(k) ? 'e' : ''} : tu récoltes sans planter`, '', 2600); };
+    // Appui long sur téléphone : la fiche. Sur grand écran, un simple clic suffit.
+    b.onpointerdown = () => { b.long = 0; clearTimeout(hold); if (!DESK.matches && unlocked(S, k)) hold = setTimeout(() => { b.long = 1; tool = k; refresh(true); openFiche(k); }, 420); }; b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(hold); b.oncontextmenu = e => e.preventDefault();
+    b.onclick = () => { if (b.long) { b.long = 0; return; } if (DESK.matches && unlocked(S, k)) { openFiche(pick(k) ? k : -1); if (fiche < 0) tell(`${P.name} désélectionné${FEM(k) ? 'e' : ''} : tu récoltes sans planter`, '', 2600); return; } openFiche(-1); if (!unlocked(S, k)) { tell(`Prochaine graine à ${fmt(P.cost * BAL.unlock)} lumens produits dans ce quartier. Tu en es à ${fmt(S.run)}`); return; } tell(pick(k) ? `${P.name} : ${P.info[0].toLowerCase() + P.info.slice(1)} · ${fmt(P.val)} lm toutes les ${clock(P.time)}${needy(k) ? `, et ${onlyIf(k)}` : ''}. ${usesOf(k).length ? 'Appui long : ses croisements' : ''}` : `${P.name} désélectionné${FEM(k) ? 'e' : ''} : tu récoltes sans planter`, '', 2600); };
     G.append(b); ui.seeds[k] = b;
   });
   for (const t in TOOLS) { const b = document.createElement('button'); b.className = 'tool'; b.dataset.tool = t; b.style.setProperty('--c', TOOLS[t][1]); b.innerHTML = `${icon(t)}<span>${TOOLS[t][0]}</span>`; b.onclick = () => { if (pick(t)) tell(TIP[t] + `. Retouche ${TOOLS[t][0]} pour le désélectionner`, '', 5000); else tell(`${TOOLS[t][0]} désélectionné : tu peux récolter`, '', 2200); }; $('tools').insertBefore(b, $('bPause')); }
@@ -167,6 +170,19 @@ function bought(b, k, big) {
   for (let i = 0; i < (big ? 26 : 12); i++) { const p = document.createElement('u'), a = Math.random() * 6.28, d = 18 + Math.random() * (big ? 70 : 38); p.style.background = i % 3 ? 'var(--ye)' : '#ffffff'; b.append(p); p.animate([{ transform: 'translate(0,0)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d * .7 + 14}px)`, opacity: 0 }], { duration: 420 + Math.random() * 380, easing: 'steps(9)' }).onfinish = () => p.remove(); }
 }
 let panel = null;
+/* ---------- Fiche d'une plante : ce qu'elle permet de créer ---------- */
+let fiche = -1, ficheKey = '';
+const usesOf = k => HYB.filter(h => PLANTS[h].from.includes(k)), mateOf = (h, k) => { const [a, b] = PLANTS[h].from; return a === k ? b : a; };
+function openFiche(k) { fiche = k; ficheKey = ''; $('fiche').hidden = k < 0; drawFiche(); if (k >= 0) $('fiche').scrollTop = 0; glassAt(); }
+function drawFiche() {
+  const k = fiche; if (k < 0) return; const P = PLANTS[k], got = h => S.found.includes(h), rank = h => got(h) ? 2 : unlocked(S, mateOf(h, k)) ? 0 : 1, l = usesOf(k).sort((a, b) => rank(a) - rank(b)), done = l.filter(got).length, key = [k, S.aim, S.district, fmt(seedCost(S, k)), l.map(rank).join('')].join('|');
+  if (key === ficheKey) return; ficheKey = key; const el = $('fiche'), cv = (q, c = '') => `<canvas width="30" height="30" data-k="${q}" class="${c}"></canvas>`; el.style.setProperty('--c', P.col);
+  el.innerHTML = `<div class="fh">${cv(k)}<div><h2>${P.name}</h2><p><b>${fmt(seedCost(S, k))}</b> lumens · pousse en ${clock(P.time)}</p></div><button id="fX" aria-label="Fermer la fiche">${icon('arrache')}</button></div><p>${P.info}${needy(k) ? `. ${FEM(k) ? 'Elle' : 'Il'} ${onlyIf(k)}` : ''}</p>${isBase(k) ? '' : `<p class="ne">Née de ${P.from.map(p => PLANTS[p].name).join(' + ')}</p>`}`
+    + (l.length ? `<h3>Sert à créer <span>${done}/${l.length}</span></h3>${l.map(h => { const m = mateOf(h, k), r = rank(h), need = recipe(h).map(condText), n = need.length ? 'Il faut : ' + need.join(', ') : 'Côte à côte, sans autre condition'; return `<button class="use r${r}" data-h="${h}" ${r ? 'aria-disabled="true"' : `aria-pressed="${S.aim === h}"`}><span class="duo">${cv(m, r === 1 ? 'nuit' : '')}<i>${r === 2 ? '✓' : '→'}</i>${cv(h, r === 2 ? '' : 'nuit')}</span><span class="tx"><strong>${r === 2 ? PLANTS[h].name : r === 1 ? '+ plante à découvrir' : '+ ' + PLANTS[m].name}</strong><small>${r === 2 ? `Déjà créée avec ${PLANTS[m].name}` : r === 1 ? (isBase(m) ? 'Une graine que tu n’as pas encore' : 'Une espèce à créer d’abord') : n}</small>${r ? '' : `<em>${S.aim === h ? 'Suivie : regarde les cuves vertes' : 'Me guider'}</em>`}</span></button>`; }).join('')}` : '<h3>Ne sert à aucun croisement</h3>');
+  el.querySelectorAll('canvas').forEach(c => { const x = c.getContext('2d'); x.drawImage(SPR[c.dataset.k][STAGES - 1][2].A, 0, 30 - OY - 1); if (c.className) { x.globalCompositeOperation = 'source-in'; x.fillStyle = '#3f7486'; x.fillRect(0, 0, 30, 30); } });
+  $('fX').onclick = () => { openFiche(-1); Snd.tick(); };
+  el.querySelectorAll('.use.r0').forEach(b => b.onclick = () => { const h = +b.dataset.h; S.aim = S.aim === h ? -1 : h; Snd.tick(); save(); goals(); refresh(true); });
+}
 function openPanel(k) {
   if (k === 'carnet') tuto('carnet');
   panel = k; $('panel').hidden = !k; Snd.tick();
@@ -191,7 +207,8 @@ function seedFound(k, Q) {
   Reveal.show(k, { kind: 'graine', top: `Nouvelle graine, ${S.seen} sur ${BASE.length}`, name: Q.name, info: Q.info + `. Pousse en ${clock(Q.time)}${needy(k) ? ' et ' + onlyIf(k) : ''}`, count: ways.length ? `À essayer à côté : ${ways.join(', ')}` : `${fmt(Q.cost)} lumens pour en planter une` });
 }
 function refresh() {
-  set($('lm'), fmt(S.lm));
+  set($('lm'), fmt(S.lm)); drawFiche();
+  { const at = fiche >= 0 ? fiche : typeof tool === 'number' ? tool : -1, mates = new Set(at < 0 ? [] : usesOf(at).filter(h => !S.found.includes(h)).map(h => mateOf(h, at))); [...BASE, ...HYB].forEach(k => { const b = ui.seeds[k], n = unlocked(S, k) ? usesOf(k).filter(h => !S.found.includes(h)).length : 0; b.classList.toggle('pair', mates.has(k)); set(b.children[3], n ? String(n) : ''); }); }
   const r = hist.length > 1 ? (S.all - hist[0][1]) / Math.max(1, (performance.now() - hist[0][0]) / 1000) : 0;
   set($('rate'), r > .05 ? '+' + fmt(r) + '/s' : '');
   const L = lit(S); set($('dist'), DISTRICTS[S.district % DISTRICTS.length].name + (S.district >= DISTRICTS.length ? ' ' + (1 + S.district / DISTRICTS.length | 0) : '')); set($('pct'), Math.floor(L * 100) + ' %'); $('bar').style.width = L * 100 + '%';
@@ -503,7 +520,7 @@ function catchFly() {
 }
 function bind() {
   const v = $('view'), pos = e => { const b = v.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }, low = p => p.map(a => a * R.dpr / R.sc);
-  v.addEventListener('pointerdown', e => { Snd.wake(); const p = pos(e), q = low(p); R.ptr = q; try { v.setPointerCapture(e.pointerId); } catch (x) { } if (R.fly && Math.hypot(q[0] - R.fly.x, q[1] - R.fly.y) < 14) return catchFly(); drag = cellAt(...p); if (!Film.on && drag >= 0 && (tool === null || typeof tool === 'number') && isOpen(S, drag) && pickable(S, drag)) { chain = [drag]; full = false; hideCombo(); drones.hold = chain; Snd.link(0); wave(drag, PLANTS[S.grid[drag].k].col); } else touch(drag, true); refresh(); });
+  v.addEventListener('pointerdown', e => { Snd.wake(); if (fiche >= 0 && !DESK.matches) openFiche(-1); const p = pos(e), q = low(p); R.ptr = q; try { v.setPointerCapture(e.pointerId); } catch (x) { } if (R.fly && Math.hypot(q[0] - R.fly.x, q[1] - R.fly.y) < 14) return catchFly(); drag = cellAt(...p); if (!Film.on && drag >= 0 && (tool === null || typeof tool === 'number') && isOpen(S, drag) && pickable(S, drag)) { chain = [drag]; full = false; hideCombo(); drones.hold = chain; Snd.link(0); wave(drag, PLANTS[S.grid[drag].k].col); } else touch(drag, true); refresh(); });
   v.addEventListener('pointermove', e => { const p = pos(e); R.ptr = low(p); if (!e.buttons) return; const i = cellAt(...p); if (chain) { // seul le coeur de la case accroche, pour pouvoir passer en diagonale
     for (const ev of e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]) { const o = pos(ev), j = cellAt(...o); if (j < 0) continue; const [cx, cy] = cellXY(j), [lx, ly] = low(o); if (Math.abs(lx - cx) < 11 && Math.abs(ly - (cy - 7)) < 10) linkChain(j); } return; }
     if (i !== drag) { drag = i; touch(i, false); } });
@@ -515,7 +532,7 @@ function bind() {
 
 /* ---------- Boucle ---------- */
 // Zones de verre dépoli, relues cinq fois par seconde.
-function glassAt() { const v = view.getBoundingClientRect(); R.hud = [...document.querySelectorAll('header,#lum,.ic,#dock,#aim,#tuto,#floors button')].map(e => e.getBoundingClientRect()).filter(r => r.width).map(r => [r.left - v.left, r.top - v.top, r.right - v.left, r.bottom - v.top]); }
+function glassAt() { const v = view.getBoundingClientRect(); R.hud = [...document.querySelectorAll('header,#lum,.ic,#dock,#strip,#fiche,#aim,#tuto,#floors button')].map(e => e.getBoundingClientRect()).filter(r => r.width).map(r => [r.left - v.left, r.top - v.top, r.right - v.left, r.bottom - v.top]); }
 // Qualité automatique : si les images arrivent trop lentement trois fois de suite, on allège. Le choix du joueur passe avant.
 const Gfx = { mode: 'auto', n: 0, t: 0, bad: 0, wait: 4,
   init() { try { this.mode = localStorage['sz-gfx'] || 'auto'; setQuality(this.mode === 'beau' ? 2 : this.mode === 'fluide' || localStorage['sz-lent'] ? 0 : 1); } catch (e) { } },

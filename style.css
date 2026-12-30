@@ -223,3 +223,26 @@ header{position:absolute;top:var(--t);left:var(--l)}#now{position:absolute;left:
 .money:has(em:not(:empty)) span{display:none}
 @media(orientation:landscape) and (max-height:430px){dialog.large{padding:8px 14px}dialog.large h2{font-size:21px;margin:4px 0}dialog.large p{margin:0 0 5px;font-size:13px}dialog.large ul{margin:0}dialog.large li{font-size:12.5px;line-height:1.3}}
 .gfx{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 16px}dialog .gfx button{min-height:42px;padding:0 6px}dialog .gfx [aria-pressed=true]{background:var(--cy);color:#00242a}
+
+/* fiche d'une plante : ses croisements */
+#fiche{position:absolute;z-index:3;left:calc(var(--l) + 42px);top:var(--t);bottom:var(--b);width:min(310px,46vw);overflow-y:auto;background:#0a1c2a;border-top:3px solid var(--c);padding:10px;scrollbar-width:thin;scrollbar-color:var(--line) transparent;animation:rise .2s steps(5)}
+#fiche .fh{display:grid;grid-template-columns:52px 1fr 36px;gap:8px;align-items:center}#fiche .fh canvas{width:52px;height:52px;background:#0b2230}
+#fiche canvas{image-rendering:pixelated;display:block}#fiche h2{margin:0;font:400 25px/1 var(--px);color:var(--c)}#fiche p{margin:4px 0 0;font-size:14px;line-height:1.3;color:#c9dfe3}#fiche p b{color:var(--cy);font-weight:600}
+#fX{width:36px;height:36px;display:grid;place-items:center;align-self:start;color:#ff9fce}#fX svg{width:15px;height:15px}
+#fiche h3{display:flex;justify-content:space-between;margin:12px 0 6px;font:400 21px/1 var(--px);color:var(--ye)}#fiche h3 span{color:#9fc0c8}
+.use{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;width:100%;text-align:left;background:var(--pan2);padding:7px 9px;margin-bottom:5px;border-left:3px solid var(--ye)}.use:not(.r0){border-color:#2f5565;cursor:default}.use.r0:hover{background:#1d4a5e}.use[aria-pressed=true]{background:#1f4a2c;border-color:#7dff8a}
+.duo{display:flex;align-items:center;gap:3px}.duo canvas{width:40px;height:40px;background:#0b2230}.duo i{font-style:normal;color:var(--ye);width:14px;text-align:center}
+.tx strong{display:block;font-weight:600;line-height:1.15}.tx small{display:block;font-size:13px;line-height:1.25;color:#a9c6cd;margin-top:2px}.tx em{display:block;font-style:normal;font-size:13px;color:var(--ye);margin-top:3px}.use[aria-pressed=true] em{color:#7dff8a}.r1 strong{color:#8fb0b8}.r2 strong{color:#9dffb0}
+.seed em{display:none}.seed.pair{box-shadow:inset 0 0 0 2px var(--ye)}
+@media(orientation:portrait){#fiche{left:8px;right:8px;width:auto;top:auto;max-height:52%;bottom:calc(130px + env(safe-area-inset-bottom,0px))}}
+/* ORDINATEUR : les graines en barre au bas de l'écran, les outils à droite */
+@media(orientation:landscape) and (min-height:600px){
+#dock{display:contents}
+#strip{position:absolute;left:var(--l);right:var(--r);bottom:var(--b);height:108px;display:flex;gap:6px;overflow:auto hidden;padding:6px;background:#050e1899;scrollbar-width:thin;scrollbar-color:#3d7286 transparent}#strip::-webkit-scrollbar{display:block;height:6px}#strip::-webkit-scrollbar-thumb{background:#3d7286}
+#strip .seed{flex:0 0 104px;height:auto}#strip #swap{flex:0 0 92px;height:auto;position:sticky;left:0;z-index:2}.seed span{font-size:12.5px}.seed canvas{height:calc(100% - 32px)}
+.seed em{display:block;position:absolute;left:4px;top:4px;min-width:19px;padding:2px 4px;background:#3a2c08;color:var(--ye);font:400 15px/1 var(--px);text-align:center}.seed em:empty{display:none}
+#rail{position:absolute;right:var(--r);top:var(--t);bottom:calc(var(--b) + 116px);width:76px;padding:5px;background:#050e1899;height:max-content;max-height:calc(100% - var(--t) - var(--b) - 116px)}
+#floors{right:calc(var(--r) + 84px);bottom:calc(var(--b) + 116px)}#msg{right:calc(var(--r) + 92px)}#client{right:calc(var(--r) + 88px)}
+#left{max-height:calc(100% - var(--t) - var(--b) - 116px)}
+#fiche{left:var(--l);top:auto;bottom:calc(var(--b) + 116px);width:320px;max-height:max(250px,min(460px,calc(100% - var(--t) - var(--b) - 352px)))}
+}

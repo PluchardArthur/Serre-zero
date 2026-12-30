@@ -5,6 +5,7 @@ let BR = {}; // croisements en cours à l'étage affiché
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const R = { lv: 0, n: 3, W: 0, H: 0, sc: 1, gx: 0, gy: 0, hz: 0, key: '', time: 0, parts: [], floats: [], arcs: [], waves: [], zaps: [], guide: null, ptr: null, info: -1, infoT: 0, fly: null, flash: 0, dark: 0, pulse: 0 };
 let view, vk;
+const DESK = matchMedia('(orientation:landscape) and (min-height:600px)'); // ordinateur ou tablette couchée
 const buf = {}; // calques basse résolution
 const LAYERS = ['bg', 'bgE', 'st', 'stE', 'fg', 'msk', 'pl', 'lit', 'em', 'far', 'sp', 'city', 'nr', 'nrE', 'cn', 'lb', 'ln', 'bd', 'out', 'b1', 'b2', 'b3', 'mvO', 'mvE', 'h1', 'h2'];
 // Qualité. out : pixels de sortie par pixel du jeu (le navigateur agrandit le reste), every : la ville est recomposée une image sur tant.
@@ -19,13 +20,14 @@ function resize() {
   const b = view.parentElement.getBoundingClientRect(), dpr = Math.min(3, devicePixelRatio || 1);
   const w = Math.max(1, Math.round(b.width * dpr)), h = Math.max(1, Math.round(b.height * dpr)), key = [w, h, R.lv, R.ql].join();
   if (key === R.size) return;
+  const low = DESK.matches ? 116 * dpr : 0; // sur grand écran, la barre de graines occupe le bas
   R.size = key; const [o, z] = AREA[R.lv], n = R.n = z - o + 1;
-  R.sc = Math.max(1, Math.floor(Math.min(w / (CW * n + 26), h / (CH * n + (w > h ? 70 : 66)), (dpr < 1.5 ? 96 : w > h ? 66 : 72) * dpr / CW)));
+  R.sc = Math.max(1, Math.floor(Math.min(w / (CW * n + 26), (h - low) / (CH * n + (low ? 48 : w > h ? 70 : 66)), (dpr < 1.5 ? 96 : w > h ? 66 : 72) * dpr / CW)));
   R.dpr = dpr; R.W = Math.ceil(w / R.sc); R.H = Math.ceil(h / R.sc); R.q = Math.min(R.sc, QUALITY[R.ql].out);
   { const a = R.W * R.q, c = R.H * R.q; if (view.width !== a || view.height !== c) { view.width = a; view.height = c; } view.style.width = R.W * R.sc / dpr + 'px'; view.style.height = R.H * R.sc / dpr + 'px'; }
   for (const k of LAYERS) { const d = k === 'b1' ? 2 : k === 'b2' ? 4 : k === 'b3' ? 8 : k === 'bd' ? 1.2 : k === 'h1' || k === 'pl' ? 2 : k === 'h2' ? 6 : 1; /* bd : léger flou du lointain, les tours proches restent nettes */ const c = mk(Math.ceil(R.W / d), Math.ceil(R.H / d)); buf[k] = c.getContext('2d'); }
   R.bx = Math.floor((R.W - CW * n) / 2);
-  R.by = Math.round((R.H - CH * n) / 2 + (w > h ? 14 : 0)); // au milieu de l'écran, la verrière comptant un peu
+  R.by = Math.round((R.H - low / R.sc - CH * n) / 2 + (w > h ? 14 : 0)); // au milieu de l'écran, la verrière comptant un peu
   R.gx = R.bx - o * CW; R.gy = R.by - o * CH;
   R.edge = R.W - CW * n < 60 ? 12 : 19;
   R.hz = R.by - 14; R.key = ''; R.parts = []; R.floats = []; R.arcs = []; R.waves = []; R.ptr = null; R.move = null;
@@ -157,7 +159,7 @@ function draw(s, drones, dt) {
   if (cityKey !== R.cityKey || !R.key) { buildCity(s, L); R.cityKey = cityKey; }
   if (key !== R.key) { drawRoof(s); R.key = key; }
   const mv = R.move; if (mv && (mv.t += dt / 1.15) >= 1) R.move = null; const ease = R.move ? mv.t * mv.t * (3 - 2 * mv.t) : 1; City.d = R.move ? mv.from + (s.fl - mv.from) * ease : s.fl;
-  moveCam(T, dt); wxTick(s, dt); const city = R.move || R.cityDone !== R.key + R.size || ++R.tick % QUALITY[R.ql].every === 0; R.cityDone = R.key + R.size; if (city) composeCity();
+  wxTick(s, dt); const city = R.move || R.cityDone !== R.key + R.size || ++R.tick % QUALITY[R.ql].every === 0; R.cityDone = R.key + R.size; if (city) composeCity();
   const D = DISTRICTS[s.district % DISTRICTS.length], sum = s.grid.reduce((a, p) => a + (p ? glowOf(p) * (.5 + PLANTS[p.k].light) : 0), 0), expo = Math.min(1, Math.sqrt(4.5 / (sum + .01))), // exposition : une serre pleine n'éblouit pas
     glow = (1 + (s.frenzy > 0 ? .3 : 0)) * expo + R.flash * 2.5;
 
