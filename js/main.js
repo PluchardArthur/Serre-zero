@@ -378,7 +378,7 @@ let chain = null, mark = -1;
 function linkChain(i) {
   const n = chain.length; if (i < 0 || i === chain[n - 1]) return;
   if (n > 1 && i === chain[n - 2]) { chain.pop(); full = false; Snd.link(chain.length - 1); return showChain(); }
-  if (chain.includes(i) || chain.some(j => twinned(S, i, j)) || !linkable(S, chain[n - 1], i) || !pickable(S, i)) return;
+  if (chain.includes(i) || !linkable(S, chain[n - 1], i) || !pickable(S, i)) return;
   if (n >= chainMax(S)) { if (!full) { full = true; Snd.no(); showChain(); } return; }
   chain.push(i); Snd.link(n); wave(i, PLANTS[S.grid[i].k].col); showChain(); floatText(i, mulText(chainMult(S, chain)), '#ffffff');
 }

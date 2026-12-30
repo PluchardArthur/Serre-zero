@@ -10,7 +10,7 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 - **Circuit** : glisse d'une plante mûre à ses voisines puis lâche. Plus la chaîne est longue et variée, plus elle rapporte, et elle donne du pollen.
 - **Nouvelles espèces** : deux plantes voisines se croisent toutes seules en 25 s quand leurs conditions sont réunies (lumière, météo, équipement, cuve vide…). Il y a 30 graines et 60 espèces à créer, sur quatre générations : à partir de la deuxième, les parents sont eux-mêmes des espèces créées. Les recettes sont dans l'herbier. L'outil Croiser dit ce qui manque, ou force la naissance avec du pollen.
 - **Étages** : deux serres de plus sous le toit, à acheter à l'Atelier : la salle des eaux au 1er (pousse +15 %) et la boutique de fleurs au rez-de-chaussée (valeur +20 %). La caméra descend le long de l'immeuble, jusqu'à la rue. Chacune a sa grille, ses drones et ses croisements, et toutes produisent en même temps.
-- **Combinaisons** : neuf formes de plantation à découvrir (rangée, croix, damier, plante géante…), notées dans le Carnet avec un indice pour les autres. Leur effet est dans `PATTERNS`.
+- **Combinaisons** : huit formes de plantation à découvrir (rangée, croix, damier…), notées dans le Carnet avec un indice pour les autres. Leur effet est dans `PATTERNS`.
 - **Saisons** : quatre minutes chacune ; une plante de saison pousse plus vite et vaut plus.
 - **Clients** : au rez-de-chaussée, un bouquet à récolter dans un seul circuit.
 - **Onze villes** : gratte-ciel, bord de mer, parc, quartiers de nuit, montagne enneigée… La jauge en haut de l'écran montre la lumière de la ville ; à 100 %, le train part pour la suivante.

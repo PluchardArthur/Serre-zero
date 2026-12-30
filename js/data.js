@@ -196,9 +196,7 @@ const PATTERNS = [
   { name: 'Couronne', hint: 'Huit sujettes autour de leur reine', info: 'Huit plantes identiques autour d’une autre : celle du centre vaut quatre fois plus', shape: '......BBB..BAB..BBB......', col: '#ffb340', v: 4 },
   { name: 'Quatre coins', hint: 'Tiens la serre par ses bords', info: 'La même plante aux quatre coins de l’étage : tout l’étage vaut 10 % de plus', shape: 'A...A...............A...A', col: '#8fb4ff', v: 1.1 },
   { name: 'Photo de famille', hint: 'L’enfant, au milieu de ses parents', info: 'Une espèce créée entre ses deux parents, sur une même ligne ou colonne : elle vaut 60 % de plus', shape: '...........BAC...........', col: '#ff9a8a', v: 1.6 },
-  { name: 'Plante géante', hint: 'À quatre, on ne fait plus qu’une', info: 'Quatre plantes identiques en carré fusionnent : une seule plante géante, récoltée d’un coup, qui vaut 80 % de plus', shape: '......AA...AA............', col: '#ffffff', v: 1.8 },
 ];
-const GIANT = 8;
 
 // Saisons : quatre minutes chacune. Une plante de saison pousse plus vite et vaut plus ; à la saison opposée, elle traîne.
 const SEASONS = [['Printemps', '#ffb0dc', 'fleur'], ['Été', '#ffd23f', 'soleil'], ['Automne', '#ff9a4a', 'feuille'], ['Hiver', '#cfeaff', 'flocon']], SEASON_T = 240;
@@ -284,7 +282,6 @@ const TUTO = [
   { id: 'carnet', t: 'Carnet', d: 'Ouvre l’Herbier, puis l’onglet Carnet : il garde tes combinaisons et donne un indice pour chacune des autres', el: '.menu[data-tab=herbier]', ev: 1, on: s => s.pats.length > 0 },
   { id: 'besoin', t: 'Plantes exigeantes', d: 'Certaines plantes ne poussent que dans de bonnes conditions. Choisis le bambou-pixel : les cuves où il se plairait s’allument en vert. Plantes-en deux côte à côte', ok: s => s.floors.some((g, f) => g.some((p, i) => p && NEEDS[p.k] && p.g > .1 && onFloor(s, f, () => growOk(s, i)))), on: s => s.seen > 4, r: 300 },
   { id: 'terrasse', t: 'Terrasse', d: 'Agrandis la serre avec la Terrasse, dans l’Atelier', el: '.menu[data-tab=atelier]', ok: s => lvl(s, 'terrasse') > 0 || s.district > 0, on: s => s.seen > 3, r: 200 },
-  { id: 'geante', t: 'Plante géante', d: 'Quatre plantes identiques en carré n’en font plus qu’une, géante', ok: s => s.pats.includes(GIANT), on: s => s.pats.length > 0, r: 600 },
   { id: 'saison', t: 'Saisons', d: 'La saison change toutes les 4 minutes. Une plante de saison pousse plus vite et vaut plus ; elle porte une pastille dans la liste', el: '#sea', lu: 1, on: s => s.harv > 40 },
   { id: 'maitrise', t: 'Maîtrise', d: 'Récolte souvent la même espèce : elle passe bronze, argent puis or, et rapporte plus, pour toujours', ok: s => PLANTS.some((_, k) => mastery(s, k) > 0), on: s => s.harv > 20, r: 300 },
   { id: 'code', t: 'Sauvegarde', d: 'Ta partie s’enregistre seule sur ce téléphone. Dans les Paramètres, crée un code pour la mettre à l’abri', el: '#bSet', ev: 1, on: s => s.harv > 90 },

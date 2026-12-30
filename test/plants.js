@@ -32,7 +32,7 @@ vm.runInThisContext(['data', 'core'].map(f => fs.readFileSync(path.join(__dirnam
  const rt=cleanState(JSON.parse(JSON.stringify(s)));assert(rt.deco.length===8&&rt.pol===s.pol);
  // combos de drones : comparés au meilleur circuit possible, calculé en essayant tout
  {let worst=1,exact=0,runs=0;const all=[...BASE,...HYB];for(let t=0;t<60;t++){s=newState();s.up.terrasse=2+t%2;s.up.bobine=t%3?0:4;s.up.prisme=t%4?0:4;for(let i=0;i<36;i++)if(isOpen(s,i)&&Math.random()<.8){s.grid[i]=P(all[Math.random()*(t%2?6:PLANTS.length)|0]);s.grid[i].r=60}
-  const L=tech(s,'bobine')?4:5,ok=i=>pickable(s,i);let top=0;const tg=motifs(s).g,go=c=>{top=Math.max(top,chainValue(s,c));if(c.length<L)for(const[j,d]of NEAR[c[c.length-1]])if(d<=(tech(s,'bobine')?2:1)&&ok(j)&&!c.includes(j)&&!(tg[j]>=0&&c.some(q=>tg[q]===tg[j])))go([...c,j])};for(let i=0;i<36;i++)if(ok(i))go([i]);
+  const L=tech(s,'bobine')?4:5,ok=i=>pickable(s,i);let top=0;const go=c=>{top=Math.max(top,chainValue(s,c));if(c.length<L)for(const[j,d]of NEAR[c[c.length-1]])if(d<=(tech(s,'bobine')?2:1)&&ok(j)&&!c.includes(j))go([...c,j])};for(let i=0;i<36;i++)if(ok(i))go([i]);
   const b=bestChain(s,ok,L),q=chainValue(s,b)/top;assert(b.length<=L&&b.every((i,n)=>!n||linkable(s,b[n-1],i)));worst=Math.min(worst,q);runs++;if(q>1-1e-9)exact++}
   console.log('combos de drones : '+exact+'/'+runs+' parfaits, pire cas '+(worst*100).toFixed(1)+' %');assert(worst>.9);
   // en jeu : les combos sortent, le joueur reste prioritaire, et rien ne reste bloqué
@@ -80,12 +80,10 @@ vm.runInThisContext(['data', 'core'].map(f => fs.readFileSync(path.join(__dirnam
   const o=cleanState({grid:[{k:2,g:1}],lm:1,v:2,seen:3});assert(o.floors[0][0].k===2&&!o.floors[1][0]&&o.fl===0);s.run=goalOf(s);surge(s);assert(s.fl===0&&floorCount(s)===1&&s.floors.every(g=>g.every(p=>!p)));}
  // combinaisons, saisons, clients, talents
  {Object.assign(BAL,neutre);const lay=(rows,x=0,y=0)=>{const s=newState();s.up.terrasse=3;rows.forEach((r,j)=>[...r].forEach((c,i)=>{if(c!=='.')s.grid[(y+j)*6+x+i]=P({A:0,B:43,C:14,H:18}[c])}));return s},ids=s=>[...new Set(motifs(s).list.map(m=>m.id))].sort().join();
-  const forms={0:['AAAA'],1:['A','A','A','A'],2:['A...','.A..','..A.','...A'],3:['.B.','BAB','.B.'],4:['ABA','BAB','ABA'],5:['BBB','BAB','BBB'],6:['A....A','......','......','......','......','A....A'],7:['AHC'],8:['AA','AA']};
+  const forms={0:['AAAA'],1:['A','A','A','A'],2:['A...','.A..','..A.','...A'],3:['.B.','BAB','.B.'],4:['ABA','BAB','ABA'],5:['BBB','BAB','BBB'],6:['A....A','......','......','......','......','A....A'],7:['AHC']};
   for(const id in forms){const s=lay(forms[id]),got=ids(s).split(',');assert(got.includes(id),'motif '+PATTERNS[id].name+' '+got);const bare=ids(lay([forms[id][0].slice(0,-1)+'.',...forms[id].slice(1)]));if(id!=='2'&&id!=='3')assert(!bare.split(',').includes(id),'trop facile '+id)}
   assert(ids(lay(['AAA','B.B']))===''&&motifs(lay(['BBB','BAB','BBB'])).v[7]===4&&motifs(lay(['.B.','BAB','.B.'])).v[7]===2&&motifs(lay(['AAAA'])).v[2]===1.25&&motifs(lay(['A','A','A','A'])).s[6]===1.3);for(const p of PATTERNS)assert(p.shape.length===25,p.name);
-  let s=lay(['AA..','AA.C'],1,1);for(const i of[7,8,13,14])s.grid[i].g=.5;s.grid[7].g=.9;s.pause=true;tend(s,[],.01,()=>{});assert([7,8,13,14].every(i=>s.grid[i].g===s.grid[7].g)&&s.grid[7].g>.59&&s.grid[7].g<.62);
-  for(const i of[7,8,13,14])s.grid[i].g=1;assert(!linkable(s,7,8)&&chainList(s,[7]).length===4);const cv=chainValue(s,[7]),hr=harvestChain(s,[7],no);assert(hr.res.length===4&&Math.abs(hr.total-cv)<1e-6&&[7,8,13,14].every(i=>s.grid[i].g===0));
-  s=lay(['AA','AA'],2,2);s.up.drone=1;for(const p of s.grid)if(p)p.r=60;const dr=[];let nh=0;for(let t=0;t<200&&!nh;t++)step(s,dr,.1,()=>nh++);assert(nh===4,'drone géante '+nh);
+  assert(ids(lay(['AA','AA']))==='');let s;
   s=lay(['AAAA']);assert(newPatterns(s).length===1&&s.caps===1&&newPatterns(s).length===0&&cleanState(JSON.parse(packState(s))).pats.join()==='0');
   s=newState();s.grid[14]=P(15);const v0=valueAt(s,14),w0=speedAt(s,14);for(let i=0;i<2;i++)assert(stepSeason(s,SEASON_T+1));near2(valueAt(s,14)*BAL.inV,v0);near2(speedAt(s,14)/w0,BAL.offS/BAL.inS);s.tal=9;near2(valueAt(s,14),v0);function near2(a,b){assert(Math.abs(a/b-1)<1e-9,a+' '+b)}
   s=newState();s.up.etage=2;s.up.terrasse=3;s.floors[2][14]=P(0);s.floors[2][15]=P(1);s.floors[2][16]=P(2);s.cliIn=0;assert(stepClient(s,1,()=>.3)==='arrive'&&s.cli.k.length===2);s.cli.k=[0,1];assert(harvestChain(s,[],no).client===null);s.fl=2;const all0=s.all,cr=harvestChain(s,[14,15],no);assert(cr.client&&Math.abs(cr.client.lm-cr.total*(BAL.client-1))<1e-6&&!s.cli&&s.served===1&&Math.abs(s.all-all0-cr.total*BAL.client)<1e-6);s.cli={k:[0,2],t:1,max:9};assert(stepClient(s,2)==='parti'&&!s.cli);

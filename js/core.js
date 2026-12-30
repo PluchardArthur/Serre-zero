@@ -81,12 +81,12 @@ function speedAt(s, i) {
   return motifs(s).s[i] * (md > 0 ? BAL.inS : md < 0 ? BAL.offS : 1) * (s.fl === 1 ? 1.15 : 1) * lone * wxS * (1 + near) * (1 + all) * (wxIs(s, 'petales') ? 1.5 : 1) * (1 + BAL.nutri * lvl(s, 'nutri')) * (1 + BAL.racine * lab(s, 'racine')) * soften(1 + lightAt(s, i) * lightK(s) * (p && p.k === 5 ? 2 : 1));
 }
 /* ---------- Combinaisons ---------- */
-// Lues d'après les espèces en place : { list: [{ id, cells }], v, s : gains par case, g : numéro de plante géante par case }.
+// Lues d'après les espèces en place : { list: [{ id, cells }], v, s : gains par case }.
 const MOTIFS = new WeakMap();
 function motifs(s) {
   const G = s.grid, lv = lvl(s, 'terrasse'), old = MOTIFS.get(G); // rien n'a bougé : on rend la lecture précédente
   if (old && old.lv === lv) { let i = 0; while (i < N * N && old.K[i] === (G[i] ? G[i].k : -1)) i++; if (i === N * N) return old; }
-  const K = G.map(p => p ? p.k : -1), at = (x, y) => x < 0 || y < 0 || x >= N || y >= N ? -1 : K[y * N + x], list = [], v = Array(N * N).fill(1), sp = Array(N * N).fill(1), g = Array(N * N).fill(-1);
+  const K = G.map(p => p ? p.k : -1), at = (x, y) => x < 0 || y < 0 || x >= N || y >= N ? -1 : K[y * N + x], list = [], v = Array(N * N).fill(1), sp = Array(N * N).fill(1);
   const add = (id, cells, gain = cells) => { const P = PATTERNS[id], seen = list.filter(m => m.id === id).flatMap(m => m.gain); list.push({ id, cells, gain }); for (const c of gain) if (!seen.includes(c)) { v[c] *= P.v || 1; sp[c] *= P.s || 1; } };
   for (const [id, dx, dy] of [[0, 1, 0], [1, 0, 1], [2, 1, 1], [2, -1, 1]]) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const k = at(x, y); if (k < 0 || at(x - dx, y - dy) === k) continue; const run = []; for (let a = x, b = y; at(a, b) === k; a += dx, b += dy) run.push(b * N + a); if (run.length >= 4) add(id, run);
@@ -100,13 +100,8 @@ function motifs(s) {
   }
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = at(x, y); if (k < 0 || !PLANTS[k].from) continue; const [a, b] = PLANTS[k].from; for (const [dx, dy] of [[1, 0], [0, 1]]) { const p = at(x - dx, y - dy), q = at(x + dx, y + dy); if ((p === a && q === b) || (p === b && q === a)) { const i = y * N + x, o = dy * N + dx; add(7, [i - o, i, i + o], [i]); break; } } }
   { const [a, b] = AREA[lv], k = at(a, a), q = [[a, a], [b, a], [a, b], [b, b]]; if (k >= 0 && q.every(([x, y]) => at(x, y) === k)) add(6, q.map(([x, y]) => y * N + x), K.map((_, i) => i).filter(i => K[i] >= 0)); }
-  let n = 0; for (let y = 0; y < N - 1; y++) for (let x = 0; x < N - 1; x++) { const i = y * N + x, c = [i, i + 1, i + N, i + N + 1]; if (K[i] >= 0 && c.every(j => K[j] === K[i] && g[j] < 0)) { c.forEach(j => { g[j] = n; }); n++; add(GIANT, c); } }
-  const r = { K, lv, list, v, s: sp, g, n }; MOTIFS.set(G, r); return r;
+  const r = { K, lv, list, v, s: sp }; MOTIFS.set(G, r); return r;
 }
-const mates = (s, i) => { const { g } = motifs(s); return g[i] < 0 ? [] : [i - N - 1, i - N, i - N + 1, i - 1, i + 1, i + N - 1, i + N, i + N + 1].filter(j => g[j] === g[i]); };
-const twinned = (s, i, j) => { const { g } = motifs(s); return g[i] >= 0 && g[i] === g[j]; };
-// Les quatre parts d'une plante géante poussent ensemble.
-function syncGiants(s) { const m = motifs(s); if (!m.n) return; for (const { id, cells } of m.list) if (id === GIANT) { const P = cells.map(i => s.grid[i]); if (P.some(p => p.v)) continue; const g = P.reduce((a, p) => a + p.g, 0) / 4, r = Math.min(...P.map(p => p.r || 0)); for (const p of P) { p.g = g > .9999 ? 1 : g; p.r = g > .9999 ? r : 0; } } }
 // Rend les combinaisons formées pour la première fois, tous étages confondus.
 function newPatterns(s) { const out = []; perFloor(s, f => { for (const m of motifs(s).list) if (!s.pats.includes(m.id)) { s.pats.push(m.id); s.caps++; addPollen(s, 10); out.push({ ...m, f }); } }); return out; }
 
@@ -264,7 +259,7 @@ function boost(s, i) {
 const chainMax = s => 4 + lvl(s, 'bobine') + (tal(s, 1) ? 2 : 0);
 const pickable = (s, i) => { const p = s.grid[i]; return !!p && p.g >= 1 && !p.v; };
 const touching = (i, j, far = 1) => NEAR[i].some(([a, d]) => a === j && d <= far);
-const linkable = (s, i, j) => !twinned(s, i, j) && touching(i, j, tech(s, 'bobine') ? 2 : 1);
+const linkable = (s, i, j) => touching(i, j, tech(s, 'bobine') ? 2 : 1);
 const linkOf = k => k === 6 ? 2 : fxOf(k).link || 1, endsOf = (a, b) => (a === 6 ? .2 : fxOf(a).first || 0) + (fxOf(b).last || 0); // maillon plus fort, bonus de début et de fin
 function chainMult(s, c) {
   let m = 1;
@@ -277,7 +272,6 @@ const reaps = k => k === 11 || !!fxOf(k).reap;
 function chainList(s, chain) {
   const list = [...chain];
   for (const i of chain) if (reaps(s.grid[i].k)) for (const [j, d] of NEAR[i]) if (d === 1 && pickable(s, j) && !list.includes(j)) list.push(j);
-  if (motifs(s).n) for (const i of [...list]) for (const j of mates(s, i)) if (pickable(s, j) && !list.includes(j)) list.push(j); // une géante se récolte entière
   return list;
 }
 const chainValue = (s, chain) => chainList(s, chain).reduce((a, i) => a + valueAt(s, i), 0) * chainMult(s, chain); // gain annoncé, hors mutations
@@ -480,7 +474,7 @@ const droneLen = s => lvl(s, 'combo') ? Math.min(chainMax(s), 2 + lvl(s, 'combo'
 // Générateur : une longueur par étape, pour étaler le calcul en jeu.
 function* chainSearch(s, ok, max, width = 220) {
   const cells = []; for (let i = 0; i < N * N; i++) if (ok(i)) cells.push(i); if (!cells.length) return null;
-  const val = {}, near = {}, kind = i => s.grid[i].k, far = tech(s, 'bobine') ? 2 : 1, full = tech(s, 'prisme'), gi = motifs(s), storm = gi.n > 0 || cells.some(i => reaps(kind(i))), clash = (c, j) => c.includes(j) || (gi.g[j] >= 0 && c.some(i => gi.g[i] === gi.g[j]));
+  const val = {}, near = {}, kind = i => s.grid[i].k, far = tech(s, 'bobine') ? 2 : 1, full = tech(s, 'prisme'), storm = cells.some(i => reaps(kind(i))), clash = (c, j) => c.includes(j);
   for (let i = 0; i < N * N; i++) if (pickable(s, i)) val[i] = valueAt(s, i);
   for (const i of cells) near[i] = NEAR[i].filter(([j, d]) => d <= far && cells.includes(j)).map(q => q[0]);
   const sum = c => (storm ? chainList(s, c) : c).reduce((a, i) => a + (val[i] || 0), 0), link = (a, b) => (kind(a) === kind(b) ? BAL.same : BAL.diff) * linkOf(kind(b));
@@ -557,7 +551,7 @@ function stepDrones(s, drones, dt, onHarvest, onCombo) {
     const dx = d.to % N - d.x, dy = ((d.to / N) | 0) - d.y, L = Math.hypot(dx, dy);
     if (L <= sp * left) {
       d.x += dx; d.y += dy;
-      const r = harvest(s, d.to, Math.random, cutOf(s) * (tech(s, 'drone') ? 1 + .05 * n : 1)); if (r) { onHarvest(d.to, r, true); for (const j of mates(s, d.to)) { const q = harvest(s, j, Math.random, cutOf(s) * (tech(s, 'drone') ? 1 + .05 * n : 1)); if (q) onHarvest(j, q, true); } }
+      const r = harvest(s, d.to, Math.random, cutOf(s) * (tech(s, 'drone') ? 1 + .05 * n : 1)); if (r) onHarvest(d.to, r, true);
       d.to = -1; d.wait = BAL.droneWait;
     } else { d.x += dx / L * sp * left; d.y += dy / L * sp * left; }
   }
@@ -576,7 +570,7 @@ function step(s, drones, dt, onHarvest, onCombo) {
 function tend(s, drones, dt, onHarvest, onCombo) {
   const f = s.frenzy > 0 ? 3 : 1;
   for (let i = 0; i < N * N; i++) { const p = s.grid[i]; if (!p || p.v) continue; if (p.g < 1) p.g = Math.min(1, p.g + dt * f * speedAt(s, i) / PLANTS[p.k].time); else p.r = (p.r || 0) + dt; }
-  syncGiants(s); stepDrones(s, drones, dt, onHarvest, onCombo);
+  stepDrones(s, drones, dt, onHarvest, onCombo);
 }
 
 // Production théorique par seconde, avec la capacité des drones comme plafond, additionnée sur tous les étages.
