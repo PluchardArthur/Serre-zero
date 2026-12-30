@@ -63,6 +63,10 @@ Ouvre https://serre-zero.pages.dev puis « Installer l'application » ou « Ajou
 
 Tous les curseurs d'équilibre sont dans `BAL`, en haut de `js/data.js`. `node test/sim.js` lance un robot joueur attentif qui mesure la durée de chaque ville ; `GESTES=.35` simule un joueur plus lent. `SEEDS=1` affiche l'heure de découverte de chaque graine. Prix : chaque graine coûte `ladder` fois la précédente, et ce facteur grandit de `ladderUp` à chaque marche. Repère : une demi-heure et dix graines pour la première ville.
 
+## Performances
+
+Le jeu est dessiné à un pixel de sortie par pixel du jeu, et le navigateur l'agrandit. La ville n'est recomposée qu'une image sur deux. Les niveaux sont dans `QUALITY` (`js/render.js`) ; `Gfx` (`js/main.js`) allège tout seul si les images arrivent trop lentement, et le joueur peut choisir dans les Paramètres. Éviter `backdrop-filter` : le verre dépoli est dessiné dans le canvas (`R.hud`).
+
 ## Sauvegarde
 
 La partie est gardée dans le navigateur. Sur le site, le bouton Sauvegarde crée aussi un code court : la partie est alors stockée dans la base D1 `serre-zero-saves`, liée au projet Pages sous le nom `DB`. `node test/save.mjs` teste cette partie.

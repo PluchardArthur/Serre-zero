@@ -59,12 +59,13 @@ async function api(opt, qs = '') { const c = new AbortController(), t = setTimeo
 function savePanel() {
   tuto('code');
   const sw = [['mus', 'Musique', 'note'], ['snd', 'Effets sonores', 'son'], ...(navigator.vibrate ? [['vib', 'Vibrations', 'eclair']] : []), ['tut', 'Tutoriel', 'livre']], isOn = k => k === 'tut' ? !S.tutOff : S[k];
-  const d = dialog('Paramètres', `<div class="sw">${sw.map(([k, n, ic]) => `<button role="switch" data-sw="${k}" aria-checked="${isOn(k)}">${icon(ic)}<span>${n}</span><i></i></button>`).join('')}</div><h3>Sauvegarde</h3><p>Ta partie s’enregistre toute seule sur cet appareil. ${online ? 'Crée un code pour la mettre à l’abri et la reprendre ailleurs.' : `Ce code contient toute ta partie. Colle-le ici ou sur ${SITE} pour la reprendre.`}</p>
+  const d = dialog('Paramètres', `<div class="sw">${sw.map(([k, n, ic]) => `<button role="switch" data-sw="${k}" aria-checked="${isOn(k)}">${icon(ic)}<span>${n}</span><i></i></button>`).join('')}</div><h3>Graphismes</h3><div class="gfx" role="group" aria-label="Graphismes">${[['auto', 'Auto'], ['fluide', 'Fluide'], ['beau', 'Très beau']].map(([k, n]) => `<button data-gfx="${k}" aria-pressed="${Gfx.mode === k}">${n}</button>`).join('')}</div><h3>Sauvegarde</h3><p>Ta partie s’enregistre toute seule sur cet appareil. ${online ? 'Crée un code pour la mettre à l’abri et la reprendre ailleurs.' : `Ce code contient toute ta partie. Colle-le ici ou sur ${SITE} pour la reprendre.`}</p>
     ${online ? '<output id="cBig"></output><div class="row"><button class="go" id="cSave"></button><button id="cCopy">Copier le code</button></div>' : '<textarea id="cLong" readonly aria-label="Ton code de sauvegarde"></textarea><div class="row"><button class="go" id="cCopy">Copier le code</button></div>'}
     <p id="cMsg" role="status"></p>
     <label for="cIn">Reprendre une partie avec un code</label><div class="row in"><input id="cIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${online ? 'K7PM-3XQD' : 'Colle ton code'}"><button id="cLoad">Reprendre</button></div>
     <div class="row end"><button data-close>Fermer</button><button class="bad" id="cReset">Tout effacer</button></div>`);
   d.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => { const k = b.dataset.sw; if (k === 'tut') { S.tutOff = !S.tutOff; tutKey = ''; } else { S[k] = !S[k]; sound(); } b.setAttribute('aria-checked', isOn(k)); Snd.tick(); save(); });
+  d.querySelectorAll('[data-gfx]').forEach(b => b.onclick = () => { Gfx.set(b.dataset.gfx); Snd.tick(); d.querySelectorAll('[data-gfx]').forEach(q => q.setAttribute('aria-pressed', q === b)); });
   const $$ = q => d.querySelector(q), say = (t, bad) => { $$('#cMsg').textContent = t; $$('#cMsg').className = bad ? 'bad' : ''; };
   const show = () => { if (!online) { $$('#cLong').value = longCode(); return; } const c = mem(CODE); $$('#cBig').textContent = c ? pretty(c) : ''; $$('#cBig').hidden = $$('#cCopy').hidden = !c; $$('#cSave').textContent = c ? 'Enregistrer maintenant' : 'Créer mon code'; };
   show();
@@ -513,6 +514,17 @@ function bind() {
 }
 
 /* ---------- Boucle ---------- */
+// Zones de verre dépoli, relues cinq fois par seconde.
+function glassAt() { const v = view.getBoundingClientRect(); R.hud = [...document.querySelectorAll('header,#lum,.ic,#dock,#aim,#tuto,#floors button')].map(e => e.getBoundingClientRect()).filter(r => r.width).map(r => [r.left - v.left, r.top - v.top, r.right - v.left, r.bottom - v.top]); }
+// Qualité automatique : si les images arrivent trop lentement trois fois de suite, on allège. Le choix du joueur passe avant.
+const Gfx = { mode: 'auto', n: 0, t: 0, bad: 0, wait: 4,
+  init() { try { this.mode = localStorage['sz-gfx'] || 'auto'; setQuality(this.mode === 'beau' ? 2 : this.mode === 'fluide' || localStorage['sz-lent'] ? 0 : 1); } catch (e) { } },
+  set(m) { this.mode = m; this.bad = 0; this.wait = 4; try { localStorage['sz-gfx'] = m; delete localStorage['sz-lent']; } catch (e) { } setQuality(m === 'beau' ? 2 : m === 'fluide' ? 0 : 1); },
+  frame(gap) {
+    if (this.mode !== 'auto' || !R.ql || gap > .5 || document.hidden || Film.on || Reveal.on || (this.wait -= gap) > 0) return;
+    this.n++; if ((this.t += gap) < 1.5) return; const m = this.t / this.n; this.n = this.t = 0; this.bad = m > .042 ? this.bad + 1 : 0;
+    if (this.bad > 2) { setQuality(0); try { localStorage['sz-lent'] = 1; } catch (e) { } }
+  } };
 let skipDraw = 0, breedT = 0, last = 0, acc = 0, uiT = 0, saveT = 0, farT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -520,15 +532,15 @@ function frame(now) {
   if (gap > 60) back(gap);
   acc += Math.min(gap, 60);
   while (acc >= .1) { acc -= .1; if (!Film.on) { stepAll(S, squads, .1, onHarvest, onCombo, onFar); if (gap < 5) { stepGlitch(S, .1); orders(.1); weather(.1); life(.1); if ((breedT += .1) >= .5) { breedT = 0; forms(); const here = S.fl, got = perFloor(S, f => { const r = stepBreed(S, births[f], .5); squads[f].lock = breedLock(S, births[f]); return r; }); got.forEach((r, f) => born(r, f === here ? null : { f })); } } } }
-  const dt = Math.min(gap, .1);
+  const dt = Math.min(gap, .1); Gfx.frame(gap);
   R.chain = chain; R.mark = mark; R.seed = typeof tool === 'number' ? tool : -1; if (R.dark > 0 && !Film.on) R.dark = Math.max(0, R.dark - dt / 1.8);
   if (R.fly) { R.fly.t += dt; R.fly.x += dt * R.fly.v; R.fly.y = R.fly.y0 + Math.sin(R.fly.t * 1.6) * 14; if (R.fly.x < -20 || R.fly.x > R.W + 20) R.fly = null; }
   else if (S.harv > 15 && (flyIn -= dt) < 0) { flyIn = (60 + Math.random() * 60) / (1 + .3 * lvl(S, 'luciole')); const l = Math.random() < .5; R.fly = { x: l ? -10 : R.W + 10, y: 0, y0: R.by + 6 + Math.random() * 45, v: (l ? 1 : -1) * (R.W / 11), t: 0 }; }
   if (!(Reveal.on || Film.on) || ++skipDraw % 6 === 0) draw(S, drones, dt); // la révélation a priorité
-  if ((uiT += gap) > .2) { uiT = 0; goals(); district(); daily(); hist.push([now, S.all]); while (hist.length > 60) hist.shift(); refresh(); }
+  if ((uiT += gap) > .2) { uiT = 0; glassAt(); goals(); district(); daily(); hist.push([now, S.all]); while (hist.length > 60) hist.shift(); refresh(); }
   if ((saveT += gap) > 10) { saveT = 0; save(); } if ((farT += gap) > 60) { farT = 0; save(true); }
 }
-S = load(); crews(true); Snd.on = S.snd; Mus.on = S.mus; build(); bind(); initView($('view')); refresh();
+S = load(); crews(true); Snd.on = S.snd; Mus.on = S.mus; build(); bind(); Gfx.init(); initView($('view')); glassAt(); refresh();
 ensureDay(S, today()); if (loadedAt) back((Date.now() - loadedAt) / 1000);
 toSeed();
 if (matchMedia('(orientation:portrait) and (pointer:coarse)').matches) tell('Tourne ton téléphone : le jeu est pensé pour le paysage', 'goal', 4500);

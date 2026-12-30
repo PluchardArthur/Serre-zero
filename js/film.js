@@ -214,7 +214,7 @@ const Film = {
   },
   // --- déroulé
   start(list, o) {
-    if (this.on) return; const el = $('film'), dpr = Math.min(2, devicePixelRatio || 1); if (!this.k) { this.k = mk(FW, FH).getContext('2d'); this.em = mk(FW, FH).getContext('2d'); this.O = mk(FW, FH).getContext('2d'); this.L = mk(FW / 4, FH / 4).getContext('2d'); this.G = mk(FW / 12, FH / 12).getContext('2d'); this.F = mk(8, FH / 4).getContext('2d'); this.H = mk(FW, FH).getContext('2d'); this.U = mk(FW * 4, FH * 4).getContext('2d', { alpha: false }); this.cv = $('fCv'); this.x = this.cv.getContext('2d', { alpha: false }); }
+    if (this.on) return; const el = $('film'), dpr = Math.min(R.ql > 1 ? 2 : 1.25, devicePixelRatio || 1); if (!this.k) { this.k = mk(FW, FH).getContext('2d'); this.em = mk(FW, FH).getContext('2d'); this.O = mk(FW, FH).getContext('2d'); this.L = mk(FW / 4, FH / 4).getContext('2d'); this.G = mk(FW / 12, FH / 12).getContext('2d'); this.F = mk(8, FH / 4).getContext('2d'); this.H = mk(FW, FH).getContext('2d'); this.U = mk(FW * 4, FH * 4).getContext('2d', { alpha: false }); this.cv = $('fCv'); this.x = this.cv.getContext('2d', { alpha: false }); }
     Object.assign(this, { list, o, i: -1, on: true, seed: o.district * 3 + 1, A: DISTRICTS[o.district % DISTRICTS.length], B: DISTRICTS[(o.district + 1) % DISTRICTS.length], id: DISTRICTS[o.district % DISTRICTS.length].id, plants: o.plants.length ? o.plants : [0, 1, 2] }); el.hidden = false; el.className = ''; $('fEnd').hidden = true; $('fSkip').hidden = false;
     this.size = () => { this.cv.width = Math.round(innerWidth * dpr); this.cv.height = Math.round(innerHeight * dpr); }; this.size(); addEventListener('resize', this.size); this.last = performance.now(); this.cut(); requestAnimationFrame(n => this.frame(n));
   },
