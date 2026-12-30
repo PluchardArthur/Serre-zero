@@ -246,7 +246,7 @@ function draw(s, drones, dt) {
     em.globalAlpha = 1;
   }
   machLive(fg, em, s, T, drones); labLive(em, s, T); R.tide = Math.max(0, (R.tide || 0) - dt);
-  for (const d of drones) { const x = gx + d.x * CW + 8, y = gy + d.y * CH - 9 + Math.sin(T * 3 + d.x) * 1.5; fg.fillStyle = 'rgba(0,8,16,.4)'; fg.fillRect(Math.round(x + 3), Math.round(y + 28), 9, 1); put(DRONE[s.pause ? 0 : (T * 20 | 0) % 2], x, y); if (lvl(s, 'rotor')) { em.fillStyle = tech(s, 'rotor') ? '#7dff8a' : '#3df5ff'; for (let q = 0; q < Math.min(5, 1 + lvl(s, 'rotor')); q++) { em.globalAlpha = .7 - q * .13; em.fillRect(Math.round(x + 1 - q), Math.round(y + 1), 1, 1); em.fillRect(Math.round(x + 13 + q), Math.round(y + 1), 1, 1); } em.globalAlpha = 1; } if (tech(s, 'rotor')) { em.fillStyle = '#ffffff'; em.fillRect(Math.round(x + 6), Math.round(y + 4), 3, 1); em.fillRect(Math.round(x + 7), Math.round(y + 3), 1, 3); } }
+  for (const d of drones) { const x = gx + d.x * CW + 4, y = gy + d.y * CH - 17 + Math.sin(T * 3 + d.x) * 1.5; fg.fillStyle = 'rgba(0,8,16,.45)'; fg.fillRect(Math.round(x + 4), Math.round(y + 36), 15, 1); fg.fillRect(Math.round(x + 7), Math.round(y + 37), 9, 1); put(DRONE[s.pause ? 2 : (T * 20 | 0) % 2], x, y); if (lvl(s, 'rotor')) { em.fillStyle = tech(s, 'rotor') ? '#7dff8a' : '#3df5ff'; for (let q = 0; q < Math.min(4, 1 + lvl(s, 'rotor')); q++) { em.globalAlpha = .9 - q * .2; for (const c of [5, 17]) em.fillRect(Math.round(x + c), Math.round(y + 9 + q), 1, 1); } em.globalAlpha = 1; } }
 
   // naissance en cours : une double hélice relie les parents, la jauge se remplit
   for (const q in BR) {

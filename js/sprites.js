@@ -398,11 +398,17 @@ const DECO = ['..w...w..|.wpw.wpw.|.wwwwwww.|ywkwwwkw.|wwwwpwww.|w.wwwww..|w.rrY
 function drawDeco(a, e, i, x, y, z = 1) { DECO[i].split('|').forEach((l, r) => [...l].forEach((ch, c) => { if (ch === '.') return; a.fillStyle = DPAL[ch]; a.fillRect(x + c * z, y + r * z, z, z); if (e) { if (ch < 'a') { e.fillStyle = DPAL[ch]; e.fillRect(x + c * z, y + r * z, z, z); } else e.clearRect(x + c * z, y + r * z, z, z); } })); }
 const stageOf = g => g >= 1 ? STAGES - 1 : Math.min(STAGES - 2, Math.floor(g * (STAGES - 1)));
 
-const DRONE = [0, 1].map(f => {
-  const s = new Spr(15, 9);
-  s.p(3, 3, '#8fb3c4', 9, 3); s.p(3, 3, '#e4f6ff', 9); s.p(4, 6, '#48667c', 7); s.p(1, 2, '#48667c', 2); s.p(12, 2, '#48667c', 2);
-  if (f) { s.p(0, 1, '#bfe4f2', 4); s.p(11, 1, '#bfe4f2', 4); } else { s.p(1, 1, '#7fa6b8', 2); s.p(12, 1, '#7fa6b8', 2); }
-  s.g(4, 3, '#ffffff', 7); s.g(6, 5, '#3df5ff', 3); s.g(7, 7, '#ff3fa4');
+// Drone : même famille que le robot (carrosserie bleu acier, visière sombre, contour noir). 0 et 1 : hélices, 2 : en pause.
+const DRONE = [0, 1, 2].map(f => {
+  const s = new Spr(23, 18), off = f === 2;
+  for (const c of [5, 17]) { s.p(c - 1, 5, '#8fa6b8', 3); s.p(c - 1, 6, '#33475a', 3, 2); s.p(c, 3, '#8fa6b4', 1, 2); f === 1 ? s.g(c - 2, 2, '#b8dcea', 5) : off ? s.p(c - 4, 2, '#8fb4c8', 9) : s.g(c - 4, 2, '#7fa6ba', 9); }
+  s.p(6, 7, '#33475a', 11, 2);
+  s.p(8, 5, '#9cc4dc', 7); s.p(7, 6, '#9cc4dc', 9); s.p(6, 7, '#5f86a0', 11, 5); s.p(6, 7, '#9cc4dc', 1, 3); s.p(16, 8, '#48687e', 1, 4); s.p(7, 12, '#33475a', 9);
+  s.p(8, 7, '#1a2836', 7, 4); s.p(8, 7, '#8fa6b8', 7); for (const x of [9, 12]) off ? s.p(x, 9, '#6d8496', 2) : (s.g(x, 8, '#3df5ff', 2, 2), s.g(x, 8, '#ffffff', 1, 2));
+  s.p(11, 3, '#7e95a5', 1, 2); s.g(11, 2, off ? '#ffd23f' : f ? '#ff5a78' : '#8a2a40');
+  for (const [x, d] of [[8, 1], [14, -1]]) { s.p(x, 13, '#8fa6b4', 1, 3); s.p(x + d, 16, '#3df5ff'); s.p(x, 16, '#8fa6b4'); } if (!off) s.g(10, 13, '#7ff0ff', 3);
+  const m = s.a.getImageData(0, 0, s.w, s.h).data, on = (x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && m[(y * s.w + x) * 4 + 3] > 0;
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) s.p(x, y, '#0a141e');
   return s;
 });
 
