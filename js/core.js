@@ -193,6 +193,20 @@ function stepBreed(s, br, dt) {
   Object.assign(br, live);
   return null;
 }
+// Cases que les drones doivent laisser : les parents d'une naissance en cours ou qui n'attend plus que leur maturité,
+// et, si la recette demande de la lumière, les plantes qui les éclairent (récoltées, elles baisseraient).
+function breedLock(s, br) {
+  const lock = new Set();
+  for (let i = 0; i < N * N; i++) for (const [j, d] of NEAR[i]) {
+    if (d !== 1 || j < i || !s.grid[i] || !s.grid[j]) continue;
+    const k = hybridOf(s.grid[i].k, s.grid[j].k), want = s.ord && s.ord.type === 'espece' && s.ord.need[0].k === k && !s.ord.need[0].d;
+    if (k < 0 || (s.found.includes(k) && !want)) continue;
+    if (!((i + '-' + j) in br) && missing(s, k, i, j).some(c => c[0] !== 'ripe')) continue;
+    lock.add(i); lock.add(j);
+    if (PLANTS[k].need.some(c => c[0] === 'light')) for (const c of [i, j]) for (const [a, e] of NEAR[c]) { const p = s.grid[a]; if (p && PLANTS[p.k].reach + (tech(s, 'reflet') ? 1 : 0) >= e) lock.add(a); }
+  }
+  return lock;
+}
 // Outil Croiser : force un croisement avec du pollen, ou dit ce qui manque.
 function pollinate(s, br, i) {
   const a = s.grid[i]; if (!a) return { why: 'Touche une plante' };
@@ -350,7 +364,7 @@ function* chainSearch(s, ok, max, width = 220) {
   }
 }
 function bestChain(s, ok, max, width) { const g = chainSearch(s, ok, max, width); let r = g.next(); while (!r.done) r = g.next(); return r.value; }
-const droneReady = (s, drones, i) => pickable(s, i) && s.grid[i].r >= (s.grid[i].k === 16 || s.grid[i].q ? 25 : PATIENCE) && !(drones.hold && drones.hold.includes(i));
+const droneReady = (s, drones, i) => pickable(s, i) && s.grid[i].r >= (s.grid[i].k === 16 || s.grid[i].q ? 25 : PATIENCE) && !(drones.hold && drones.hold.includes(i)) && !(drones.lock && drones.lock.has(i));
 function stepSquad(s, drones, dt, onHarvest, onCombo) {
   const sp = 2.4 * (1 + .25 * lvl(s, 'rotor')), max = droneLen(s), taken = new Set(drones.flatMap(d => d.path || []));
   drones.plan = (drones.plan || 0) - dt;
@@ -391,7 +405,7 @@ function stepDrones(s, drones, dt, onHarvest, onCombo) {
   for (const d of drones) {
     let left = dt; d.path = null;
     if (d.wait > 0) { d.wait -= left; continue; }
-    const ok = i => { return pickable(s, i) && s.grid[i].r >= (s.grid[i].k === 16 || s.grid[i].q ? 25 : PATIENCE) && !(drones.hold && drones.hold.includes(i)); };
+    const ok = i => droneReady(s, drones, i);
     if (d.to < 0 || !ok(d.to)) {
       let best = -1, bv = -1;
       for (let i = 0; i < N * N; i++) if (ok(i) && !drones.some(o => o !== d && o.to === i)) {

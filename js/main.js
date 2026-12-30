@@ -367,7 +367,7 @@ function frame(now) {
   const gap = (now - last) / 1000; if (gap < .03) return; last = now;
   if (gap > 60) back(gap);
   acc += Math.min(gap, 60);
-  while (acc >= .1) { acc -= .1; if (!surging) { step(S, drones, .1, onHarvest, onCombo); if (gap < 5) { stepGlitch(S, .1); orders(.1); weather(.1); if ((breedT += .1) >= .5) { breedT = 0; born(stepBreed(S, BR, .5)); } } } }
+  while (acc >= .1) { acc -= .1; if (!surging) { step(S, drones, .1, onHarvest, onCombo); if (gap < 5) { stepGlitch(S, .1); orders(.1); weather(.1); if ((breedT += .1) >= .5) { breedT = 0; born(stepBreed(S, BR, .5)); drones.lock = breedLock(S, BR); } } } }
   const dt = Math.min(gap, .1);
   R.chain = chain; R.mark = mark; if (surging) playSurge(dt);
   if (R.fly) { R.fly.t += dt; R.fly.x += dt * R.fly.v; R.fly.y = R.fly.y0 + Math.sin(R.fly.t * 1.6) * 14; if (R.fly.x < -20 || R.fly.x > R.W + 20) R.fly = null; }
