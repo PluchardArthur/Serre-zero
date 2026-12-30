@@ -151,6 +151,7 @@ function fxValue(s, i, p) {
     if (f.gold) m += f.gold * goldCount(s);
     if (f.vars) m += Math.min(2, f.vars * varCount(s));
     if (f.deco) m += f.deco * s.deco.length;
+    if (f.trip) m += f.trip * s.district;
     if (f.found) m += f.found * s.found.length;
     if (f.kinds) m += f.kinds * species(s);
     if (f.empty) m += f.empty * around(s, i, q => !q);
@@ -288,19 +289,46 @@ function harvestChain(s, chain, rnd = Math.random) {
 const BREED = 25; // secondes de croisement
 const hybridOf = (a, b) => PLANTS.findIndex(P => P.from && a !== b && P.from.includes(a) && P.from.includes(b));
 const xs = n => 'x' + String(n).replace('.', ',');
+const xy = i => [i % N, (i / N) | 0];
+// Couples possibles : cases qui se touchent, et cases séparées par une cuve sur une même ligne ou colonne (espèces « gap »).
+const midOf = (i, j) => { const [x, y] = xy(i), [X, Y] = xy(j); return (y === Y && Math.abs(x - X) === 2) || (x === X && Math.abs(y - Y) === 2) ? (i + j) / 2 : -1; };
+const PAIRS = []; for (let i = 0; i < N * N; i++) for (const [j, d] of NEAR[i]) if (j > i && (d === 1 || midOf(i, j) >= 0)) PAIRS.push([i, j]);
+const pairKind = (s, i, j) => { const k = hybridOf(s.grid[i].k, s.grid[j].k); return k >= 0 && !!PLANTS[k].gap === midOf(i, j) >= 0 ? k : -1; };
+// Un glitch arrête une naissance, sauf chez l'espèce qui en a besoin.
+const healthy = (s, k, i, j) => PLANTS[k].need.some(c => c[0] === 'bug') || !s.grid[i].v && !s.grid[j].v;
+const townOf = id => DISTRICTS.findIndex(d => d.id === id), inTown = (s, id) => s.district % DISTRICTS.length === townOf(id), leftTown = (s, id) => s.district > townOf(id);
+const ortho = i => { const [x, y] = xy(i); return x < 1 || y < 1 || x > N - 2 || y > N - 2 ? null : [i - N, i - 1, i + 1, i + N]; };
+function atPlace(s, i, a) { const [o, z] = AREA[lvl(s, 'terrasse')], [x, y] = xy(i), m = (o + z) / 2, mid = v => Math.abs(v - m) < 1, end = v => v === o || v === z; return a === 'coin' ? end(x) && end(y) : mid(x) && mid(y); }
+function mirrored(s, n) { const [o, z] = AREA[lvl(s, 'terrasse')], at = (x, y) => { const p = s.grid[y * N + x]; return p ? p.k : -1; }; let c = 0; for (let y = o; y <= z; y++) for (let x = o; x <= z; x++) { if (at(x, y) !== at(o + z - x, y)) return false; if (at(x, y) >= 0) c++; } return c >= n; }
+const EXTRA = { // conditions de la troisième vague : [phrase, étape courte, test]
+  city: { t: a => `dans la ville : ${DISTRICTS[townOf(a)].name}`, s: (s, a, b) => leftTown(s, a) && !inTown(s, a) ? `Souvenir de ${DISTRICTS[townOf(a)].name.replace(/ .*/, '')} : ${SEASONS[b][0].toLowerCase()}` : `Ville : ${DISTRICTS[townOf(a)].name}`, ok: (s, a, b) => inTown(s, a) || leftTown(s, a) && s.sea.i === b, free: 1 },
+  ring: { t: (a, b) => `${PLANTS[a].name} entouré de quatre ${PLANTS[b].name} (haut, bas, gauche, droite)`, s: (s, a, b) => `4 ${PLANTS[b].name} autour`, ok: (s, a, b, i, j) => { const c = s.grid[i].k === a ? i : j, o = ortho(c); return !!o && o.every(q => s.grid[q] && s.grid[q].k === b); } },
+  place: { t: a => a === 'coin' ? 'un des deux dans un coin de la serre' : 'un des deux au centre de la serre', s: (s, a) => a === 'coin' ? 'Un dans un coin' : 'Un au centre', ok: (s, a, b, i, j) => atPlace(s, i, a) || atPlace(s, j, a) },
+  floor: { t: a => a === 1 ? 'au 1er étage' : 'au rez-de-chaussée', s: (s, a) => a === 1 ? 'Au 1er étage' : 'Au rez-de-chaussée', ok: (s, a) => s.fl === a, free: 1 },
+  mirror: { t: a => `la moitié gauche de la serre reflète la droite, avec au moins ${a} plantes`, s: (s, a) => `Serre en miroir, ${a} plantes`, ok: (s, a) => mirrored(s, a), free: 1 },
+  trio: { t: a => `${PLANTS[a].name} qui touche les deux`, s: (s, a) => `${PLANTS[a].name} contre les deux`, ok: (s, a, b, i, j) => NEAR[i].some(([q, d]) => d === 1 && s.grid[q] && s.grid[q].k === a && touching(q, j)) },
+  season: { t: a => `en ${SEASONS[a][0].toLowerCase()}`, s: (s, a) => `Saison : ${SEASONS[a][0].toLowerCase()}`, ok: (s, a) => s.sea.i === a, free: 1 },
+  sync: { t: a => `les deux plantes mûries à moins de ${a} s d’écart`, s: (s, a) => `Mûries à ${a} s d’écart au plus`, ok: (s, a, b, i, j) => s.grid[i].g >= 1 && s.grid[j].g >= 1 && Math.abs((s.grid[i].r || 0) - (s.grid[j].r || 0)) <= a },
+  aged: { t: a => `les deux laissées mûres pendant ${a} s`, s: (s, a, b, q) => `Mûres depuis ${a} s${q ? ` (${Math.floor(Math.min(s.grid[q.i].r || 0, s.grid[q.j].r || 0))})` : ''}`, ok: (s, a, b, i, j) => Math.min(s.grid[i].r || 0, s.grid[j].r || 0) >= a },
+  rare: { t: () => 'un des deux en variante rare', s: () => 'Un parent en variante rare', ok: (s, a, b, i, j) => !!(s.grid[i].q || s.grid[j].q) },
+  bug: { t: () => 'un des deux glitché, sans le soigner', s: () => 'Un parent glitché', ok: (s, a, b, i, j) => !!(s.grid[i].v || s.grid[j].v) },
+  riddle: { t: a => `énigme « ${RIDDLES[a][0]} »`, s: (s, a) => `« ${RIDDLES[a][0]} »`, ok: (s, a) => !!RIDDLES[a][1](s), free: 1 },
+};
 function condText([c, a, b]) {
+  if (EXTRA[c]) return EXTRA[c].t(a, b); if (c === 'mid') return 'une cuve vide entre les deux';
   return c === 'light' ? `lumière d’au moins ${xs(a)} sur les deux` : c === 'ripe' ? 'les deux plantes mûres'
     : c === 'gear' ? `${UPGRADES[a].name} niveau ${b}` : c === 'near' ? `${PLANTS[a].name} à côté` : c === 'dark' ? `lumière de ${xs(a)} au plus sur les deux` : c === 'mast' ? `les deux en maîtrise ${MASTERY[a - 1][0].toLowerCase()}` : c === 'wx' ? `pendant : ${WEATHER[a].name.toLowerCase()}`
     : c === 'free' ? `${a} cuves vides autour du ${PLANTS[b || 17].name}` : c === 'kinds' ? `${a} espèces différentes dans la serre` : 'une cuve vide à côté';
 }
 function condOk(s, [c, a, b], i, j) {
+  if (EXTRA[c]) return EXTRA[c].ok(s, a, b, i, j);
   const p = s.grid[i], q = s.grid[j];
   return c === 'light' ? Math.min(lightX(s, i), lightX(s, j)) >= a - 1e-9 : c === 'dark' ? Math.max(lightX(s, i), lightX(s, j)) <= a + 1e-9 : c === 'mast' ? Math.min(mastery(s, p.k), mastery(s, q.k)) >= a : c === 'ripe' ? p.g >= 1 && q.g >= 1
     : c === 'gear' ? lvl(s, a) >= b : c === 'near' ? around(s, i, o => o && o.k === a) + around(s, j, o => o && o.k === a) > 0 : c === 'wx' ? wxIs(s, a)
     : c === 'free' ? around(s, p.k === (b || 17) ? i : j, o => !o) >= a : c === 'kinds' ? species(s) >= a : freeSpot(s, i, j) >= 0;
 }
-function freeSpot(s, i, j) { for (const c of [i, j]) for (const [a, d] of NEAR[c]) if (d === 1 && isOpen(s, a) && !s.grid[a]) return a; return -1; }
-const recipe = k => [...PLANTS[k].need, ['spot']];
+function freeSpot(s, i, j) { const m = midOf(i, j); if (m >= 0) return isOpen(s, m) && !s.grid[m] ? m : -1; for (const c of [i, j]) for (const [a, d] of NEAR[c]) if (d === 1 && isOpen(s, a) && !s.grid[a]) return a; return -1; }
+const recipe = k => [...PLANTS[k].need, [PLANTS[k].gap ? 'mid' : 'spot']];
 const missing = (s, k, i, j) => recipe(k).filter(c => !condOk(s, c, i, j));
 function birth(s, k, i, j) {
   const at = freeSpot(s, i, j); if (at < 0) return null;
@@ -312,10 +340,10 @@ function birth(s, k, i, j) {
 // br : progression des couples en cours, { 'i-j': secondes }. Seules les espèces encore inconnues (ou demandées) naissent seules.
 function stepBreed(s, br, dt) {
   const live = {};
-  for (let i = 0; i < N * N; i++) for (const [j, d] of NEAR[i]) {
-    if (d !== 1 || j < i || !s.grid[i] || !s.grid[j] || s.grid[i].v || s.grid[j].v) continue;
-    const k = hybridOf(s.grid[i].k, s.grid[j].k), want = s.ord && s.ord.type === 'espece' && s.ord.need[0].k === k && !s.ord.need[0].d;
-    if (k < 0 || (s.found.includes(k) && !want) || missing(s, k, i, j).length) continue;
+  for (const [i, j] of PAIRS) {
+    if (!s.grid[i] || !s.grid[j]) continue;
+    const k = pairKind(s, i, j), want = s.ord && s.ord.type === 'espece' && s.ord.need[0].k === k && !s.ord.need[0].d;
+    if (k < 0 || (s.found.includes(k) && !want) || !healthy(s, k, i, j) || missing(s, k, i, j).length) continue;
     const key = i + '-' + j; live[key] = (br[key] || 0) + dt * (wxIs(s, 'brume') ? 2 : 1) * (tal(s, 3) ? 2 : 1);
     if (live[key] >= BREED) { for (const q in br) delete br[q]; return birth(s, k, i, j); }
   }
@@ -327,11 +355,12 @@ function stepBreed(s, br, dt) {
 // et, si la recette demande de la lumière, les plantes qui les éclairent (récoltées, elles baisseraient).
 function breedLock(s, br) {
   const lock = new Set();
-  for (let i = 0; i < N * N; i++) for (const [j, d] of NEAR[i]) {
-    if (d !== 1 || j < i || !s.grid[i] || !s.grid[j]) continue;
-    const k = hybridOf(s.grid[i].k, s.grid[j].k), want = s.ord && s.ord.type === 'espece' && s.ord.need[0].k === k && !s.ord.need[0].d;
+  const wait = (i, j) => c => c[0] === 'ripe' || c[0] === 'aged' || c[0] === 'sync' && !(s.grid[i].g >= 1 && s.grid[j].g >= 1);
+  for (const [i, j] of PAIRS) {
+    if (!s.grid[i] || !s.grid[j]) continue;
+    const k = pairKind(s, i, j), want = s.ord && s.ord.type === 'espece' && s.ord.need[0].k === k && !s.ord.need[0].d;
     if (k < 0 || (s.found.includes(k) && !want)) continue;
-    if (!((i + '-' + j) in br) && missing(s, k, i, j).some(c => c[0] !== 'ripe')) continue;
+    if (!((i + '-' + j) in br) && !missing(s, k, i, j).every(wait(i, j))) continue;
     lock.add(i); lock.add(j);
     if (PLANTS[k].need.some(c => c[0] === 'light')) for (const c of [i, j]) for (const [a, e] of NEAR[c]) { const p = s.grid[a]; if (p && PLANTS[p.k].reach + (tech(s, 'reflet') ? 1 : 0) >= e) lock.add(a); }
   }
@@ -340,7 +369,7 @@ function breedLock(s, br) {
 // Outil Croiser : force un croisement avec du pollen, ou dit ce qui manque.
 function pollinate(s, br, i) {
   const a = s.grid[i]; if (!a) return { why: 'Touche une plante' };
-  const c = NEAR[i].filter(([j, d]) => d === 1 && s.grid[j]).map(([j]) => ({ j, k: hybridOf(a.k, s.grid[j].k) })).filter(q => q.k >= 0).map(q => ({ ...q, miss: missing(s, q.k, i, q.j) })).sort((x, y) => x.miss.length - y.miss.length || s.found.includes(x.k) - s.found.includes(y.k));
+  const c = PAIRS.filter(q => q.includes(i)).map(q => q[0] === i ? q[1] : q[0]).filter(j => s.grid[j]).map(j => ({ j, k: pairKind(s, i, j) })).filter(q => q.k >= 0).map(q => ({ ...q, miss: missing(s, q.k, i, q.j) })).sort((x, y) => x.miss.length - y.miss.length || s.found.includes(x.k) - s.found.includes(y.k));
   if (!c.length) return { why: `${PLANTS[a.k].name} n’a aucune voisine avec qui se croiser` };
   const { j, k, miss } = c[0], who = s.found.includes(k) ? PLANTS[k].name : `${PLANTS[a.k].name} + ${PLANTS[s.grid[j].k].name}`;
   if (miss.length) return { why: `${who}, il manque : ${miss.map(condText).join(', ')}`, j };
@@ -349,25 +378,28 @@ function pollinate(s, br, i) {
   return birth(s, k, i, j);
 }
 
+// Peut-elle naître dans les minutes qui viennent, sans attendre un hasard ou une autre ville ?
+const soon = (s, k) => PLANTS[k].need.every(c => c[0] === 'city' || c[0] === 'season' ? EXTRA[c[0]].ok(s, c[1], c[2]) : c[0] === 'floor' ? floorCount(s) > c[1] : !['rare', 'bug', 'riddle'].includes(c[0]));
 // Espèce visée : celle que le joueur suit passe toujours devant, puis celle de la quête, puis la plus accessible.
 function aimOf(s) {
   if (s.aim >= 0 && !s.found.includes(s.aim)) return s.aim;
   if (s.ord && s.ord.type === 'espece' && !s.ord.need[0].d) return s.ord.need[0].k;
-  const left = HYB.filter(k => !s.found.includes(k)); if (!left.length) return -1;
-  return left.find(k => PLANTS[k].from.every(p => unlocked(s, p))) ?? left[0];
+  const left = HYB.filter(k => !s.found.includes(k)); if (!left.length) return -1; const can = left.filter(k => PLANTS[k].from.every(p => unlocked(s, p)));
+  return can.find(k => PLANTS[k].need.some(c => c[0] === 'city' && inTown(s, c[1]))) ?? can.find(k => soon(s, k)) ?? can[0] ?? left[0]; // la plante de la ville d'abord : on n'y reviendra pas de sitôt
 }
 function bestPair(s, k) {
-  let best = null; const [a, b] = PLANTS[k].from;
-  for (let i = 0; i < N * N; i++) if (s.grid[i] && s.grid[i].k === a) for (const [j, d] of NEAR[i]) if (d === 1 && s.grid[j] && s.grid[j].k === b) { const n = missing(s, k, i, j).length; if (!best || n < best.n) best = { i, j, n }; }
+  let best = null;
+  for (const [i, j] of PAIRS) if (s.grid[i] && s.grid[j] && pairKind(s, i, j) === k) { const n = missing(s, k, i, j).length; if (!best || n < best.n) best = { i, j, n }; }
   return best;
 }
 // Liste des étapes vers une espèce, avec l'état en direct.
 function track(s, k, br = {}) {
   const P = PLANTS[k], q = bestPair(s, k), out = P.from.map(p => ({ t: unlocked(s, p) ? PLANTS[p].name : `Débloquer ${PLANTS[p].name}`, ok: s.grid.some(o => o && o.k === p), k: p }));
-  out.push({ t: 'Côte à côte', ok: !!q });
+  out.push({ t: P.gap ? 'Séparées par une cuve' : 'Côte à côte', ok: !!q });
   for (const c of recipe(k)) {
-    const [n, a, b] = c, free = n === 'gear' || n === 'wx' || n === 'kinds', ok = n === 'mast' ? P.from.every(p => mastery(s, p) >= a) : q ? condOk(s, c, q.i, q.j) : free && condOk(s, c, 0, 0);
-    out.push({ ok, t: n === 'light' ? `Lumière ${xs(a)}${q && !ok ? ` (ici ${xs((Math.floor(Math.min(lightX(s, q.i), lightX(s, q.j)) * 10) / 10).toFixed(1))})` : ''}` : n === 'dark' ? `Lumière ${xs(a)} au plus${q && !ok ? ` (ici ${xs((Math.ceil(Math.max(lightX(s, q.i), lightX(s, q.j)) * 10) / 10).toFixed(1))})` : ''}` : n === 'mast' ? `Maîtrise ${MASTERY[a - 1][0].toLowerCase()} : ${P.from.filter(p => mastery(s, p) >= a).length}/2` : n === 'ripe' ? 'Toutes deux mûres' : n === 'gear' ? `${UPGRADES[a].name} niv. ${b}` : n === 'near' ? `${PLANTS[a].name} à côté` : n === 'wx' ? `Attendre : ${WEATHER[a].name.toLowerCase()}` : n === 'free' ? `${a} cuves vides autour` : n === 'kinds' ? `${a} espèces en serre (${species(s)})` : 'Une cuve vide à côté' });
+    const [n, a, b] = c, X = EXTRA[n]; if (X) { out.push({ ok: q ? !!X.ok(s, a, b, q.i, q.j) : !!X.free && !!X.ok(s, a, b), t: X.s(s, a, b, q) }); continue; }
+    const free = n === 'gear' || n === 'wx' || n === 'kinds', ok = n === 'mast' ? P.from.every(p => mastery(s, p) >= a) : q ? condOk(s, c, q.i, q.j) : free && condOk(s, c, 0, 0);
+    out.push({ ok, t: n === 'light' ? `Lumière ${xs(a)}${q && !ok ? ` (ici ${xs((Math.floor(Math.min(lightX(s, q.i), lightX(s, q.j)) * 10) / 10).toFixed(1))})` : ''}` : n === 'dark' ? `Lumière ${xs(a)} au plus${q && !ok ? ` (ici ${xs((Math.ceil(Math.max(lightX(s, q.i), lightX(s, q.j)) * 10) / 10).toFixed(1))})` : ''}` : n === 'mast' ? `Maîtrise ${MASTERY[a - 1][0].toLowerCase()} : ${P.from.filter(p => mastery(s, p) >= a).length}/2` : n === 'ripe' ? 'Toutes deux mûres' : n === 'gear' ? `${UPGRADES[a].name} niv. ${b}` : n === 'near' ? `${PLANTS[a].name} à côté` : n === 'wx' ? `Attendre : ${WEATHER[a].name.toLowerCase()}` : n === 'free' ? `${a} cuves vides autour` : n === 'kinds' ? `${a} espèces en serre (${species(s)})` : n === 'mid' ? 'Cuve du milieu vide' : 'Une cuve vide à côté' });
   }
   return { steps: out, done: out.filter(o => o.ok).length, grow: q ? Math.min(1, (br[Math.min(q.i, q.j) + '-' + Math.max(q.i, q.j)] || 0) / BREED) : 0 };
 }
@@ -436,7 +468,7 @@ const upBase = ([, k, n], s) => rawUp(UPGRADES[k], n - 1) * priceK(s);
 function newOrder(s, rnd = Math.random) {
   const rich = Math.max(ratePerSec(s) * 60 * BAL.order, s.lm * .03, 60), roll = rnd();
   // une quête sur trois demande de créer une espèce encore inconnue, si ses deux parents sont débloqués
-  const born = HYB.filter(k => !s.found.includes(k) && PLANTS[k].from.every(p => unlocked(s, p)) && PLANTS[k].need.every(c => c[0] !== 'gear' || upBase(c, s) < s.lm * 30 + 2e3)).slice(0, 3);
+  const born = HYB.filter(k => !s.found.includes(k) && PLANTS[k].from.every(p => unlocked(s, p)) && soon(s, k) && PLANTS[k].need.every(c => c[0] !== 'gear' || upBase(c, s) < s.lm * 30 + 2e3)).slice(0, 3);
   if (born.length && roll < .38) { const k = born[rnd() * born.length | 0]; return { type: 'espece', need: [{ k, n: 1, d: 0 }], end: 600, max: 600, lm: Math.ceil(rich * 2.5), pol: 6 + Math.round(PLANTS[k].pol / 4), mut: 1 }; }
   if (roll > .84) { const len = Math.max(4, chainMax(s) - 1); return { type: 'circuit', need: [{ len, kinds: Math.min(3, species(s)), n: 3, d: 0 }], end: 200, max: 200, lm: Math.ceil(rich * 2), pol: 8 }; }
   if (roll > .74 && s.harv > 120) { if (!s.grid.some(p => p && p.v)) s.vir = Math.min(s.vir, 8); return { type: 'glitch', need: [{ n: 4, d: 0 }], end: 240, max: 240, lm: Math.ceil(rich * 2), pol: 6 }; }

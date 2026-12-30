@@ -8,7 +8,8 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 
 - Touche une cuve vide pour planter, une plante mûre pour récolter, une jeune pousse pour l'accélérer. Tu peux aussi glisser le doigt.
 - **Circuit** : glisse d'une plante mûre à ses voisines puis lâche. Plus la chaîne est longue et variée, plus elle rapporte, et elle donne du pollen.
-- **Nouvelles espèces** : deux plantes voisines se croisent toutes seules en 25 s quand leurs conditions sont réunies (lumière, météo, équipement, cuve vide…). Il y a 30 graines et 60 espèces à créer, sur quatre générations : à partir de la deuxième, les parents sont eux-mêmes des espèces créées. Les recettes sont dans l'herbier. L'outil Croiser dit ce qui manque, ou force la naissance avec du pollen.
+- **Nouvelles espèces** : deux plantes voisines se croisent toutes seules en 25 s quand leurs conditions sont réunies (lumière, météo, équipement, cuve vide…). Il y a 30 graines et 90 espèces à créer, sur quatre générations : à partir de la deuxième, les parents sont eux-mêmes des espèces créées. Les recettes sont dans l'herbier. L'outil Croiser dit ce qui manque, ou force la naissance avec du pollen.
+- **Plantes des villes et naissances secrètes** : 11 espèces ne naissent que dans leur ville (ou plus tard, à leur saison), 19 autres demandent un placement (coin, centre, miroir, trio, cuve entre les deux…), un moment (saison, maturité) ou la résolution d'une énigme. Conditions dans `EXTRA` (`js/core.js`).
 - **Étages** : deux serres de plus sous le toit, à acheter à l'Atelier : la salle des eaux au 1er (pousse +15 %) et la boutique de fleurs au rez-de-chaussée (valeur +20 %). La caméra descend le long de l'immeuble, jusqu'à la rue. Chacune a sa grille, ses drones et ses croisements, et toutes produisent en même temps.
 - **Combinaisons** : huit formes de plantation à découvrir (rangée, croix, damier…), notées dans le Carnet avec un indice pour les autres. Leur effet est dans `PATTERNS`.
 - **Saisons** : quatre minutes chacune ; une plante de saison pousse plus vite et vaut plus.
@@ -24,7 +25,7 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 - **Pilote de combos** : cette amélioration fait récolter les drones en circuit.
 - **Maîtrise** : chaque espèce passe bronze, argent puis or à force de récoltes.
 - **Variantes** : une plante peut repousser dorée, holographique ou noire. Les longs circuits augmentent les chances.
-- **Collection** : +2 % par espèce créée, paliers à 5, 10, 14, 20, 27, 34, 45 et 60, +0,5 % par variante trouvée.
+- **Collection** : +0,8 % par espèce créée, paliers à 8, 18, 30, 42, 54, 66, 78 et 90, +0,5 % par variante trouvée.
 - **Défi du jour et capsules** : tout se gagne en jouant, il n'y a aucun achat.
 - Toutes les plantes éclairent leurs voisines, de plus en plus fort en poussant.
 - Chaque espèce différente à côté augmente la valeur de la récolte.

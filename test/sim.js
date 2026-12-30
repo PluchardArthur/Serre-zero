@@ -19,7 +19,7 @@ const E=process.env.BAL;if(E){Object.assign(BAL,JSON.parse(E));tunePlants()}
   if((ordT+=.5)>=110&&s.harv>40){ordT=0;const o=newOrder(s);if(o){const b=s.all;earn(s,o.lm);src.quetes+=s.all-b;addPollen(s,o.pol);s.ordN++;s.caps++;s.mut+=o.mut||0}}
   if(T%90===0&&s.harv>15){const b=s.all;flyPrize(s);src.lucioles+=s.all-b}
   while(s.caps){const b=s.all;openCapsule(s);src.capsules+=s.all-b}
-  if(T-bred>=150){const k=HYB.find(k=>!s.found.includes(k)&&PLANTS[k].from.every(p=>unlocked(s,p))&&PLANTS[k].cost<Math.max(2e3,s.lm*3));if(k!==undefined){s.found.push(k);bred=T}}
+  if(T-bred>=150){const k=HYB.find(k=>!s.found.includes(k)&&PLANTS[k].from.every(p=>unlocked(s,p))&&(soon(s,k)||T%900<1)&&PLANTS[k].cost<Math.max(2e3,s.lm*3));if(k!==undefined){s.found.push(k);bred=T}}
   if(T%4===0)for(let n=0;n<8;n++){ // une dépense utile à la fois : la mieux remboursée
    const r0=est(),opt=[];
    for(const k in UPGRADES){if(k==='batterie'||k==='luciole'||k==='main')continue;const c=upCost(s,k);if(c===Infinity||c>s.lm*30+500)continue;s.up[k]=lvl(s,k)+1;let g=est()-r0;s.up[k]--;if(k==='terrasse'||k==='etage')g=Math.max(g,r0*.45);if(k==='bobine')g=Math.max(g,r0*.03);opt.push({c,g,f:()=>buyUp(s,k)})}
