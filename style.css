@@ -301,3 +301,7 @@ header{position:absolute;top:var(--t);left:var(--l)}#now{position:absolute;left:
 @media(orientation:portrait){#now{max-height:min(calc(100% - var(--t) - 330px - var(--sab)),42%)}#now:has(#more:not([hidden])){display:flex;flex-direction:column}#more{flex:0 1 auto}
 #now:has(.suivi):has(#more:not([hidden])) #aim{display:none}.suivi{max-height:none;flex:0 1 auto;min-height:92px}#tS .ok{display:none}#tS:not(:has(li:not(.ok))) .ok{display:block}
 .suivi #tS button{padding:2px 6px 2px 3px}.suivi #tS small{line-height:1.2}#tStop{min-height:26px}}
+/* téléphone couché : cadres au bord gauche, réglages en bas à gauche */
+@media(orientation:landscape) and (max-height:599px){#left{left:var(--l);max-height:calc(100% - var(--t) - var(--b) - 44px)}#sys{top:auto;left:var(--l);bottom:var(--b);flex-direction:row}#msg{left:calc(var(--l) + 212px)}#fiche{left:var(--l);bottom:calc(var(--b) + 44px)}}
+@media(orientation:landscape) and (max-height:599px) and (max-width:700px){#msg{left:calc(var(--l) + 188px)}}
+@media(orientation:landscape) and (max-height:599px){#now:has(#more:not([hidden])){display:flex;flex-direction:column}#now:has(.suivi):has(#more:not([hidden])) #aim{display:none}#tS .ok{display:none}#tS:not(:has(li:not(.ok))) .ok{display:block}.suivi{flex:0 1 auto}#more{flex:0 0 auto;max-height:55%}}
