@@ -9,7 +9,7 @@ const perFloor = (s, fn) => Array.from({ length: floorCount(s) }, (_, f) => onFl
 // Atouts : au 1er étage (fl 1) tout pousse 15 % plus vite, au rez-de-chaussée (fl 2) tout vaut 20 % de plus.
 // Change d'étage. Les glitchs n'apparaissent que sous les yeux du joueur : ils disparaissent quand il s'en va.
 function goFloor(s, f) { if (f === s.fl || f < 0 || f >= floorCount(s)) return false; for (const p of s.grid) if (p) p.v = 0; s.fl = f; return true; }
-const blank = () => ({ v: 3, lm: 12, run: 0, all: 0, district: 0, mut: 0, up: {}, lab: {}, floors: Array.from({ length: FLOORS }, emptyGrid), fl: 0, plan: Array.from({ length: FLOORS }, () => Array(N * N).fill(-1)), pal: 0, fev: 0, fevN: 0, vib: true, harv: 0, obj: 0, seen: 1, frenzy: 0, pol: 0, found: [], best: 1, ord: null, ordIn: 20, ordN: 0, vir: 50, aim: -1, film: -1, pats: [], tal: -1, talP: [], sea: { i: 0, t: SEASON_T }, tut: [], tutOff: false, son: 2, cli: null, cliIn: 45, served: 0, xp: {}, vars: {}, caps: 0, lucky: 0, deco: [], day: null, streak: 0, wx: null, wxIn: 150, snd: true, mus: true, pause: false, t: Date.now() });
+const blank = () => ({ v: 4, lm: 12, run: 0, all: 0, district: 0, mut: 0, up: {}, lab: {}, floors: Array.from({ length: FLOORS }, emptyGrid), fl: 0, plan: Array.from({ length: FLOORS }, () => Array(N * N).fill(-1)), pal: 0, fev: 0, fevN: 0, vib: true, harv: 0, obj: 0, seen: 1, frenzy: 0, pol: 0, found: [], best: 1, ord: null, ordIn: 20, ordN: 0, vir: 50, aim: -1, film: -1, pats: [], tal: -1, talP: [], sea: { i: 0, t: SEASON_T }, tut: [], tutOff: false, son: 2, cli: null, cliIn: 45, served: 0, xp: {}, vars: {}, caps: 0, lucky: 0, deco: [], day: null, streak: 0, wx: null, wxIn: 150, snd: true, mus: true, pause: false, t: Date.now() });
 // Une mécanique est-elle déjà arrivée ?
 const has = (s, k) => !BAL.gates || s.district >= GATE[k];
 // Niveau d'une amélioration, y compris celles qui sont comprises dans une autre.
@@ -21,7 +21,7 @@ const varCount = s => Object.values(s.vars).reduce((n, v) => n + v.filter(Boolea
 // Bonus permanent : par espèce créée, par palier (MILES) et par variante trouvée.
 function collBonus(s) { let m = (1 + BAL.coll * s.found.length) * (1 + BAL.vari * varCount(s)), p = 1; for (const [n, x] of MILES) if (s.found.length >= n) p = x; return m * p; }
 const unlocked = (s, k) => isBase(k) ? BASE.indexOf(k) < s.seen : s.found.includes(k);
-const goalOf = s => PLANTS[BASE[BAL.goalSeed[Math.min(s.district, BAL.goalSeed.length - 1)]]].cost * Math.pow(BAL.goalMul, Math.max(0, s.district - BAL.goalSeed.length + 1));
+const goalOf = s => s.district < BAL.goals.length ? BAL.goals[s.district] : BAL.goals[BAL.goals.length - 1] * Math.pow(BAL.goalMul, s.district - BAL.goals.length + 1);
 const tal = (s, n) => s.tal === n;
 const priceK = s => Math.pow(BAL.price, s.district); // chaque ville est plus chère à équiper que la précédente
 const lit = s => Math.min(1, Math.pow(s.run / goalOf(s), .3));
@@ -53,7 +53,7 @@ function lightAt(s, i, bare) {
   }
   return wxIs(s, 'brume') ? l / 2 : l;
 }
-const lightK = s => (tal(s, 0) ? 1.3 : 1) * (1 + BAL.reflet * lvl(s, 'reflet')) * (1 + BAL.halo * lab(s, 'halo'));
+const lightK = s => (tal(s, 0) ? 1.3 : 1) * (perk(s, 'canal') ? 1.3 : 1) * (1 + BAL.reflet * lvl(s, 'reflet')) * (1 + BAL.halo * lab(s, 'halo'));
 const soften = x => x <= BAL.soft ? x : BAL.soft + (x - BAL.soft) * BAL.softK; // au-delà d'un seuil, la lumière accélère de moins en moins
 const lightX = (s, i) => 1 + lightAt(s, i) * lightK(s); // la « lumière x1,6 » montrée au joueur
 const shadeX = (s, i) => 1 + lightAt(s, i, true); // pour l'ombre, seules comptent les plantes autour : les améliorations n'y changent rien
@@ -76,6 +76,7 @@ function needText(k) {
   const q = NEEDS[k]; if (!q) return ''; const [c, a] = q, x = String(a).replace('.', ',');
   return { light: `avec une lumière d’au moins x${x}`, dark: `dans l’ombre : lumière de x${x} au plus, sans compter tes améliorations`, kin: 'à côté d’une plante de la même espèce', alone: 'loin des plantes de la même espèce', void: `avec ${a > 1 ? a + ' cuves vides' : 'une cuve vide'} à côté`, crowd: `avec au moins ${a} plantes autour`, mix: `avec au moins ${a} espèces différentes autour`, hyb: `à côté d’au moins ${a} espèces créées`, edge: 'au bord de la serre', wx: 'pendant une météo, quelle qu’elle soit' }[c];
 }
+const inner = (s, i) => { const [o, z] = AREA[lvl(s, 'terrasse')], x = i % N, y = i / N | 0; return x > o && x < z && y > o && y < z; }; // loin des bords
 function speedAt(s, i) {
   const p = s.grid[i]; if (p && !growOk(s, i)) return 0;
   const lone = p && p.k === 7 && !NEAR[i].some(([j, d]) => d === 1 && s.grid[j] && s.grid[j].k === 7) ? 3 : 1; // fil d'aurore isolé
@@ -83,7 +84,7 @@ function speedAt(s, i) {
   for (const q of s.grid) if (q && fxOf(q.k).hasteAll) all = Math.max(all, fxOf(q.k).hasteAll); // plusieurs ne s'ajoutent pas
   const wxS = p && s.wx && fxOf(p.k).swift || 1;
   const md = p ? mood(s, p.k) : 0;
-  return motifs(s).s[i] * (md > 0 ? BAL.inS : md < 0 ? BAL.offS : 1) * (s.fl === 1 ? 1.15 : 1) * lone * wxS * (1 + near) * (1 + all) * (wxIs(s, 'petales') ? 1.5 : 1) * (1 + BAL.nutri * lvl(s, 'nutri')) * (1 + BAL.racine * lab(s, 'racine')) * soften(1 + lightAt(s, i) * lightK(s) * (p && p.k === 5 ? 2 : 1));
+  return motifs(s).s[i] * (md > 0 ? BAL.inS : md < 0 ? BAL.offS : 1) * (s.fl === 1 ? 1.15 : 1) * (perk(s, 'yuki') && inner(s, i) ? 1.5 : 1) * lone * wxS * (1 + near) * (1 + all) * (wxIs(s, 'petales') ? 1.5 : 1) * (1 + BAL.nutri * lvl(s, 'nutri')) * (1 + .1 * lvl(s, 'brume')) * (1 + BAL.racine * lab(s, 'racine')) * soften(1 + lightAt(s, i) * lightK(s) * (p && p.k === 5 ? 2 : 1));
 }
 /* ---------- Combinaisons ---------- */
 // Lues d'après les espèces en place : { list: [{ id, cells }], v, s : gains par case }.
@@ -137,7 +138,7 @@ function mixAt(s, i) {
   if (tal(s, 11)) return 0;
   const k = s.grid[i].k, set = new Set();
   for (const [j, d] of NEAR[i]) if (d === 1 && s.grid[j] && s.grid[j].k !== k) set.add(s.grid[j].k);
-  return set.size * (BAL.mix + BAL.mixUp * lvl(s, 'prisme'));
+  return set.size * (BAL.mix + BAL.mixUp * lvl(s, 'prisme') + .03 * lvl(s, 'brume'));
 }
 // Effets propres aux espèces de la deuxième vague, décrits par fx dans data.js.
 const goldCount = s => PLANTS.reduce((n, _, k) => n + (mastery(s, k) === 3 ? 1 : 0), 0);
@@ -195,11 +196,13 @@ function valueAt(s, i) {
   base *= fxValue(s, i, p) * (s.fl === 2 ? 1.2 : 1) * motifs(s).v[i] * (mood(s, p.k) > 0 ? BAL.inV : 1); // au rez-de-chaussée, les fleurs se vendent sur place
   if (tal(s, 11)) base *= 1 + .2 * around(s, i, q => q && q.k === p.k);
   if (tal(s, 12)) base *= 1 + .25 * around(s, i, q => !q);
+  if (perk(s, 'zero')) base *= 1 + .04 * species(s);
   return base * collBonus(s) * Math.pow(1 + BAL.engrais, lvl(s, 'engrais')) * Math.pow(BAL.seve, lab(s, 'seve')) * (1 + mixAt(s, i)) * (1 + BAL.fern * fib);
 }
 
-const seedCost = (s, k) => Math.ceil(PLANTS[k].cost * (tal(s, 15) ? .5 : 1) * Math.pow(tal(s, 6) ? 1.1 : BAL.seed, s.grid.filter(p => p && p.k === k).length));
-const rawUp = (u, n) => u.costs ? ladderAt(u.costs[n]) : u.base * Math.pow(u.mul, n * BAL.upMul);
+const droneV = s => BAL.droneSpeed * (1 + BAL.rotor * lvl(s, 'rotor')) * (perk(s, 'akiba') ? 2 : 1);
+const seedCost = (s, k) => Math.ceil(PLANTS[k].cost * (tal(s, 15) ? .5 : 1) * (perk(s, 'halles') ? .7 : 1) * Math.pow(tal(s, 6) ? 1.1 : BAL.seed, s.grid.filter(p => p && p.k === k).length));
+const rawUp = (u, n) => u.costs ? ladderAt(u.costs[n]) : priceAt(u.r + u.d * n);
 function upCost(s, k) {
   const u = UPGRADES[k], n = lvl(s, k);
   if (u.max && n >= u.max) return Infinity;
@@ -226,15 +229,15 @@ function pull(s, i) {
 // hand : 0 pour un drone, sinon la longueur du circuit. Les longs circuits attirent les variantes.
 function rollVariant(s, hand, rnd, luck = 1) {
   if (s.lucky > 0) { s.lucky--; return rnd() < .75 ? 1 : 2; }
-  const b = luck * (tal(s, 8) ? 2.5 : 1) * (hand ? 1 + .08 * Math.min(12, hand - 1) : .5); let x = rnd();
+  const b = luck * (tal(s, 8) ? 2.5 : 1) * (perk(s, 'colline') ? 2 : 1) * (hand ? 1 + .08 * Math.min(12, hand - 1) : .5); let x = rnd();
   for (let q = 3; q > 0; q--) { x -= b / VARIANTS[q - 1][3]; if (x < 0) return q; }
   return 0;
 }
 function harvest(s, i, rnd = Math.random, mult = 1, hand = 0) {
   const p = s.grid[i];
   if (!p || p.g < 1 || p.v) return null;
-  const f = fxOf(p.k), nth = (s.xp[p.k] || 0) + 1, mut = rnd() < .01 * lab(s, 'mutation'), v = valueAt(s, i) * (mut ? 8 : 1) * (tal(s, 13) ? rnd() < .04 ? 15 : .8 : 1) * mult * (f.auto && !hand ? f.auto : 1) * (f.tenth && nth % 10 === 0 ? f.tenth : 1) * (f.every && nth % f.every[0] === 0 ? f.every[1] : 1);
-  earn(s, v); s.harv++; p.r = 0; p.s = hand ? Math.min(10, (p.s || 0) + 1) : 0;
+  const f = fxOf(p.k), nth = (s.xp[p.k] || 0) + 1, mut = rnd() < .01 * lab(s, 'mutation'), v = valueAt(s, i) * (mut ? 8 : 1) * (tal(s, 13) ? rnd() < .04 ? 15 : .8 : 1) * mult * (p.m || 1) * (f.auto && !hand ? f.auto : 1) * (f.tenth && nth % 10 === 0 ? f.tenth : 1) * (f.every && nth % f.every[0] === 0 ? f.every[1] : 1);
+  earn(s, v); s.harv++; p.r = 0; p.m = 0; p.s = hand ? Math.min(10, (p.s || 0) + 1) : 0;
   const was = mastery(s, p.k), q = p.q || 0; let first = false; s.xp[p.k] = (s.xp[p.k] || 0) + 1; const up = mastery(s, p.k) > was ? was + 1 : 0;
   if (q) { const c = s.vars[p.k] = s.vars[p.k] || [0, 0, 0]; first = !c[q - 1]; c[q - 1]++; if (q === 2) addPollen(s, 3); if (q === 3) s.caps++; dayHit(s, 'variante', 1); }
   if (up === 3) s.caps++;
@@ -266,7 +269,7 @@ function boost(s, i) {
 }
 
 /* ---------- Fièvre : les circuits remplissent une jauge ; pleine, tout pousse trois fois plus vite ---------- */
-function heat(s, x) { if (s.frenzy > 0) return false; s.fev = Math.min(1, s.fev + x); if (s.fev < 1 - 1e-9) return false; return fever(s); }
+function heat(s, x) { if (s.frenzy > 0) return false; s.fev = Math.min(1, s.fev + x * (perk(s, 'kabuki') ? 2 : 1)); if (s.fev < 1 - 1e-9) return false; return fever(s); }
 function fever(s) { s.fev = 0; s.fevN++; s.frenzy = Math.max(s.frenzy, tal(s, 10) ? 25 : BAL.feverT); return true; }
 
 /* ---------- Paliers : un cadeau tous les 5 % de lumière ---------- */
@@ -296,7 +299,7 @@ function chainMult(s, c) {
   let m = 1;
   for (let i = 1; i < c.length; i++) { const a = s.grid[c[i - 1]].k, b = s.grid[c[i]].k; m += (a === b ? BAL.same : BAL.diff) * linkOf(b); }
   if (tech(s, 'prisme') && new Set(c.map(i => s.grid[i].k)).size >= 4) m += BAL.prisme;
-  if (tal(s, 14) && c.length >= 7) m *= 1.5;
+  if (tal(s, 14) && c.length >= 7) m *= 1.5; if (perk(s, 'neo') && c.length >= 5) m *= 1.25;
   return m + (c.length > 1 ? endsOf(s.grid[c[0]].k, s.grid[c[c.length - 1]].k) : 0);
 }
 // Plantes réellement récoltées : la chaîne, plus les voisines mûres des orchidées-orage.
@@ -313,7 +316,7 @@ function harvestChain(s, chain, rnd = Math.random) {
   const res = list.map(i => { const k = s.grid[i].k; if (k === 12 || (k === 18 && list.length > 1)) pol++; const r = harvest(s, i, rnd, m, chain.length); return r && { i, r }; }).filter(Boolean);
   pol = addPollen(s, pol); if (s.day && chain.length >= s.day.len) dayHit(s, 'circuit', 1); s.best = Math.max(s.best, chain.length);
   if (s.ord && s.ord.type === 'circuit') { const q = s.ord.need[0]; if (chain.length >= q.len && kinds.size >= q.kinds && q.d < q.n) q.d++; }
-  const total = res.reduce((a, q) => a + q.r.v, 0), fever = chain.length > 2 && heat(s, (chain.length - 2) * BAL.fever * (tal(s, 10) ? 2 : 1)); return { m, pol, res, total, fever, client: chain.length > 1 ? serve(s, kinds, total) : null };
+  charge(s, chain.length); const total = res.reduce((a, q) => a + q.r.v, 0), fever = chain.length > 2 && heat(s, (chain.length - 2) * BAL.fever * (tal(s, 10) ? 2 : 1)); return { m, pol, res, total, fever, client: chain.length > 1 ? serve(s, kinds, total) : null };
 }
 
 /* ---------- Naissances : deux espèces voisines dont les conditions sont réunies ---------- */
@@ -375,7 +378,7 @@ function stepBreed(s, br, dt) {
     if (!s.grid[i] || !s.grid[j]) continue;
     const k = pairKind(s, i, j), want = s.ord && s.ord.type === 'espece' && s.ord.need[0].k === k && !s.ord.need[0].d;
     if (k < 0 || (s.found.includes(k) && !want) || !healthy(s, k, i, j) || missing(s, k, i, j).length) continue;
-    const key = i + '-' + j; live[key] = (br[key] || 0) + dt * (wxIs(s, 'brume') ? 2 : 1) * (tal(s, 3) ? 2 : 1);
+    const key = i + '-' + j; live[key] = (br[key] || 0) + dt * (wxIs(s, 'brume') ? 2 : 1) * (tal(s, 3) ? 2 : 1) * (perk(s, 'parc') ? 2 : 1) * (1 + .2 * lvl(s, 'ruche'));
     if (live[key] >= BREED) { for (const q in br) delete br[q]; return birth(s, k, i, j); }
   }
   for (const q in br) if (!(q in live)) { br[q] -= dt * 2; if (br[q] <= 0) delete br[q]; }
@@ -624,11 +627,11 @@ function endOrder(s, wait) { s.ord = null; s.ordIn = wait; }
 function buyUp(s, k) { const c = upCost(s, k); if (s.lm < c) return false; s.lm -= c; s.up[k] = lvl(s, k) + 1; orderHit(s, 'amelio', q => q.u === k); return true; }
 function buyLab(s, k) { const c = labCost(s, k); if (s.mut < c) return false; s.mut -= c; s.lab[k] = lab(s, k) + 1; return true; }
 
-const mutGain = s => s.run < goalOf(s) ? 0 : Math.floor(3 * Math.pow(s.run / goalOf(s), .4)) + s.district;
+const mutGain = s => s.run < goalOf(s) ? 0 : 5 + 3 * s.district; // gain fixe : rester après 100 % n'en donne pas plus
 const startLm = s => 12 * Math.pow(BAL.eclair, lab(s, 'eclair'));
 function surge(s) {
   const g = mutGain(s); if (!g) return 0;
-  s.mut += g; s.district++; s.run = 0; s.up = {}; s.floors = Array.from({ length: FLOORS }, emptyGrid); s.fl = 0; s.cli = null; s.cliIn = 45; rollTalents(s); s.frenzy = 0; s.fev = 0; s.pal = 0; s.wx = null; s.wxIn = 120; s.ord = null; s.ordIn = 60; s.vir = 60; s.lm = startLm(s);
+  s.mut += g; s.district++; s.run = 0; s.up = {}; s.floors = Array.from({ length: FLOORS }, emptyGrid); s.fl = 0; s.cli = null; s.cliIn = 45; rollTalents(s); s.frenzy = 0; s.fev = 0; s.pal = 0; s.ch = 0; s.pk = 0; s.wx = null; s.wxIn = 120; s.ord = null; s.ordIn = 60; s.vir = 60; s.lm = startLm(s);
   INC.delete(s); // le revenu de l'ancienne ville ne compte plus
   return g;
 }
@@ -664,9 +667,9 @@ function* chainSearch(s, ok, max, width = 220) {
 function bestChain(s, ok, max, width) { const g = chainSearch(s, ok, max, width); let r = g.next(); while (!r.done) r = g.next(); return r.value; }
 // Temps pendant lequel les drones laissent une plante mûre : davantage pour celles qui prennent de la valeur en attendant.
 const restOf = p => fxOf(p.k).aged ? fxOf(p.k).aged[1] : p.k === 16 || p.q ? 25 : PATIENCE;
-const droneReady = (s, drones, i) => pickable(s, i) && s.grid[i].r >= restOf(s.grid[i]) && !(drones.hold && drones.hold.includes(i)) && !(drones.lock && drones.lock.has(i));
+const droneReady = (s, drones, i) => pickable(s, i) && !s.grid[i].m && s.grid[i].r >= restOf(s.grid[i]) && !(drones.hold && drones.hold.includes(i)) && !(drones.lock && drones.lock.has(i));
 function stepSquad(s, drones, dt, onHarvest, onCombo) {
-  const sp = BAL.droneSpeed * (1 + BAL.rotor * lvl(s, 'rotor')), max = droneLen(s), taken = new Set(drones.flatMap(d => d.path || []));
+  const sp = droneV(s), max = droneLen(s), taken = new Set(drones.flatMap(d => d.path || []));
   drones.plan = (drones.plan || 0) - dt;
   for (const d of drones) {
     if (d.wait > 0) { d.wait -= dt; continue; }
@@ -701,7 +704,7 @@ function stepDrones(s, drones, dt, onHarvest, onCombo) {
     return;
   }
   if (droneLen(s)) return stepSquad(s, drones, dt, onHarvest, onCombo);
-  const sp = BAL.droneSpeed * (1 + BAL.rotor * lvl(s, 'rotor'));
+  const sp = droneV(s);
   for (const d of drones) {
     let left = dt; d.path = null;
     if (d.wait > 0) { d.wait -= left; continue; }
@@ -731,14 +734,39 @@ function stepAll(s, squads, dt, onHarvest, onCombo, onFar) {
 }
 function step(s, drones, dt, onHarvest, onCombo) {
   tend(s, drones, dt, onHarvest, onCombo);
-  s.frenzy = Math.max(0, s.frenzy - dt); s.fev = Math.max(0, s.fev - dt * .003);
+  stepPerk(s, dt); s.frenzy = Math.max(0, s.frenzy - dt); s.fev = Math.max(0, s.fev - dt * .003);
   while (s.seen < BASE.length && s.run >= PLANTS[BASE[s.seen]].cost * BAL.unlock) s.seen++;
+}
+// Avantages de ville qui reviennent à intervalle régulier. s.pkEv : ce que l'écran doit montrer.
+function stepPerk(s, dt) {
+  const t = perk(s, 'umi') ? 45 : perk(s, 'port') ? 150 : 0; if (!t || !s.floors.some(g => g.some(Boolean)) || (s.pk = (s.pk || 0) + dt) < t) return; s.pk = 0;
+  if (t === 45) { const z = AREA[lvl(s, 'terrasse')][1]; for (const g of s.floors) g.forEach((p, i) => { if (p && p.g < 1 && (i / N | 0) >= z - 1) p.g = Math.min(1, p.g + .5); }); s.pkEv = { type: 'vague' }; }
+  else { const n = Math.ceil(Math.max(20, income(s) * 45)); earn(s, n); s.pkEv = { type: 'cargo', n }; }
 }
 function tend(s, drones, dt, onHarvest, onCombo) {
   const f = s.frenzy > 0 ? 3 : 1;
   for (let i = 0; i < N * N; i++) { const p = s.grid[i]; if (!p || p.v) continue; if (p.g < 1) p.g = Math.min(1, p.g + dt * f * speedAt(s, i) / PLANTS[p.k].time); else p.r = (p.r || 0) + dt; }
-  stepDrones(s, drones, dt, onHarvest, onCombo);
+  stepDrones(s, drones, dt, onHarvest, onCombo); machines(s, drones, dt, onHarvest);
 }
+/* ---------- Machines ---------- Leur état vit avec l'équipe de l'étage (st), il n'est pas enregistré. */
+const CATX = [0, 4, 6, 8];
+function machines(s, st, dt, onHarvest, rnd = Math.random) {
+  const [o, z] = AREA[lvl(s, 'terrasse')], here = [...Array(z - o + 1)].map((_, i) => o + i), cells = q => here.map(x => q * N + x); let L;
+  if (L = lvl(s, 'arros')) { const j = st.jet = st.jet || { t: 6, q: -1, on: 0 }; j.on = Math.max(0, j.on - dt); if ((j.t -= dt) <= 0) { j.t = 12; const need = q => cells(q).reduce((n, i) => n + (s.grid[i] && s.grid[i].g < 1 ? 1 - s.grid[i].g : 0), 0), q = here.slice().sort((a, b) => need(b) - need(a))[0]; if (need(q) > 0) { j.q = q; j.on = 1.6; for (const i of cells(q)) { const p = s.grid[i]; if (p && p.g < 1 && !p.v && growOk(s, i)) p.g = Math.min(1, p.g + .12 * L); } } } } else st.jet = null;
+  if (L = lvl(s, 'ruche')) { st.bee = (st.bee || 0) + dt; if (st.bee > 50 - 10 * L && s.grid.some(Boolean)) { st.bee = 0; addPollen(s, 1); } }
+  if (L = lvl(s, 'chat')) { const c = st.cat = st.cat || { i: -1, t: 5, x: o, y: z }, p = c.i >= 0 ? s.grid[c.i] : null; c.t -= dt;
+    if (c.i >= 0 && (!p || !p.m || c.t <= 0)) { if (p) p.m = 0; c.i = -1; c.t = 8; } // récoltée, arrachée, ou trop tard
+    else if (c.i < 0 && c.t <= 0) { const l = s.grid.map((q, i) => q && !q.v && isOpen(s, i) && growOk(s, i) ? i : -1).filter(i => i >= 0).sort((a, b) => PLANTS[s.grid[b].k].cost - PLANTS[s.grid[a].k].cost).slice(0, 6); if (l.length) { c.i = l[rnd() * l.length | 0]; s.grid[c.i].m = CATX[L]; c.t = 14 + Math.min(20, (1 - s.grid[c.i].g) * PLANTS[s.grid[c.i].k].time / Math.max(.1, speedAt(s, c.i))); } else c.t = 3; }
+    if (c.i >= 0) { const [X, Y] = xy(c.i), dx = X - c.x, dy = Y - c.y, d = Math.hypot(dx, dy), q = Math.min(1, 3 * dt / (d || 1)); c.x += dx * q; c.y += dy * q; c.walk = d > .05; } else c.walk = false; } else st.cat = null;
+  if (L = lvl(s, 'robot')) { const b = st.rob = st.rob || { q: z, x: o - 1, dir: 1, n: 0 }; if (s.pause) return;
+    const good = i => { const p = s.grid[i]; return p && p.g >= 1 && !p.v && !p.m && (p.r || 0) > 1.5 && !(st.lock && st.lock.has(i)) && !(st.hold && st.hold.includes(i)); };
+    if (b.x < o - .9 || b.x > z + .9) { const r = here.map(q => [q, cells(q).filter(good).length]).sort((a, c) => c[1] - a[1])[0]; if (!r[1]) return; b.q = r[0]; b.dir = b.x < o ? 1 : -1; b.n = 0; }
+    const was = b.x; b.x += b.dir * dt * (1.1 + .5 * L); const x = b.dir > 0 ? Math.floor(b.x) : Math.ceil(b.x), i = b.q * N + x;
+    if ((b.dir > 0 ? was < x && x <= b.x : was > x && x >= b.x) && x >= o && x <= z && good(i)) { const r = harvest(s, i, rnd, (1 + .12 * b.n++) * (1 + .1 * (L - 1))); if (r) { b.arm = .35; onHarvest(i, r, true); } } b.arm = Math.max(0, (b.arm || 0) - dt); } else st.rob = null;
+}
+// Condensateur : les circuits le chargent, la décharge fait tout mûrir à l'étage affiché.
+const charge = (s, n) => { const L = lvl(s, 'foudre'); if (L) s.ch = Math.min(1, (s.ch || 0) + n * (.008 + .004 * L)); };
+function discharge(s) { if (!lvl(s, 'foudre') || (s.ch || 0) < 1) return null; s.ch = 0; return s.grid.map((p, i) => { if (!p || p.g >= 1 || p.v || !growOk(s, i)) return -1; p.g = 1; return i; }).filter(i => i >= 0); }
 
 // Production théorique par seconde, avec la capacité des drones comme plafond, additionnée sur tous les étages.
 const ratePerSec = s => perFloor(s, () => floorRate(s)).reduce((a, b) => a + b, 0);
@@ -746,7 +774,7 @@ function floorRate(s) {
   const list = [];
   for (let i = 0; i < N * N; i++) { const p = s.grid[i]; if (p) list.push([valueAt(s, i), 1 / (PLANTS[p.k].time / speedAt(s, i) + PATIENCE)]); }
   list.sort((a, b) => b[0] - a[0]);
-  let cap = droneCount(s) / (BAL.droneWait + 1.6 / (BAL.droneSpeed * (1 + BAL.rotor * lvl(s, 'rotor')))), r = 0;
+  let cap = droneCount(s) / (BAL.droneWait + 1.6 / (droneV(s))), r = 0;
   for (const [v, f] of list) { const n = Math.min(cap, f); r += v * n; cap -= n; }
   r *= cutOf(s); const c = droneLen(s); return c > 1 ? r * (1 + .1 * (c - 1)) : r; // combos : estimation prudente
 }
@@ -774,7 +802,7 @@ function cleanState(o) {
   s.district = Math.floor(num(o.district, 0)); s.obj = Math.floor(num(o.obj, 0));
   s.seen = Math.max(1, Math.min(BASE.length, Math.floor(num(o.seen, 1)))); s.snd = o.snd !== false; s.mus = o.mus !== false && (o.son === 2 || o.snd !== false); // avant, couper les sons coupait aussi la musique
   s.pause = o.pause === true;
-  if (o.v !== 3) { // des graines se sont intercalées depuis : on retrouve la plus chère déjà débloquée
+  if (!(o.v >= 3)) { // des graines se sont intercalées depuis : on retrouve la plus chère déjà débloquée
     const was = BASE.filter(k => k < (o.v === 2 ? 24 : 6)), c = PLANTS[was[Math.min(was.length, s.seen) - 1]].cost; s.seen = BASE.filter(k => PLANTS[k].cost <= c).length; }
   for (const k in PLANTS) { const n = Math.floor(num(o.xp && o.xp[k], 0)), v = o.vars && o.vars[k]; if (n) s.xp[k] = n; if (Array.isArray(v) && v.some(Boolean)) s.vars[k] = [0, 1, 2].map(i => Math.floor(num(v[i], 0))); }
   for (const k of ['caps', 'lucky', 'streak']) s[k] = Math.floor(num(o[k], 0)); if (Array.isArray(o.deco)) s.deco = [...new Set(o.deco)].filter(k => Number.isInteger(k) && !!DECOS[k]);
@@ -789,6 +817,11 @@ function cleanState(o) {
   for (const k in LAB) s.lab[k] = Math.min(LAB[k].max || 999, Math.floor(num(o.lab && o.lab[k], 0)));
   const src = Array.isArray(o.floors) ? o.floors : [o.grid]; s.floors = s.floors.map((g, f) => g.map((_, i) => { const p = Array.isArray(src[f]) && src[f][i]; return p && PLANTS[p.k] ? { k: p.k, g: Math.min(1, num(p.g, 0)), r: 0, v: 0, s: Math.min(10, num(p.s, 0)), q: [1, 2, 3].includes(p.q) ? p.q : 0, c: num(p.c, 0) } : null; }));
   if (Array.isArray(o.plan)) s.plan = s.plan.map((g, f) => g.map((_, i) => { const k = Array.isArray(o.plan[f]) ? o.plan[f][i] : -1; return Number.isInteger(k) && PLANTS[k] ? k : -1; })); else s.floors.forEach((g, f) => g.forEach((p, i) => { if (p) s.plan[f][i] = p.k; }));
+  if (!(o.v >= 4)) { s.neuf = o.harv > 0; // ancienne échelle de prix (x10 d'une graine à l'autre) : l'argent garde son rang, la ville garde sa lumière
+    const was = [Math.log(10)]; for (let n = 1; n < 30; n++) was.push(was[n - 1] + Math.log(10 + .1 * (n - 1)));
+    const conv = x => { if (x <= 60) return x; const v = Math.log(x); let n = 0; while (n < 28 && v > was[n + 1]) n++; return priceAt(n + (v - was[n]) / (was[n + 1] - was[n])); }, i = [9, 12, 14, 16, 18, 20, 22, 24, 26, 28][Math.min(9, s.district)], goal = Math.exp(was[i]) * Math.pow(30, Math.max(0, s.district - 9));
+    s.run = goalOf(s) * Math.min(1, s.run / goal); s.lm = conv(s.lm); s.all = Math.max(s.run, conv(s.all)); for (const g of s.floors) for (const p of g) if (p) p.c = Math.min(PLANTS[p.k].cost, conv(p.c || 0));
+  }
   s.pal = Math.min(STEPS, Math.floor(num(o.pal, lit(s) * STEPS + 1e-9))); s.fev = Math.min(1, num(o.fev, 0)); s.fevN = Math.floor(num(o.fevN, 0)); s.vib = o.vib !== false;
   s.fl = Math.min(floorCount(s) - 1, Math.floor(num(o.fl, 0)));
   return s;

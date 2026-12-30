@@ -18,6 +18,7 @@ function drawGear(k, e, s, g) { // g : x0, x1, top, foot (verrière), gx, gy, n
   if (L = lvl(s, 'reflet')) { const c = T('reflet') ? '#ffffff' : '#cfeaf4', m = Math.min(n, L + 1); at.reflet = [x0 - 2, gy + 20, c]; for (let i = 0; i < m; i++) for (const [x, d] of [[x0 - 3, 1], [x1 - 1, -1]]) { const y = gy + 5 + i * CH; b(x, y, 4, 12, '#7d95a6'); b(x + (d > 0 ? 1 : 0), y + 1, 3, 10, c); b(x + (d > 0 ? 2 : 1), y + 2, 1, 5, '#ffffff'); if (T('reflet')) l(x + (d > 0 ? 3 : 0), y + 1, 1, 10, '#ffe9a8', .8); } }
   if (L = lvl(s, 'nutri')) { const c = T('nutri') ? '#c98cff' : '#4dffb0'; at.nutri = [gx + 4, gy + 18, c]; for (let i = 0; i < n; i++) { const y = gy + i * CH - 1; b(gx - 3, y, CW * n + 5, 1, '#9fb6c4'); if (T('nutri')) l(gx - 3, y, CW * n + 5, 1, c, .35); } b(gx - 4, gy - 1, 1, CH * (n - 1) + 1, '#9fb6c4'); }
   if (L = lvl(s, 'main')) { const c = T('main') ? '#ffe04d' : '#ff9b5e', m = Math.min(4, 1 + (L >> 1)); at.main = [X(.2), foot - 8, c]; for (let i = 0; i < m; i++) { const x = Math.round(gx + CW * n * (i + .5) / m) - 5; b(x + 5, shelf + 1, 1, 4, '#9fb6c4'); b(x, shelf + 5, 11, 2, '#54697b'); l(x + 1, shelf + 7, 9, 1, c); } }
+  machBack(k, e, s, g);
   GEAR.k = { shelf, mid, x0, x1, top, X };
 }
 // Parties mobiles

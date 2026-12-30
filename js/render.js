@@ -178,7 +178,7 @@ function draw(s, drones, dt) {
     lamp(x, y - 6 - 8 * p.g, (36 + P.light * 88) * (P.reach > 1 ? 1.35 : 1) * (.55 + .45 * q), q * (.42 + P.light * .75) * glow * (1 + .07 * Math.sin(T * 1.7 + i * 1.9)) + (p.q ? .18 : 0), p.q === 2 ? ['#ff8fd0', '#7ff0ff', '#a8ff9a', '#ffe07a'][(T * .8 + i) % 4 | 0] : p.q ? VARIANTS[p.q - 1][1] : P.col);
   }
   for (const d of drones) lamp(gx + d.x * CW + 15, gy + d.y * CH + 8, 34, .75, '#c8f6ff');
-  if (s.fl) roomLights(lamp, s); gearLights(lamp, s); if (WX.bolt) lamp(WX.bolt.p[0][0], WX.bolt.p[0][1], 90, WX.bolt.l * 2, '#dfe8ff');
+  if (s.fl) roomLights(lamp, s); gearLights(lamp, s); machLights(lamp, s, drones); if (WX.bolt) lamp(WX.bolt.p[0][0], WX.bolt.p[0][1], 90, WX.bolt.l * 2, '#dfe8ff');
   for (const q in BR) { const [i, j] = q.split('-'), [x, y] = cellXY(+i), [X, Y] = cellXY(+j); lamp((x + X) / 2, (y + Y) / 2 - 6, 30, .25 + .5 * BR[q] / BREED, '#ffffff'); }
   if (R.ptr) lamp(R.ptr[0], R.ptr[1], 34 + 3 * Math.min(10, lvl(s, 'main')), .4 + (lvl(s, 'main') ? .15 : 0), lvl(s, 'main') ? '#ffcf9a' : '#cfeaff');
   if (R.fly) lamp(R.fly.x, R.fly.y, 46, .8, '#ffd23f');
@@ -245,6 +245,7 @@ function draw(s, drones, dt) {
     if ((M2 || R.guide.cells.length + (R.guide.clear >= 0)) && R.guide.spot >= 0 && !done.has(R.guide.spot)) { const i = R.guide.spot, [x, y] = cellXY(i), bad = !!s.grid[i]; cor(i, bad ? '#ff5a78' : '#ffd23f', u); em.globalAlpha = u + .2; if (bad) for (let q = -4; q <= 4; q++) { em.fillRect(x + q, y - 8 + q, 2, 2); em.fillRect(x - q, y - 8 + q, 2, 2); } else for (const [q, w, e, h] of [[-3, -14, 6, 2], [2, -12, 2, 4], [-1, -8, 3, 2], [-1, -6, 2, 2], [-1, -2, 2, 2]]) em.fillRect(x + q, y + w, e, h); }
     em.globalAlpha = 1;
   }
+  machLive(fg, em, s, T, drones); R.tide = Math.max(0, (R.tide || 0) - dt);
   for (const d of drones) { const x = gx + d.x * CW + 8, y = gy + d.y * CH - 9 + Math.sin(T * 3 + d.x) * 1.5; fg.fillStyle = 'rgba(0,8,16,.4)'; fg.fillRect(Math.round(x + 3), Math.round(y + 28), 9, 1); put(DRONE[s.pause ? 0 : (T * 20 | 0) % 2], x, y); if (lvl(s, 'rotor')) { em.fillStyle = tech(s, 'rotor') ? '#7dff8a' : '#3df5ff'; for (let q = 0; q < Math.min(5, 1 + lvl(s, 'rotor')); q++) { em.globalAlpha = .7 - q * .13; em.fillRect(Math.round(x + 1 - q), Math.round(y + 1), 1, 1); em.fillRect(Math.round(x + 13 + q), Math.round(y + 1), 1, 1); } em.globalAlpha = 1; } if (tech(s, 'rotor')) { em.fillStyle = '#ffffff'; em.fillRect(Math.round(x + 6), Math.round(y + 4), 3, 1); em.fillRect(Math.round(x + 7), Math.round(y + 3), 1, 3); } }
 
   // naissance en cours : une double hélice relie les parents, la jauge se remplit

@@ -30,7 +30,12 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 - **Glitch** : une plante qui grésille est bloquée et contamine ses voisines de même espèce. Touche-la pour la soigner.
 - **Quêtes** : réglées sur la partie du moment (`newOrder`) : le revenu réel des 45 dernières secondes, ce qu'on peut payer et ce qui pousse déjà. Sept sortes : récolter, produire, planter, améliorer, circuits, glitchs, créer une espèce.
 - **Météo** : pluie de pétales, orage, brume, pleine lune, nuée de lucioles.
-- **Équipement** : sept améliorations (`SHOP`), chacune visible dans la serre. Certaines en regroupent deux (`MERGED`).
+- **Équipement** : sept améliorations de base (`SHOP`), chacune visible dans la serre. Certaines en regroupent deux (`MERGED`).
+- **Machines** (`MACH`, règles dans `machines` de `js/core.js`, dessin dans `js/machines.js`) : arroseurs, ruche, chat mécanique, jungle, robot jardinier, condensateur. Trois niveaux chacune.
+- **Avantage de ville** : un bonus par ville (`PERKS`), actif tant qu'on y est.
+- **Tutoriel** : dix étapes (`core` dans `TUTO`). Les autres mécaniques s'expliquent une seule fois, quand elles se présentent (`hintStep`).
+- **Barre de graines** : triée par utilité (`planSeeds`) ; les trop faibles et les trop chères sont derrière le dernier bouton.
+- **Équilibre** : prix d'une graine à l'autre x3,2, puis de moins en moins (`ladder`, `ladderUp`) ; les améliorations se règlent en rangs de cette échelle (`r`, `d`, `priceAt`). `CAL=1 Q=11 node test/sim.js` calcule les objectifs des villes d'après les durées voulues. Les parties d'avant la version 4 sont converties dans `cleanState`.
 - **Pilotage** : cette amélioration accélère les drones, puis les fait récolter en circuit.
 - **Maîtrise** : chaque espèce passe bronze, argent puis or à force de récoltes.
 - **Variantes** : une plante peut repousser dorée, holographique ou noire. Les longs circuits augmentent les chances.
@@ -55,6 +60,7 @@ Ouvre https://serre-zero.pages.dev puis « Installer l'application » ou « Ajou
 | `js/sprites.js` | Pixel art dessiné par le code |
 | `js/city.js` | La ville en fausse 3D fixe : plans, tours en perspective, enseignes, circulation, carpe |
 | `js/render.js` | Toit, serre, lumière, particules |
+| `js/machines.js` | Dessin des machines : robot, chat, ruche… |
 | `js/gear.js` | Équipement visible de la serre et effets de météo |
 | `js/reveal.js` | Animation de naissance d'une espèce |
 | `js/film.js` | Films : la ville rallumée, puis le voyage en train vers la suivante |

@@ -119,6 +119,7 @@ function build() {
     b.onclick = () => { if (b.long) { b.long = 0; return; } if (DESK.matches && unlocked(S, k)) { openFiche(pick(k) ? k : -1); if (fiche < 0) tell(`${P.name} désélectionné${FEM(k) ? 'e' : ''} : tu récoltes sans planter`, '', 2600); return; } openFiche(-1); if (!unlocked(S, k)) { tell(`Prochaine graine à ${fmt(P.cost * BAL.unlock)} lumens produits dans ce quartier. Tu en es à ${fmt(S.run)}`); return; } tell(pick(k) ? `${P.name} : ${P.info[0].toLowerCase() + P.info.slice(1)} · ${fmt(P.val)} lm toutes les ${clock(P.time)}${needy(k) ? `, et ${onlyIf(k)}` : ''}. ${usesOf(k).length ? 'Appui long : ses croisements' : ''}` : `${P.name} désélectionné${FEM(k) ? 'e' : ''} : tu récoltes sans planter`, '', 2600); };
     G.append(b); ui.seeds[k] = b;
   });
+  { const b = document.createElement('button'); b.id = 'allS'; b.className = 'seed'; b.hidden = true; b.innerHTML = '<strong></strong><small></small>'; b.onclick = () => { allSeeds = !allSeeds; Snd.tick(); refresh(); }; G.append(b); } ui.off = new Set(); ui.order = BASE;
   for (const t in TOOLS) { const b = document.createElement('button'); b.className = 'tool'; b.dataset.tool = t; b.style.setProperty('--c', TOOLS[t][1]); b.innerHTML = `${icon(t)}<span>${TOOLS[t][0]}</span>`; b.onclick = () => { if (pick(t)) tell(TIP[t] + `. Retouche ${TOOLS[t][0]} pour le désélectionner`, '', 5000); else tell(`${TOOLS[t][0]} désélectionné : tu peux récolter`, '', 2200); }; $('tools').insertBefore(b, $('bPause')); }
   $('bPlan').innerHTML = `${icon('seve')}<span>Replanter</span>`; $('bPlan').onclick = () => { const q = replant(S, tool, R.guide ? R.guide.spot : -1); tuto('replanter'); q.at.forEach(i => { const c = PLANTS[S.grid[i].k].col; wave(i, c); burst(i, c, 6); }); q.n ? Snd.buy() : Snd.no(); tell(q.n ? `${plur(q.n, 'plante')} en place${q.left ? `. Il en reste ${q.left}, la prochaine coûte ${fmt(q.need)} lumens` : ''}` : `Il te faut ${fmt(q.need)} lumens pour la prochaine plante`, q.n ? 'goal' : 'warn', 3000); save(); };
   $('bPause').onclick = () => { tuto('pause'); S.pause = !S.pause; Snd.tone(S.pause ? 500 : 330, .2, .06, 'triangle', S.pause ? 250 : 660); tell(S.pause ? 'Drones en pause : ils ne récoltent plus, même hors ligne' : 'Les drones reprennent le travail', '', 2800); save(); };
@@ -159,7 +160,7 @@ function build() {
   if (document.fullscreenEnabled) { const f = $('bFull'); f.hidden = false; f.innerHTML = icon('plein'); f.onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (matchMedia('(pointer:coarse)').matches && screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } } catch (e) { } }; }
   addEventListener('pointerdown', () => { Snd.wake(); if (S.mus && Snd.c) Mus.start(Snd.c); }, true);
   document.addEventListener('visibilitychange', () => { if (Snd.c) document.hidden ? Snd.c.suspend() : Snd.c.resume(); });
-  $('bSet').onclick = savePanel; $('bSet').innerHTML = icon('reglage'); $('bGift').innerHTML = icon('cadeau') + '<b hidden></b>'; $('bGift').onclick = gifts;
+  $('bSet').onclick = savePanel; $('bSet').innerHTML = icon('reglage'); $('bGift').innerHTML = icon('cadeau') + '<b hidden></b>'; $('bGift').onclick = gifts; $('bZap').innerHTML = icon('eclair'); $('bZap').onclick = zapAll; $('perk').onclick = () => { const q = perkOf(S); tell(`${q[0]} : ${q[1][0].toLowerCase() + q[1].slice(1)}`, 'goal', 5000); };
 }
 // Achat : la ligne s'illumine, l'icône saute, le nouveau niveau claque et des étincelles partent vers le prix.
 const GAIN = { engrais: '+12 % récoltes', nutri: '+7 % pousse', bobine: '+1 plante', rotor: '+15 % vitesse, +1 plante',  drone: '+1 drone', terrasse: 'serre agrandie', etage: 'nouvel étage', seve: '+25 % récoltes', racine: '+12 % pousse', halo: '+12 % lumière', mutation: '+1 % chance', memoire: '+1 drone', eclair: 'départ x5' };
@@ -206,6 +207,17 @@ function seedFound(k, Q) {
   const ways = HYB.filter(h => PLANTS[h].from.includes(k) && !S.found.includes(h)).map(h => PLANTS[h].from.find(p => p !== k)).filter(p => unlocked(S, p)).map(p => PLANTS[p].name);
   Reveal.show(k, { kind: 'graine', top: `Nouvelle graine, ${S.seen} sur ${BASE.length}`, name: Q.name, info: Q.info + `. Pousse en ${clock(Q.time)}${needy(k) ? ' et ' + onlyIf(k) : ''}`, count: ways.length ? `À essayer à côté : ${ways.join(', ')}` : `${fmt(Q.cost)} lumens pour en planter une` });
 }
+// Ordre de la barre de graines : celles qui servent maintenant, puis les meilleures qu'on peut payer, puis les prochaines.
+// Les trop faibles et les trop chères sont rangées derrière le dernier bouton. L'ordre ne bouge pas sous le doigt : il est revu quand la partie change, sinon toutes les 15 s.
+let allSeeds = false, seedKey = '', seedAt = 0;
+function planSeeds() {
+  const o = S.ord, key = [seedTab, S.seen, S.found.length, S.aim, S.district, allSeeds, o ? o.type + o.need.map(n => n.k) : '', S.lm < 100].join('|'), T = performance.now(); if (key === seedKey && (T < seedAt || $('strip').matches(':hover'))) return; const moved = key !== seedKey; seedKey = key; seedAt = T + 15e3;
+  const l = (seedTab ? HYB : BASE).filter(k => unlocked(S, k)), need = new Set(), cost = k => PLANTS[k].cost;
+  if (S.aim >= 0 && !S.found.includes(S.aim)) { PLANTS[S.aim].from.forEach(k => need.add(k)); if (R.guide) R.guide.cells.forEach(q => need.add(q.k)); } if (o) for (const n of o.need) if (n.k !== undefined) (o.type === 'espece' ? PLANTS[n.k].from : [n.k]).forEach(k => need.add(k));
+  const can = l.filter(k => !need.has(k) && seedCost(S, k) <= S.lm).sort((a, b) => cost(b) - cost(a)), next = l.filter(k => !need.has(k) && seedCost(S, k) > S.lm).sort((a, b) => cost(a) - cost(b)), best = can.length ? cost(can[0]) : 0, off = [...can.filter((k, i) => i > 3 && cost(k) < best / 60), ...next.slice(4)];
+  ui.order = [...l.filter(k => need.has(k)), ...can, ...next]; ui.off = new Set(allSeeds || l.length < 7 ? [] : off); if (moved) $('strip').scrollTo({ left: 0, top: 0 }); ui.order.forEach((k, i) => { ui.seeds[k].style.order = i + 1; ui.seeds[k].classList.toggle('utile', need.has(k)); });
+  const b = $('allS'); b.hidden = l.length < 7 || !allSeeds && !off.length; set(b.firstChild, allSeeds ? 'Moins' : `+${off.length}`); set(b.lastChild, allSeeds ? 'de graines' : 'autres');
+}
 function refresh() {
   set($('lm'), fmt(S.lm)); drawFiche();
   { const at = fiche >= 0 ? fiche : typeof tool === 'number' ? tool : -1, mates = new Set(at < 0 ? [] : usesOf(at).filter(h => !S.found.includes(h)).map(h => mateOf(h, at))); [...BASE, ...HYB].forEach(k => { const b = ui.seeds[k], n = unlocked(S, k) ? usesOf(k).filter(h => !S.found.includes(h)).length : 0; b.classList.toggle('pair', mates.has(k)); set(b.children[3], n ? String(n) : ''); }); }
@@ -216,9 +228,11 @@ function refresh() {
   { const hot = S.frenzy > 0, F = $('fev'); $('app').classList.toggle('fievre', hot); F.hidden = !hot && S.best < 3 && !S.fevN; F.classList.toggle('on', hot); F.querySelector('b').style.width = (hot ? Math.min(1, S.frenzy / BAL.feverT) : S.fev) * 100 + '%'; set(F.firstChild, hot ? `Fièvre x3 · ${Math.ceil(S.frenzy)} s` : 'Fièvre'); }
   { // les boutons apparaissent quand ils servent
     const old = S.district > 0, h = holes(S, tool, R.guide ? R.guide.spot : -1).length; $('sea').hidden = !has(S, 'saison'); $('nCar').hidden = !old && !S.pats.length && S.tal < 0; document.querySelector('.menu[data-tab=herbier]').hidden = !old && S.seen < 3 && !S.found.length; document.querySelector('[data-tool=arrache]').hidden = !old && S.seen < 4; document.querySelector('[data-tool=croix]').hidden = !old && !S.found.length; $('bGift').hidden = !old && !S.caps && S.harv < 40; $('bPlan').hidden = !(S.harv > 10 && h > 1); }
+  { const on = lvl(S, 'foudre') > 0, c = S.ch || 0, z = $('bZap'); z.hidden = !on; z.style.setProperty('--p', c * 100 + '%'); z.classList.toggle('pret', c >= 1); z.setAttribute('aria-label', `Condensateur, ${Math.floor(c * 100)} %`); const q = perkOf(S), B = $('perk'); if (B.dataset.k !== q[0]) { B.dataset.k = q[0]; B.innerHTML = icon(q[2]) + `<span>${q[0]}</span>`; B.setAttribute('aria-label', `Avantage de la ville : ${q[0]}`); } }
+  planSeeds();
   ui.seeds.forEach((b, k) => {
     const lock = !unlocked(S, k), c = seedCost(S, k); b.classList.toggle('lock', lock); b.classList.toggle('poor', c > S.lm); b.setAttribute('aria-pressed', tool === k); b.classList.toggle('sais', !lock && mood(S, k) > 0 && seasonOf(k) >= 0); b.style.setProperty('--s', SEASONS[S.sea.i][1]);
-    const nx = BASE.indexOf(k) - S.seen; b.hidden = (lock && nx !== 0) || isBase(k) !== !seedTab; if (nx === 0 && isBase(k)) b.style.setProperty('--p', Math.min(100, S.run / PLANTS[k].cost / BAL.unlock * 100) + '%');
+    const nx = BASE.indexOf(k) - S.seen; b.hidden = (lock && nx !== 0) || isBase(k) !== !seedTab || !lock && ui.off.has(k) && tool !== k && !b.classList.contains('pair'); if (nx === 0 && isBase(k)) b.style.setProperty('--p', Math.min(100, S.run / PLANTS[k].cost / BAL.unlock * 100) + '%');
     const mv = mastery(S, k); b.style.setProperty('--w', lock ? '0%' : (mv < 3 ? (S.xp[k] || 0) / mastNeed(k, mv) * 100 : 100) + '%'); b.style.setProperty('--m', MASTERY[Math.min(2, mv)][1]);
     set(b.children[1], lock ? 'Bientôt' : PLANTS[k].name); set(b.children[2], lock ? Math.floor(S.run / PLANTS[k].cost / BAL.unlock * 100) + ' %' : fmt(c));
   });
@@ -256,8 +270,10 @@ function drawAim() {
   }
   if (panel !== 'herbier') return;
   if (card === -1) card = k >= 0 ? k : HYB[0];
+  // on ne montre que ce qui est trouvé ou bientôt possible ; le reste est compté
+  { let hid = 0; const seen = q => unlocked(S, q) || q === card || q === S.aim || (isBase(q) ? BASE.indexOf(q) === S.seen : PLANTS[q].from.every(p => unlocked(S, p)) && PLANTS[q].need.every(c => c[0] !== 'city' || townOf(c[1]) <= S.district)); for (const [h, l] of ui.heads) { let n = 0; for (const q of l) { const v = seen(q); ui.herb[q].hidden = !v; v ? n++ : hid++; } h.parentNode.hidden = !n; } $('hMore').hidden = !hid; set($('hMore'), `${hid} autres espèces et graines apparaîtront quand tu auras ce qu’il faut pour les créer`); }
   const none = card < 0; if (none) { for (const q of [...HYB, ...BASE]) ui.herb[q].setAttribute('aria-pressed', false); if (cardKey !== 'rien') { cardKey = 'rien'; $('hGrid').prepend($('hCard')); $('hCard').innerHTML = `<p class="co">Bonus de collection\u00a0: <b>+${Math.round((collBonus(S) - 1) * 100)} %</b></p><p>Touche une plante pour voir sa fiche.</p>`; } return; }
-  { const l = ui.heads.find(h => h[1].includes(card))[1], n = l.indexOf(card), e = ui.herb[l[Math.min(l.length - 1, n - n % 8 + 7)]]; if (e.nextSibling !== $('hCard')) e.after($('hCard')); } // la fiche s'ouvre sous la ligne touchée
+  { const l = ui.heads.find(h => h[1].includes(card))[1].filter(q => !ui.herb[q].hidden), n = l.indexOf(card), e = ui.herb[l[Math.min(l.length - 1, n - n % 8 + 7)]]; if (e.nextSibling !== $('hCard')) e.after($('hCard')); } // la fiche s'ouvre sous la ligne touchée
   const ok = unlocked(S, card), base = isBase(card), P = PLANTS[card], ct = base ? null : track(S, card, BR), ck = [card, ok, k, S.aim, ct && stepsHtml(ct), S.xp[card], S.vars[card], collBonus(S)].join();
   for (const q of [...HYB, ...BASE]) { const e = ui.herb[q], l = mastery(S, q); e.classList.toggle('got', unlocked(S, q)); e.style.setProperty('--m', l ? MASTERY[l - 1][1] : 'transparent'); e.setAttribute('aria-pressed', q === card); e.classList.toggle('now', q === k); }
   for (const [h, l] of ui.heads) set(h, `${l.filter(q => unlocked(S, q)).length}/${l.length}`);
@@ -331,8 +347,8 @@ const g = !Film.on && stepGift(S); if (!g) return; // un cadeau tous les 5 %
 }
 // Tutoriel : une carte à la fois. tuto(id) valide une étape faite d'un geste.
 let tutKey = '', tutQuiet = true;
-function tuto(id) { if (S.tut.includes(id)) return; S.tut.push(id); const e = TUTO.find(q => q.id === id); if (!e.lu) tutoWin(e); tutKey = ''; save(); }
-function tutoWin(e) { const r = e.r > 100 ? Math.round(ladderAt(e.r) * .3) : e.r || 0; S.lm += r; const n = S.tut.length; Snd.gold(); tell(`${e.t} : ${n === TUTO.length ? 'c’était la dernière étape, tu connais tout le jeu' : 'réussi'}${r ? `. +${fmt(r)} lumens` : ''}`, 'goal', 2200); }
+function tuto(id) { if (S.tut.includes(id)) return; S.tut.push(id); const e = TUTO.find(q => q.id === id); if (e.core) tutoWin(e); tutKey = ''; save(); }
+function tutoWin(e) { const r = e.r > 100 ? Math.round(ladderAt(e.r) * .3) : e.r || 0; S.lm += r; const n = coreDone(S); Snd.gold(); tell(`${e.t} : ${n === CORE.length ? 'c’était la dernière étape. Le reste s’expliquera en chemin' : 'réussi'}${r ? `. +${fmt(r)} lumens` : ''}`, 'goal', 2200); }
 // Carte unique : une seule chose à faire, la plus utile maintenant. Le reste se déplie avec la flèche.
 let more = false;
 const names = l => { const n = {}; l.forEach(q => { n[q.k] = (n[q.k] || 0) + 1; }); return Object.entries(n).map(([k, c]) => `${c > 1 ? c + ' ' : ''}${PLANTS[k].name}`).join(' et '); };
@@ -360,7 +376,7 @@ function drawSteps(g) {
   l.forEach((q, i) => { const li = el.children[i], b = li.firstChild; li.className = (q.ok ? 'ok' : i === g.n ? 'now' : '') + (q.act && !q.ok ? ' tap' : ''); set(b.querySelector('b'), q.ok ? '✓' : String(i + 1)); set(b.querySelector('strong'), q.t); set(b.querySelector('small'), q.ok ? '' : q.d); b.onclick = () => { if (!q.ok) doStep(q); }; });
 }
 function nowGoal(now) {
-  const T = !S.tutOff && now, step = e => ({ id: 't-' + e.id, lab: `Tutoriel ${S.tut.length + 1}/${TUTO.length}`, t: e.t, d: e.d, el: e.el, b: e.lu ? 'Compris' : e.id === 'capsule' ? 'Ouvrir' : e.id === 'atelier' ? 'Ouvrir l’Atelier' : '', f: () => e.id === 'capsule' ? gifts() : e.id === 'atelier' ? openPanel('atelier') : tuto(e.id) });
+  const T = !S.tutOff && now, step = e => ({ id: 't-' + e.id, lab: `Tutoriel ${coreDone(S) + 1}/${CORE.length}`, t: e.t, d: e.d, el: e.el, b: e.lu ? 'Compris' : e.id === 'capsule' ? 'Ouvrir' : e.id === 'atelier' ? 'Ouvrir l’Atelier' : '', f: () => e.id === 'capsule' ? gifts() : e.id === 'atelier' ? openPanel('atelier') : tuto(e.id) });
   if (T && T.vite && !stepOld[T.id]) return step(T);
   const n = mutGain(S); if (n && S.film === S.district) return { id: 'train', lab: 'Ville rallumée', t: 'Prends le train', d: `Pars pour ${Film.where(S.district + 1)} : +${plur(n, 'graine')} mutante${n > 1 ? 's' : ''}`, b: 'Partir', f: askSurge, p: 1 };
   if (S.aim >= 0 && !S.found.includes(S.aim)) return follow(S.aim);
@@ -380,8 +396,22 @@ function nowGoal(now) {
 }
 let nowG = null;
 const stepAge = {}, stepOld = {};
+// Une mécanique qui se présente s'explique une seule fois, en une phrase. Jamais deux de suite sans souffler.
+let hintAt = 0;
+function hints() {
+  if (S.tutOff || tutQuiet || document.hidden || panel || Film.on || Reveal.on || $('dlg').open || warn && performance.now() < warn.t) return;
+  const T = performance.now(), h = hintStep(S, T < hintAt); if (!h) return; hintAt = T + 45e3; tell(`${h.t}. ${h.d}`, 'goal', 9000); save();
+  const el = h.el && document.querySelector(h.el); if (el) { el.classList.add('vu'); setTimeout(() => el.classList.remove('vu'), 6000); }
+}
+// Condensateur et avantages de ville : ce qu'on voit quand ils agissent
+function zapAll() {
+  const l = discharge(S); if (!l) { const p = Math.floor((S.ch || 0) * 100); Snd.no(); return tell(`Condensateur chargé à ${p} %. Chaque circuit le remplit`, '', 2600); }
+  Snd.thunder(); Snd.fever(); buzz([20, 30, 80]); R.flash = Math.max(R.flash, calm ? 0 : .45); R.pulse = 1; gearPop('foudre', true); l.forEach(i => { wave(i, '#bfe9ff'); burst(i, '#7ff0ff', 8); }); for (let n = 1; n < l.length; n++) arc(l[n - 1], l[n]); if (l.length) cityZap(l[0], 7);
+  tell(l.length ? `Décharge : ${plur(l.length, 'plante')} mûre${l.length > 1 ? 's' : ''} d’un coup` : 'Décharge : tout était déjà mûr', 'goal', 2600); refresh(); save();
+}
+function perkShow() { const e = S.pkEv; if (!e) return; S.pkEv = null; if (e.type === 'vague') { R.tide = 1.8; Snd.tone(220, 1.1, .05, 'triangle', 90); } else { Snd.gold(); tell(`Un cargo accoste : +${fmt(e.n)} lumens`, 'goal', 3000); } }
 function goals() {
-  const { now, won } = tutoStep(S, stepOld); if (now && nowG && nowG.id === 't-' + now.id && !document.hidden && (stepAge[now.id] = (stepAge[now.id] || 0) + 1) > 300) stepOld[now.id] = 1; if (won.length) { if (tutQuiet) save(); else won.forEach(tutoWin); } tutQuiet = false; // au chargement, ce qui est déjà acquis est coché en silence
+  const { now, won } = tutoStep(S, stepOld); if (now && nowG && nowG.id === 't-' + now.id && !document.hidden && (stepAge[now.id] = (stepAge[now.id] || 0) + 1) > 300) stepOld[now.id] = 1; if (won.length) { if (tutQuiet) save(); else won.forEach(tutoWin); } hints(); tutQuiet = false; // au chargement, ce qui est déjà acquis est coché en silence
   const g = nowG = nowGoal(now), el = $('tuto'), busy = warn && performance.now() < warn.t; $('msg').hidden = !busy; R.guide = g.guide || null;
   const key = g.id + S.tutOff + S.tut.length; if (key !== tutKey) { tutKey = key; if (!calm) { el.classList.remove('neuve'); void el.offsetWidth; el.classList.add('neuve'); } }
   set($('tN'), g.lab); set($('tT'), g.t); set($('tD'), g.d); set($('tOk'), g.b || ''); $('tOk').hidden = !g.b; el.querySelector('i').hidden = g.p === undefined; $('tP').style.width = (g.p || 0) * 100 + '%';
@@ -512,13 +542,13 @@ function drawCarnet() {
   const box = $('carnet'), key = [S.pats.length, S.tal, S.talP.join(), S.sea.i, S.district, S.seen, perFloor(S, () => [...new Set(motifs(S).list.map(m => m.id))].join('.')).join('/')].join('|'); if (box.dataset.k === key) return; box.dataset.k = key;
   const on = {}; perFloor(S, f => motifs(S).list.forEach(m => { (on[m.id] = on[m.id] || new Set()).add(FNAME[f]); })), T = TALENTS[S.tal], Q = SEASONS[S.sea.i], kin = [...BASE, ...HYB].filter(k => unlocked(S, k) && seasonOf(k) === S.sea.i);
   box.innerHTML = `<h4>Saison : <span style="color:${Q[1]}">${Q[0].toLowerCase()}</span></h4><p>${kin.length ? `De saison : ${kin.map(k => PLANTS[k].name).join(', ')}.` : 'Aucune de tes espèces n’est de saison.'} Elles poussent 35 % plus vite et valent 15 % de plus.</p>
-    <h4>Carte</h4>${T ? `<div class="tal">${icon(T[2])}<strong>${T[0]}</strong><small>${T[1]}</small></div>` : S.talP.length ? '<button class="wide" id="tPick">Choisir ta carte</button>' : '<p>Tu en choisiras un en arrivant dans la ville suivante.</p>'}
+    <h4>Avantage de la ville</h4><div class="tal">${icon(perkOf(S)[2])}<strong>${perkOf(S)[0]}</strong><small>${perkOf(S)[1]}</small></div><h4>Carte</h4>${T ? `<div class="tal">${icon(T[2])}<strong>${T[0]}</strong><small>${T[1]}</small></div>` : S.talP.length ? '<button class="wide" id="tPick">Choisir ta carte</button>' : '<p>Tu en choisiras un en arrivant dans la ville suivante.</p>'}
     <h4>Combinaisons <b>${S.pats.length}/${PATTERNS.length}</b></h4>` + PATTERNS.map((P, i) => { const got = S.pats.includes(i); return `<div class="pat${got ? ' got' : ''}" style="--c:${P.col}"><canvas width="25" height="25" data-p="${i}"></canvas><strong>${got ? P.name : '???'}</strong><small>${got ? P.info : `« ${P.hint} »`}</small>${on[i] && got ? `<em>Active : ${[...on[i]].join(', ')}</em>` : ''}</div>`; }).join('');
   box.querySelectorAll('canvas').forEach(c => { const i = +c.dataset.p, x = c.getContext('2d'), got = S.pats.includes(i); [...PATTERNS[i].shape].forEach((ch, n) => { x.fillStyle = !got ? '#24505f' : ch === '.' ? '#1b3b4b' : ch === 'A' ? PATTERNS[i].col : ch === 'B' ? '#e6f7f7' : '#7fa0a8'; x.fillRect(n % 5 * 5, (n / 5 | 0) * 5, 4, 4); }); });
   const b = $('tPick'); if (b) b.onclick = chooseTalent;
 }
 function chooseTalent() {
-  if (!S.talP.length) return; const nw = has(S, 'motif') && NEWS[S.district], d = dialog('Choisis une carte', `<p>Elle change cette ville, jusqu’au prochain train.</p><div class="cards">${S.talP.map((n, i) => `<button class="card${n >= RARE ? ' rare' : ''}" style="--i:${i}" data-n="${n}"><em>${n >= RARE ? 'Rare' : 'Talent'}</em>${icon(TALENTS[n][2])}<strong>${TALENTS[n][0]}</strong><small>${TALENTS[n][1]}</small></button>`).join('')}</div>${nw ? `<h3>Nouveau dans cette ville</h3><ul>${nw.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}`); d.classList.add('large');
+  if (!S.talP.length) return; const nw = has(S, 'motif') && NEWS[S.district], d = dialog('Choisis une carte', `<p class="avant">${icon(perkOf(S)[2])}<span><b>Avantage de la ville : ${perkOf(S)[0]}</b>${perkOf(S)[1]}</span></p><p>Ta carte s’y ajoute, jusqu’au prochain train.</p><div class="cards">${S.talP.map((n, i) => `<button class="card${n >= RARE ? ' rare' : ''}" style="--i:${i}" data-n="${n}"><em>${n >= RARE ? 'Rare' : 'Talent'}</em>${icon(TALENTS[n][2])}<strong>${TALENTS[n][0]}</strong><small>${TALENTS[n][1]}</small></button>`).join('')}</div>${nw ? `<h3>Nouveau dans cette ville</h3><ul>${nw.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}`); d.classList.add('large');
   d.querySelectorAll('.card').forEach(b => b.onclick = () => { const n = +b.dataset.n; if (!pickTalent(S, n)) return; d.close(); Snd.gold(); buzz(40); save(); refresh(); tell(`${TALENTS[n][0]}. ${TALENTS[n][1]}`, 'goal', 4500); });
 }
 let cliKey = '';
@@ -551,7 +581,7 @@ function bind() {
     if (i !== drag) { drag = i; touch(i, false); } });
   const end = e => { if (chain) { if (e.type === 'pointerup') fireChain(); else if (e.type === 'pointercancel') { chain = null; full = false; drones.hold = null; hideCombo(); } else return; } if (e.type !== 'pointerup' || e.pointerType !== 'mouse') R.ptr = null; drag = -1; };
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) v.addEventListener(t, end);
-  addEventListener('keydown', e => { if ($('dlg').open || e.ctrlKey || e.metaKey) return; const n = +e.key; if (n >= 1 && n <= 9 && S.seen >= n) pick(BASE[n - 1]); else if (e.key === 'x') pick('arrache'); else if (e.key === 'c') pick('croix'); else if (e.key === 'p' && droneCount(S)) $('bPause').click(); else if (e.key === 'Escape') openPanel(null); });
+  addEventListener('keydown', e => { if ($('dlg').open || e.ctrlKey || e.metaKey) return; const n = +e.key; const vis = ui.order.filter(k => !ui.off.has(k)); if (n >= 1 && n <= 9 && vis[n - 1] !== undefined) pick(vis[n - 1]); else if (e.key === 'x') pick('arrache'); else if (e.key === 'c') pick('croix'); else if (e.key === 'p' && droneCount(S)) $('bPause').click(); else if (e.key === 'Escape') openPanel(null); });
   addEventListener('visibilitychange', () => { if (document.hidden) save(true); }); addEventListener('pagehide', () => save(true));
 }
 
@@ -573,7 +603,7 @@ function frame(now) {
   const gap = (now - last) / 1000; if (gap < .03) return; last = now;
   if (gap > 60) back(gap);
   acc += Math.min(gap, 60);
-  while (acc >= .1) { acc -= .1; if (!Film.on) { stepAll(S, squads, .1, onHarvest, onCombo, onFar); if (gap < 5) { stepGlitch(S, .1); orders(.1); weather(.1); life(.1); if ((breedT += .1) >= .5) { breedT = 0; forms(); const here = S.fl, got = perFloor(S, f => { const r = stepBreed(S, births[f], .5); squads[f].lock = breedLock(S, births[f]); return r; }); got.forEach((r, f) => born(r, f === here ? null : { f })); } } } }
+  while (acc >= .1) { acc -= .1; if (!Film.on) { stepAll(S, squads, .1, onHarvest, onCombo, onFar); perkShow(); if (gap < 5) { stepGlitch(S, .1); orders(.1); weather(.1); life(.1); if ((breedT += .1) >= .5) { breedT = 0; forms(); const here = S.fl, got = perFloor(S, f => { const r = stepBreed(S, births[f], .5); squads[f].lock = breedLock(S, births[f]); return r; }); got.forEach((r, f) => born(r, f === here ? null : { f })); } } } }
   const dt = Math.min(gap, .1); Gfx.frame(gap);
   R.chain = chain; R.mark = mark; R.seed = typeof tool === 'number' ? tool : -1; if (R.dark > 0 && !Film.on) R.dark = Math.max(0, R.dark - dt / 1.8);
   if (R.fly) { R.fly.t += dt; R.fly.x += dt * R.fly.v; R.fly.y = R.fly.y0 + Math.sin(R.fly.t * 1.6) * 14; if (R.fly.x < -20 || R.fly.x > R.W + 20) R.fly = null; }
@@ -588,3 +618,4 @@ toSeed();
 if (matchMedia('(orientation:portrait) and (pointer:coarse)').matches) tell('Tourne ton téléphone : le jeu est pensé pour le paysage', 'goal', 4500);
 if (S.talP.length) setTimeout(() => { if (!Film.on && !$('dlg').open) chooseTalent(); }, 900);
 last = performance.now(); requestAnimationFrame(frame); linkCloud();
+if (S.neuf) { delete S.neuf; hintAt = performance.now() + 14e3; setTimeout(() => tell('Le jeu a été rééquilibré : les prix sont bien plus bas, et tes lumens ont été convertis à la même valeur', 'goal', 11e3), 3500); save(true); }
