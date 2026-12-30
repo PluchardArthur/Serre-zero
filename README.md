@@ -25,6 +25,10 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 
 L'interface est pensée pour le paysage (ville plein écran, commandes à droite) et s'adapte au portrait.
 
+## Installer sur un téléphone
+
+Ouvre https://serre-zero.pages.dev puis « Installer l'application » ou « Ajouter à l'écran d'accueil ». L'icône et le plein écran viennent de `manifest.webmanifest` et du dossier `icons`.
+
 ## Code
 
 | Fichier | Rôle |
@@ -36,6 +40,7 @@ L'interface est pensée pour le paysage (ville plein écran, commandes à droite
 | `js/render.js` | Toit, serre, lumière, particules |
 | `js/gear.js` | Équipement visible de la serre et effets de météo |
 | `js/reveal.js` | Animation de naissance d'une espèce |
+| `js/film.js` | Films : la ville rallumée, puis le voyage en train vers la suivante |
 | `js/audio.js` | Sons synthétiques |
 | `js/music.js` | Musique lofi 8 bits générée en direct |
 | `js/main.js` | Interface, gestes, sauvegarde, boucle |

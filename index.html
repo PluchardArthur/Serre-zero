@@ -6,8 +6,12 @@
 <meta name="claude:search" content="Jeu de ferme incrémental (idle, clicker) en pixel art néon. On cultive des plantes lumineuses dans une serre sur le toit d'une tour, au milieu d'une ville néo-Tokyo éteinte aux enseignes en katakana : leur lumière fait pousser les voisines, rallume les immeubles, et une Surcharge relance la partie avec des bonus permanents. Croisements d'espèces, circuits, quêtes, météo, drones, musique lofi 8 bits, six quartiers.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#071520">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Jersey+15&display=swap">
-<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="style.css?v=25">
 </head>
 <body>
 <main id="app">
@@ -54,16 +58,19 @@
   </section>
 </main>
 <div id="born" hidden><canvas id="bCv"></canvas><div><small id="bKind"></small><h2 id="bName"></h2><p id="bInfo"></p><p id="bCount"></p></div></div>
+<div id="film" hidden><canvas id="fCv"></canvas><div id="fTxt"><small id="fSub"></small><strong id="fName"></strong></div><button id="fSkip">Passer</button>
+<div id="fEnd" hidden><h2 id="fTitle"></h2><p id="fMsg"></p><div><button id="fGo"></button><button id="fStay">Rester encore ici</button></div></div></div>
 <dialog id="dlg"></dialog>
-<script src="js/data.js?v=24"></script>
-<script src="js/core.js?v=24"></script>
-<script src="js/sprites.js?v=24"></script>
-<script src="js/city.js?v=24"></script>
-<script src="js/gear.js?v=24"></script>
-<script src="js/render.js?v=24"></script>
-<script src="js/audio.js?v=24"></script>
-<script src="js/music.js?v=24"></script>
-<script src="js/reveal.js?v=24"></script>
-<script src="js/main.js?v=24"></script>
+<script src="js/data.js?v=25"></script>
+<script src="js/core.js?v=25"></script>
+<script src="js/sprites.js?v=25"></script>
+<script src="js/city.js?v=25"></script>
+<script src="js/gear.js?v=25"></script>
+<script src="js/render.js?v=25"></script>
+<script src="js/audio.js?v=25"></script>
+<script src="js/music.js?v=25"></script>
+<script src="js/reveal.js?v=25"></script>
+<script src="js/film.js?v=25"></script>
+<script src="js/main.js?v=25"></script>
 </body>
 </html>

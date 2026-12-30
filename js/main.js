@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id), KEY = 'serre-zero';
-let S, squads = [[], [], []], births = [{}, {}, {}], drones = squads[0], tool = 0, goalT = 0, warn = null, hist = [], flyIn = 45, surging = false, cloud = null, loadedAt = 0, wiped = false;
+let S, squads = [[], [], []], births = [{}, {}, {}], drones = squads[0], tool = 0, goalT = 0, warn = null, hist = [], flyIn = 45, cloud = null, loadedAt = 0, wiped = false;
 
 /* ---------- Étages : une équipe de drones et des croisements par étage ---------- */
 const FNAME = ['Toit', 'B1', 'B2'], FTEXT = ['Le toit', 'B1, la salle des eaux', 'B2, l’ancien métro'];
@@ -22,7 +22,7 @@ function drawFloors() {
 /* ---------- Sauvegarde ---------- */
 function load() { try { const o = cleanState(JSON.parse(localStorage.getItem(KEY))); if (o) { loadedAt = o.t; return o; } } catch (e) { } return newState(); }
 function save(far) {
-  if (!S || surging) return;
+  if (!S) return;
   S.t = Date.now(); const j = packState(S);
   try { localStorage.setItem(KEY, j); } catch (e) { }
   if (far && cloud && !cloud.busy) { cloud.busy = true; cloud.ref.set({ j, t: S.t }).catch(() => { }).finally(() => { cloud.busy = false; }); }
@@ -126,8 +126,10 @@ function build() {
   $('ordN').onclick = () => { if (S.ord) tell(`${HOW[S.ord.type](S.ord)}. Récompense : ${prize(S.ord)}`, 'goal', 8000); };
   const row = (box, k, o, fn) => { const b = document.createElement('button'); b.className = 'up'; b.innerHTML = `${icon(k)}<strong>${o.name}<i></i></strong><small>${o.info}</small><em></em>`; b.onclick = fn; box.append(b); return b; };
   for (const k in UPGRADES) ui.ups[k] = row($('atelier'), k, UPGRADES[k], () => { if (!buyUp(S, k)) return Snd.no(); const big = TECH[k] && lvl(S, k) === TECH[k][0]; refresh(); save(); if (k === 'etage') { openPanel(null); lift(floorCount(S) - 1); Snd.gold(); return; } setTimeout(() => gearPop(k, big), 90); if (big) { Snd.gold(); R.pulse = .8; tell(`Mutation technologique : ${TECH[k][1]}. ${TECH[k][2][0].toUpperCase() + TECH[k][2].slice(1)}`, 'goal', 6000); } else Snd.buy(); });
-  const L = $('labo'); L.innerHTML = '<div class="surge"><p id="sTxt"></p><button class="big" id="sGo"></button></div><p class="mut" id="mTxt"></p>';
-  $('sGo').onclick = askSurge;
+  const L = $('labo'); L.innerHTML = '<div class="surge"><p id="sTxt"></p><button class="big" id="sGo"></button><button id="sFilm" hidden>Revoir la ville illuminée</button></div><p class="mut" id="mTxt"></p>';
+  $('sGo').onclick = askSurge; $('sFilm').onclick = () => cityFilm();
+  $('fSkip').onclick = e => { e.stopPropagation(); Film.skip(); }; $('fGo').onclick = () => { Film.stop(); depart(); }; $('fStay').onclick = () => { Film.stop(); tell('Tu restes ici. La Surcharge du Labo t’attend quand tu voudras partir', 'goal', 5000); };
+  $('film').onclick = e => { if (e.target.id === 'fCv' && Film.i < Film.list.length - 1) Film.cut(); };
   for (const k in LAB) ui.labs[k] = row(L, k, LAB[k], () => { if (buyLab(S, k)) { Snd.buy(); refresh(true); save(true); } else Snd.no(); });
   document.querySelectorAll('.menu').forEach(b => b.onclick = () => openPanel(panel === b.dataset.tab ? null : b.dataset.tab));
   document.querySelectorAll('nav [data-tab]').forEach(b => b.onclick = () => openPanel(panel === b.dataset.tab ? null : b.dataset.tab));
@@ -175,8 +177,8 @@ function refresh() {
   for (const k in ui.ups) { const b = ui.ups[k], c = upCost(S, k), n = lvl(S, k); b.disabled = c > S.lm; any = any || c <= S.lm; set(b.querySelector('i'), n ? 'niv. ' + n : ''); set(b.querySelector('em'), c === Infinity ? 'Max' : fmt(c)); const t = TECH[k]; if (t) { set(b.querySelector('small'), UPGRADES[k].info + (n >= t[0] ? ` · ${t[1]} : ${t[2]}` : ` · mutation au niv. ${t[0]}`)); b.classList.toggle('tech', n >= t[0]); } }
   for (const k in ui.labs) { const b = ui.labs[k], c = labCost(S, k), n = lab(S, k); b.disabled = c > S.mut; anyL = anyL || c <= S.mut; set(b.querySelector('i'), n ? 'niv. ' + n : ''); set(b.querySelector('em'), c === Infinity ? 'Max' : c + (c > 1 ? ' graines' : ' graine')); }
   const g = mutGain(S), dots = (k, on) => document.querySelectorAll(`[data-tab=${k}] .dot`).forEach(d => { d.hidden = !on; }); dots('atelier', any); dots('labo', g || anyL);
-  $('sGo').disabled = !g; set($('sGo'), g ? `Surcharge : +${g} graines` : 'Surcharge verrouillée');
-  set($('sTxt'), g ? 'Le quartier est rallumé. Fais tout disjoncter et recommence plus loin, plus fort.' : `Produis ${fmt(goalOf(S))} lumens dans ce quartier pour tout faire disjoncter et gagner des graines mutantes. Tu en es à ${fmt(S.run)}.`);
+  $('sFilm').hidden = lit(S) < 1; $('sGo').disabled = !g; set($('sGo'), g ? `Surcharge : +${g} graines` : 'Surcharge verrouillée');
+  set($('sTxt'), g ? 'Le quartier est rallumé. Prends le train de nuit et recommence plus loin, plus fort.' : `Produis ${fmt(goalOf(S))} lumens dans ce quartier pour rejoindre la ville suivante et gagner des graines mutantes. Tu en es à ${fmt(S.run)}.`);
   set($('mTxt'), `Graines mutantes : ${S.mut}. Leurs bonus restent pour toujours.`);
   $('pol').hidden = !S.pol && !S.found.length; if ($('pol').dataset.n !== String(S.pol)) { $('pol').dataset.n = S.pol; $('pol').innerHTML = icon('pollen') + fmt(S.pol); }
   drawFloors(); drawAim();
@@ -265,6 +267,7 @@ function tell(s, c = '', ms = 3200) { warn = { s, c, t: performance.now() + ms }
 // Tous les 10 %, le quartier reprend du courant d'un coup.
 let stepLit = -1;
 function district() {
+  if (lit(S) >= 1 && S.film !== S.district && !panel && !Reveal.on && !chain && !$('dlg').open && !document.hidden) { if (++filmWait > 7) { filmWait = 0; return cityFilm(); } } else filmWait = 0;
   const n = Math.floor(lit(S) * 10 + 1e-9); if (stepLit < 0 || n < stepLit) stepLit = n;
   if (n > stepLit) { stepLit = n; R.pulse = 1; Snd.gold(); if (!warn || performance.now() > warn.t) tell(n === 10 ? 'Tout le quartier est rallumé' : `Le courant revient : ${n * 10} % du quartier éclairé`, 'goal', 2600); }
 }
@@ -276,15 +279,22 @@ function goals() {
 /* ---------- Surcharge ---------- */
 function askSurge() {
   const n = mutGain(S); if (!n) return;
-  const d = dialog('Surcharge', `<p>Tu gagnes <strong>${n} graines mutantes</strong> et tu pars pour « ${DISTRICTS[(S.district + 1) % DISTRICTS.length].name} ».</p><p>Lumens, plantes et améliorations de l’Atelier repartent de zéro. Le Labo reste.</p><div class="row"><button class="go" id="yes">Tout faire disjoncter</button><button data-close>Pas encore</button></div>`);
-  d.querySelector('#yes').onclick = () => { d.close(); surging = true; surgeT = 0; Snd.surge(); };
+  const d = dialog('Surcharge', `<p>Tu gagnes <strong>${n} graines mutantes</strong> et tu pars pour « ${DISTRICTS[(S.district + 1) % DISTRICTS.length].name} ».</p><p>Lumens, plantes, étages et améliorations de l’Atelier repartent de zéro. Tes espèces et le Labo restent.</p><div class="row"><button class="go" id="yes">Prendre le train</button><button data-close>Pas encore</button></div>`);
+  d.querySelector('#yes').onclick = () => { d.close(); depart(); };
 }
-let surgeT = 0;
-function playSurge(dt) { // montée douce, noir, puis le nouveau quartier apparaît
-  const a = surgeT; surgeT += dt;
-  if (surgeT < 2.4) R.flash = Math.pow(surgeT / 2.4, 3);
-  else if (a < 2.4) { R.flash = 0; R.dark = 1; surge(S); crews(true); tool = 0; hist = []; surging = false; save(true); surging = true; openPanel('labo'); stepLit = 0; }
-  else { R.dark = Math.max(0, 1 - (surgeT - 3) / 1.8); if (surgeT > 4.8) { surging = false; R.dark = 0; tell(`Nouveau quartier : ${DISTRICTS[S.district % DISTRICTS.length].name}. Dépense tes graines mutantes au Labo`, 'goal', 6000); } }
+// Le voyage en train : la partie passe au quartier suivant pendant la traversée du tunnel.
+function depart() {
+  if (!mutGain(S)) return; openPanel(null);
+  Film.travel({ district: S.district, plants: myPlants(), mid() { surge(S); crews(true); tool = 0; hist = []; stepLit = 0; save(true); }, done() { R.dark = 1; refresh(); openPanel('labo'); tell(`Nouveau quartier : ${DISTRICTS[S.district % DISTRICTS.length].name}. Dépense tes graines mutantes au Labo`, 'goal', 6000); } });
+}
+const myPlants = () => { const n = {}; for (const g of S.floors) for (const p of g) if (p) n[p.k] = 1; return Object.keys(n).map(Number).sort((a, b) => PLANTS[b].cost - PLANTS[a].cost).slice(0, 11); };
+// Quartier entièrement rallumé : le film se lance une fois, dès que le joueur a les mains libres.
+let filmWait = 0;
+function cityFilm(again) {
+  const g = mutGain(S), nx = Film.where(S.district + 1); S.film = S.district; save(); openPanel(null); chain = null; drones.hold = null; hideCombo();
+  $('fMsg').textContent = `Partir pour ${nx} te donne ${g} graine${g > 1 ? 's' : ''} mutante${g > 1 ? 's' : ''}. Lumens, plantes, étages et améliorations de l’Atelier repartent de zéro ; tes espèces et le Labo restent.`;
+  $('fGo').textContent = 'Prendre le train'; $('fTitle').textContent = `${DISTRICTS[S.district % 6].name} brille à nouveau`;
+  Film.city({ district: S.district, plants: myPlants() });
 }
 
 /* ---------- Gestes sur la serre ---------- */
@@ -301,7 +311,7 @@ function popHarvest(i, k, r, auto) {
 }
 let drag = -1;
 function touch(i, first) {
-  if (i < 0 || surging) return;
+  if (i < 0 || Film.on) return;
   if (!isOpen(S, i)) return;
   const p = S.grid[i];
   if (p && p.v) { cure(S, i); burst(i, '#ffffff', 14); floatText(i, '+1', '#ffd23f'); Snd.zap(); if (!S.grid.some(o => o && o.v)) tell('Serre nettoyée. Chaque glitch soigné donne du pollen', 'goal', 2000); return; }
@@ -383,7 +393,7 @@ function catchFly() {
 }
 function bind() {
   const v = $('view'), pos = e => { const b = v.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }, low = p => p.map(a => a * R.dpr / R.sc);
-  v.addEventListener('pointerdown', e => { Snd.wake(); const p = pos(e), q = low(p); R.ptr = q; try { v.setPointerCapture(e.pointerId); } catch (x) { } if (R.fly && Math.hypot(q[0] - R.fly.x, q[1] - R.fly.y) < 14) return catchFly(); drag = cellAt(...p); if (!surging && drag >= 0 && (tool === null || typeof tool === 'number') && isOpen(S, drag) && pickable(S, drag)) { chain = [drag]; full = false; hideCombo(); drones.hold = chain; Snd.link(0); wave(drag, PLANTS[S.grid[drag].k].col); } else touch(drag, true); refresh(); });
+  v.addEventListener('pointerdown', e => { Snd.wake(); const p = pos(e), q = low(p); R.ptr = q; try { v.setPointerCapture(e.pointerId); } catch (x) { } if (R.fly && Math.hypot(q[0] - R.fly.x, q[1] - R.fly.y) < 14) return catchFly(); drag = cellAt(...p); if (!Film.on && drag >= 0 && (tool === null || typeof tool === 'number') && isOpen(S, drag) && pickable(S, drag)) { chain = [drag]; full = false; hideCombo(); drones.hold = chain; Snd.link(0); wave(drag, PLANTS[S.grid[drag].k].col); } else touch(drag, true); refresh(); });
   v.addEventListener('pointermove', e => { const p = pos(e); R.ptr = low(p); if (!e.buttons) return; const i = cellAt(...p); if (chain) { // seul le coeur de la case accroche, pour pouvoir passer en diagonale
     for (const ev of e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]) { const o = pos(ev), j = cellAt(...o); if (j < 0) continue; const [cx, cy] = cellXY(j), [lx, ly] = low(o); if (Math.abs(lx - cx) < 11 && Math.abs(ly - (cy - 7)) < 10) linkChain(j); } return; }
     if (i !== drag) { drag = i; touch(i, false); } });
@@ -400,12 +410,12 @@ function frame(now) {
   const gap = (now - last) / 1000; if (gap < .03) return; last = now;
   if (gap > 60) back(gap);
   acc += Math.min(gap, 60);
-  while (acc >= .1) { acc -= .1; if (!surging) { stepAll(S, squads, .1, onHarvest, onCombo, onFar); if (gap < 5) { stepGlitch(S, .1); orders(.1); weather(.1); if ((breedT += .1) >= .5) { breedT = 0; const here = S.fl, got = perFloor(S, f => { const r = stepBreed(S, births[f], .5); squads[f].lock = breedLock(S, births[f]); return r; }); got.forEach((r, f) => born(r, f === here ? null : { f })); } } } }
+  while (acc >= .1) { acc -= .1; if (!Film.on) { stepAll(S, squads, .1, onHarvest, onCombo, onFar); if (gap < 5) { stepGlitch(S, .1); orders(.1); weather(.1); if ((breedT += .1) >= .5) { breedT = 0; const here = S.fl, got = perFloor(S, f => { const r = stepBreed(S, births[f], .5); squads[f].lock = breedLock(S, births[f]); return r; }); got.forEach((r, f) => born(r, f === here ? null : { f })); } } } }
   const dt = Math.min(gap, .1);
-  R.chain = chain; R.mark = mark; if (surging) playSurge(dt);
+  R.chain = chain; R.mark = mark; if (R.dark > 0 && !Film.on) R.dark = Math.max(0, R.dark - dt / 1.8);
   if (R.fly) { R.fly.t += dt; R.fly.x += dt * R.fly.v; R.fly.y = R.fly.y0 + Math.sin(R.fly.t * 1.6) * 14; if (R.fly.x < -20 || R.fly.x > R.W + 20) R.fly = null; }
   else if (S.harv > 15 && (flyIn -= dt) < 0) { flyIn = (60 + Math.random() * 60) / (1 + .3 * lvl(S, 'luciole')); const l = Math.random() < .5; R.fly = { x: l ? -10 : R.W + 10, y: 0, y0: R.by + 6 + Math.random() * 45, v: (l ? 1 : -1) * (R.W / 11), t: 0 }; }
-  if (!Reveal.on || ++skipDraw % 6 === 0) draw(S, drones, dt); // la révélation a priorité
+  if (!(Reveal.on || Film.on) || ++skipDraw % 6 === 0) draw(S, drones, dt); // la révélation a priorité
   if ((uiT += gap) > .2) { uiT = 0; goals(); district(); daily(); hist.push([now, S.all]); while (hist.length > 60) hist.shift(); refresh(); }
   if ((saveT += gap) > 10) { saveT = 0; save(); } if ((farT += gap) > 60) { farT = 0; save(true); }
 }
