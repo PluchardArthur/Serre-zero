@@ -12,7 +12,9 @@ const BAL = {
   droneSpeed: 1.5, droneWait: .9, droneCut: .5, // cases par seconde, pause après récolte, part de la valeur récoltée
   soft: 2, softK: .4,           // la lumière accélère à fond jusqu'à x2, puis à 40 %
   same: .03, diff: .12, prisme: .25, // maillons d'un circuit, bonus du prisme muté
-  seed: 1.2,                    // une même graine coûte 20 % de plus à chaque exemplaire
+  inS: 1.35, inV: 1.15, offS: .8, // de saison : vitesse et valeur ; à contre-saison : vitesse
+  client: 10,                  // un bouquet vaut tant de fois ses fleurs
+  seed: 1.26,                   // une même graine coûte 26 % de plus à chaque exemplaire
   coll: .02, vari: .005,        // par espèce créée, par variante trouvée
   seve: 1.25, racine: .12, halo: .12, eclair: 5, // Labo
   fly: 15, flyLm: .02, caps: 40, capsLm: .03, order: .8, orderVal: 1.2, // lucioles, capsules, quêtes
@@ -167,6 +169,34 @@ const VARIANTS = [['dorée', '#ffd84a', 3, 60], ['holographique', '#7ff0ff', 8, 
 const DECOS = ['Maneki-neko', 'Lanterne', 'Daruma', 'Carillon', 'Bocal', 'Borne d’arcade', 'Bol de ramen', 'Torii'];
 const MILES = [[5, 1.1], [10, 1.2], [14, 1.35], [20, 1.5], [27, 1.7], [34, 1.9], [45, 2.2], [60, 3]]; // paliers de collection
 
+// Combinaisons : des formes à découvrir dans la serre. shape se lit sur 5 x 5. v : valeur, s : vitesse, pour les cases concernées.
+const PATTERNS = [
+  { name: 'Rangée', hint: 'Quatre sœurs, épaule contre épaule', info: 'Quatre plantes identiques sur une ligne : elles valent 25 % de plus', shape: '..........AAAA...........', col: '#3df5ff', v: 1.25 },
+  { name: 'Tige', hint: 'Elles poussent les unes au-dessus des autres', info: 'Quatre plantes identiques dans une colonne : elles poussent 30 % plus vite', shape: '..A....A....A....A.......', col: '#7dff8a', s: 1.3 },
+  { name: 'Étoile filante', hint: 'Une trace en travers du ciel', info: 'Quatre plantes identiques en diagonale : elles valent 35 % de plus', shape: 'A.....A.....A.....A......', col: '#ffd23f', v: 1.35 },
+  { name: 'Croix', hint: 'Quatre gardiennes, une protégée', info: 'Quatre plantes identiques autour d’une autre : celle du centre vaut le double', shape: '.......B...BAB...B.......', col: '#ff8fd0', v: 2 },
+  { name: 'Damier', hint: 'Une case sur deux, comme au jeu', info: 'Deux espèces en alternance sur 3 x 3 : les neuf valent 25 % de plus', shape: '......ABA..BAB..ABA......', col: '#c98cff', v: 1.25 },
+  { name: 'Couronne', hint: 'Huit sujettes autour de leur reine', info: 'Huit plantes identiques autour d’une autre : celle du centre vaut quatre fois plus', shape: '......BBB..BAB..BBB......', col: '#ffb340', v: 4 },
+  { name: 'Quatre coins', hint: 'Tiens la serre par ses bords', info: 'La même plante aux quatre coins de l’étage : tout l’étage vaut 10 % de plus', shape: 'A...A...............A...A', col: '#8fb4ff', v: 1.1 },
+  { name: 'Photo de famille', hint: 'L’enfant, au milieu de ses parents', info: 'Une espèce créée entre ses deux parents, sur une même ligne ou colonne : elle vaut 60 % de plus', shape: '...........BAC...........', col: '#ff9a8a', v: 1.6 },
+  { name: 'Plante géante', hint: 'À quatre, on ne fait plus qu’une', info: 'Quatre plantes identiques en carré fusionnent : une seule plante géante, récoltée d’un coup, qui vaut 80 % de plus', shape: '......AA...AA............', col: '#ffffff', v: 1.8 },
+];
+const GIANT = 8;
+
+// Saisons : quatre minutes chacune. Une plante de saison pousse plus vite et vaut plus ; à la saison opposée, elle traîne.
+const SEASONS = [['Printemps', '#ffb0dc', 'fleur'], ['Été', '#ffd23f', 'soleil'], ['Automne', '#ff9a4a', 'feuille'], ['Hiver', '#cfeaff', 'flocon']], SEASON_T = 240;
+const FAVOR = { 1: 2, 2: 0, 3: 1, 4: 1, 5: 3, 14: 0, 15: 0, 16: 2, 17: 1, 24: 0, 25: 0, 26: 3, 27: 0, 28: 1, 29: 0, 30: 2, 31: 1, 32: 2, 33: 2, 34: 3, 35: 1, 36: 3, 37: 0, 38: 1, 39: 2, 40: 1, 41: 3, 42: 0 }; // les autres poussent toute l'année
+const seasonOf = k => PLANTS[k].from ? seasonOf(PLANTS[k].from[0]) : FAVOR[k] ?? -1; // une espèce créée tient de son premier parent
+
+// Talents : un au choix parmi trois en arrivant dans une ville, valable jusqu'à la suivante.
+const TALENTS = [
+  ['Grand soleil', 'La lumière agit 30 % plus fort', 'reflet'], ['Doigts de fée', 'Circuits plus longs de 2 plantes, et toucher une pousse compte double', 'main'],
+  ['Beau parleur', 'Quêtes et clients paient le double', 'cadeau'], ['Marieur', 'Les naissances vont deux fois plus vite', 'pollen'],
+  ['Dresseur', 'Les drones gardent 75 % de la valeur au lieu de 50 %', 'drone'], ['Faiseur de pluie', 'La météo revient deux fois plus souvent', 'nutri'],
+  ['Pépiniériste', 'Replanter la même espèce coûte bien moins cher', 'seve'], ['Architecte', 'Terrasse et étages coûtent quatre fois moins cher', 'terrasse'],
+  ['Chercheur d’or', 'Variantes rares deux fois et demie plus fréquentes', 'mutation'], ['Quatre saisons', 'Toutes tes plantes sont toujours de saison', 'soleil'],
+];
+
 const WEATHER = {
   petales: { name: 'Pluie de pétales', info: 'tout pousse 50 % plus vite', time: 70, col: '#ffb0dc' },
   orage: { name: 'Orage', info: 'la foudre fait mûrir des plantes', time: 75, col: '#ffe04d' },
@@ -177,7 +207,7 @@ const WEATHER = {
 
 const UPGRADES = {
   terrasse: { name: 'Terrasse', info: 'Agrandit la serre', costs: [200, 3e3, 5e4], max: 3 },
-  etage: { name: 'Étage inférieur', info: 'D’abord le 1er étage (pousse +15 %), puis la boutique au rez-de-chaussée (valeur +20 %). Chacun a ses drones', costs: [3e4, 6e5], max: 2 },
+  etage: { name: 'Étage inférieur', info: 'D’abord le 1er étage (pousse +15 %), puis la boutique au rez-de-chaussée (valeur +20 %). Chacun a ses drones', costs: [1.4e4, 6e4], max: 2 },
   drone: { name: 'Drone', info: 'Récolte tout seul, mais ne garde que la moitié de la valeur', base: 2e7, mul: 60, max: 5 },
   bobine: { name: 'Bobine', info: 'Circuits plus longs d’une plante', base: 200, mul: 3.2, max: 12 },
   engrais: { name: 'Engrais quantique', info: 'Récoltes +12 %', base: 60, mul: 2.3 },
@@ -213,28 +243,49 @@ const DISTRICTS = [
   { name: 'Tokyo Zéro', sky: ['#050506', '#26262e', '#ffcf5a'], bld: ['#3c3c48', '#22222a', '#101014'], neon: ['#ffd23f', '#ffffff', '#ff3b30', '#23e5ff', '#ff8a2e'], win: ['#fff3cf', '#ffe08a', '#ffffff'] },
 ];
 
-// Leçons : passent avant l'objectif en cours tant qu'elles ne sont pas faites.
-const LESSONS = [
-  { t: 'Circuit : glisse d’une plante mûre à ses voisines, puis lâche. Plus il est long et varié, plus il rapporte', on: s => s.harv >= 5, ok: s => s.best >= 3 },
-  { t: 'Nouvelle espèce : un champi contre une lumiherbe, une cuve vide à côté, et une lumière de x1,3 sur les deux. Recettes dans l’Herbier', on: s => s.seen > 1 && s.harv > 15, ok: s => s.found.length > 0 },
+// Tutoriel : une carte à la fois, jusqu'à ce que chaque mécanique ait été vue. on : l'étape a un sens maintenant ; ok : elle est faite.
+// ev : validée par un geste (tuto(id) dans main.js) ; lu : simple information, validée par « Compris » ; vite : passe devant tant qu'elle est d'actualité ;
+// el : élément à faire briller ; r : récompense en lumens, avant mise à l'échelle.
+const planted = (s, k) => s.floors.some(g => g.some(p => p && p.k === k));
+const TUTO = [
+  { id: 'planter', t: 'Planter', d: 'Choisis la lumiherbe, puis touche une cuve vide de la serre', el: '.seed:not([hidden])', ok: s => s.floors.some(g => g.some(Boolean)) },
+  { id: 'recolter', t: 'Récolter', d: 'Un trait blanc sous la plante : elle est mûre. Touche-la. Fais-le 5 fois', ok: s => s.harv >= 5, r: 20 },
+  { id: 'pousse', t: 'Main chaude', d: 'Touche une plante qui pousse encore : elle grandit plus vite', ev: 1, on: s => s.harv >= 2 },
+  { id: 'circuit', t: 'Circuit', d: 'Glisse le doigt d’une plante mûre à ses voisines, puis lâche. Relies-en 3', ok: s => s.best >= 3, on: s => s.harv >= 5, r: 40 },
+  { id: 'atelier', t: 'Atelier', d: 'Dépense tes lumens dans une amélioration de l’Atelier', el: '.menu[data-tab=atelier]', ok: s => Object.values(s.up).some(n => n > 0) || s.district > 0, on: s => s.harv >= 8, r: 60 },
+  { id: 'lumiere', t: 'Lumière', d: 'Les plantes s’éclairent entre elles, et la lumière accélère la pousse. Colle deux lumiherbes à un champi-néon', ok: s => s.district > 0 || s.grid.filter((p, i) => p && p.k === 0 && lightAt(s, i) >= .3).length >= 2, on: s => s.seen > 2, r: 100 },
+  { id: 'melange', t: 'Mélange', d: 'Chaque espèce différente à côté d’une plante augmente sa valeur. Cultive 3 espèces', ok: s => species(s) >= 3, on: s => s.seen > 2, r: 200 },
+  { id: 'naissance', t: 'Croisement', d: 'Un champi contre une lumiherbe, une cuve vide à côté et une lumière de x1,3 : une espèce inconnue naît en 25 s', el: '#aim', ok: s => s.found.length > 0, on: s => s.seen > 2 && s.harv > 15, r: 300 },
+  { id: 'herbier', t: 'Herbier', d: 'Toutes les recettes sont ici. Ouvre une fiche et choisis « Suivre cette espèce »', el: '#aim', ev: 1, on: s => s.found.length > 0 },
+  { id: 'motif', t: 'Combinaisons', d: 'Certaines formes donnent un bonus. Essaie quatre plantes identiques en ligne', ok: s => s.pats.length > 0, on: s => s.harv > 25 && lvl(s, 'terrasse') > 0, r: 400 },
+  { id: 'carnet', t: 'Carnet', d: 'Ouvre le Carnet : il garde tes combinaisons et donne un indice pour chacune des autres', el: '.menu[data-tab=atelier]', ev: 1, on: s => s.pats.length > 0 },
+  { id: 'terrasse', t: 'Terrasse', d: 'Agrandis la serre avec la Terrasse, dans l’Atelier', el: '.menu[data-tab=atelier]', ok: s => lvl(s, 'terrasse') > 0 || s.district > 0, on: s => s.seen > 3, r: 200 },
+  { id: 'geante', t: 'Plante géante', d: 'Quatre plantes identiques en carré n’en font plus qu’une, géante', ok: s => s.pats.includes(GIANT), on: s => s.pats.length > 0, r: 600 },
+  { id: 'saison', t: 'Saisons', d: 'La saison change toutes les 4 minutes. Une plante de saison pousse plus vite et vaut plus ; elle porte une pastille dans la liste', el: '#sea', lu: 1, on: s => s.harv > 40 },
+  { id: 'maitrise', t: 'Maîtrise', d: 'Récolte souvent la même espèce : elle passe bronze, argent puis or, et rapporte plus, pour toujours', ok: s => PLANTS.some((_, k) => mastery(s, k) > 0), on: s => s.harv > 20, r: 300 },
+  { id: 'code', t: 'Sauvegarde', d: 'Ta partie s’enregistre seule sur ce téléphone. Crée un code pour la mettre à l’abri', el: '#bSet', ev: 1, on: s => s.harv > 90 },
+  { id: 'pollen', t: 'Pollen', d: 'Avec Croiser, touche une plante : tu sauras ce qui manque pour un croisement, ou tu le forceras avec du pollen', el: '[data-tool=croix]', ev: 1, on: s => s.found.length > 0 && s.pol >= 8 },
+  { id: 'arracher', t: 'Arracher', d: 'Avec Arracher, tu libères une cuve et récupères la moitié du prix payé', el: '[data-tool=arrache]', ev: 1, on: s => s.seen > 4 },
+  { id: 'glitch', t: 'Glitch', d: 'Une plante grésille : elle est bloquée et contamine ses voisines identiques. Touche-la pour la soigner', ev: 1, vite: 1, on: s => s.grid.some(p => p && p.v) },
+  { id: 'luciole', t: 'Luciole dorée', d: 'Attrape-la avant qu’elle ne s’envole', ev: 1, vite: 1, on: () => !!R.fly },
+  { id: 'meteo', t: 'Météo', d: 'La météo change tout pendant une minute, et certaines espèces ne naissent que sous elle. Son nom s’affiche en haut à gauche', el: '#wx', lu: 1, vite: 1, on: s => !!s.wx },
+  { id: 'quete', t: 'Quêtes', d: 'Une demande est arrivée. Touche ses images en haut à gauche pour la lire, puis réussis-la', el: '#ord', ok: s => s.ordN > 0, on: s => !!s.ord, r: 500 },
+  { id: 'capsule', t: 'Capsules', d: 'Tu as gagné une capsule. Ouvre-la ici, et regarde le défi du jour', el: '#bGift', ev: 1, vite: 1, on: s => s.caps > 0 },
+  { id: 'variante', t: 'Variantes', d: 'Une plante peut repousser dorée, holographique ou noire et valoir jusqu’à 25 fois plus. Les longs circuits aident', ok: s => varCount(s) > 0, on: s => s.harv > 120 },
+  { id: 'drone', t: 'Drone', d: 'Un drone récolte à ta place, mais garde la moitié de la valeur. C’est cher : économise', el: '.menu[data-tab=atelier]', ok: s => droneCount(s) > 0, on: s => s.seen > 7 },
+  { id: 'pause', t: 'Pause des drones', d: 'Ce bouton arrête les drones, pratique pour garder tes plantes mûres et faire un long circuit', el: '#bPause', ev: 1, on: s => droneCount(s) > 0 },
+  { id: 'ville', t: 'Rallumer la ville', d: 'Tout ce que tu produis rallume le quartier. Atteins 100 %', ok: s => lit(s) >= 1 || s.district > 0, on: s => s.seen > 6 },
+  { id: 'etage', t: 'Étages', d: 'Achète l’étage inférieur : une deuxième serre, sous la première', el: '.menu[data-tab=atelier]', ok: s => floorCount(s) > 1, on: s => s.run > rawUp(UPGRADES.etage, 0) * priceK(s) * .1 },
+  { id: 'ascenseur', t: 'Ascenseur', d: 'Change d’étage avec ces boutons. Tous les étages produisent en même temps', el: '#floors', ev: 1, on: s => floorCount(s) > 1 },
+  { id: 'client', t: 'Clients', d: 'Un client attend au rez-de-chaussée. Récolte toutes les fleurs de son bouquet dans un même circuit', el: '#floors', ok: s => s.served > 0, on: s => floorCount(s) > 2, r: 0 },
+  { id: 'train', t: 'Le train de nuit', d: 'La ville est rallumée. Depuis le Labo, pars pour la suivante quand tu veux', el: '.menu[data-tab=labo]', ok: s => s.district > 0, on: s => lit(s) >= 1 },
+  { id: 'talent', t: 'Talent', d: 'Choisis ton talent pour cette ville : il est dans le Carnet', el: '.menu[data-tab=atelier]', ok: s => s.tal >= 0, vite: 1, on: s => s.talP.length > 0 },
+  { id: 'labo', t: 'Labo', d: 'Dépense tes graines mutantes au Labo : ces bonus restent pour toujours', el: '.menu[data-tab=labo]', ok: s => Object.values(s.lab).some(n => n > 0), on: s => s.mut > 0 && s.district > 0 },
 ];
+// Étape à montrer, ou null. Celles déjà réussies sont cochées au passage et rendues dans won.
+function tutoStep(s) {
+  const won = []; for (const e of TUTO) if (e.ok && !s.tut.includes(e.id) && e.ok(s)) { s.tut.push(e.id); won.push(e); }
+  const l = TUTO.filter(e => !s.tut.includes(e.id) && (!e.on || e.on(s))); return { now: l.find(e => e.vite) || l[0] || null, won };
+}
 
-const GOALS = [
-  { t: 'Touche une cuve vide pour planter une lumiherbe', ok: s => s.grid.some(Boolean), r: 0 },
-  { t: 'Récolte 5 plantes mûres en les touchant', ok: s => s.harv >= 5, r: 20 },
-  { t: 'Plante un champi-néon', ok: s => s.grid.some(p => p && p.k === 1), r: 20 },
-  { t: 'Colle des lumiherbes au champi : sa lumière les fait pousser', ok: s => s.grid.filter((p, i) => p && p.k === 0 && lightAt(s, i) >= .3).length >= 2, r: 40 },
-  { t: 'Achète une amélioration dans l’Atelier', ok: s => Object.values(s.up).some(n => n > 0), r: 60 },
-  { t: 'Réussis un circuit de 4 plantes', ok: s => s.best >= 4, r: 100 },
-  { t: 'Fais naître une nouvelle espèce : les recettes sont dans l’Herbier', ok: s => s.found.length > 0, r: 200 },
-  { t: 'Cultive 3 espèces : chaque couleur voisine augmente la valeur', ok: s => species(s) >= 3, r: 600 },
-  { t: 'Agrandis la terrasse', ok: s => lvl(s, 'terrasse') > 0, r: 800 },
-  { t: 'Plante un cactus Tesla', ok: s => s.grid.some(p => p && p.k === 3), r: 4e3 },
-  { t: 'Éclaire tout le quartier', ok: s => s.run >= goalOf(s) || s.district > 0, r: 0 },
-  { t: 'Déclenche la Surcharge depuis le Labo', ok: s => s.district > 0, r: 0 },
-  { t: 'Achète ton premier drone', ok: s => droneCount(s) > 0, r: 0 },
-  { t: 'Plante un lotus plasma', ok: s => s.grid.some(p => p && p.k === 4), r: 4e4 },
-  { t: 'Plante un arbre-étoile', ok: s => s.grid.some(p => p && p.k === 5), r: 5e5 },
-  { t: 'Atteins Tokyo Zéro, le sixième quartier', ok: s => s.district >= 5, r: 0 },
-];
 tunePlants();

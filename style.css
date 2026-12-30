@@ -49,8 +49,8 @@ header{pointer-events:none;width:fit-content;padding:4px 26px 5px 8px;margin-lef
 #bPause{grid-column:1/-1;background:var(--glass);display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px;color:#cfe6ea;white-space:nowrap}#bPause svg{width:14px;height:14px;color:var(--cy)}#bPause[aria-pressed=true]{background:#5a2a12;color:#ffe0b0}#bPause[aria-pressed=true] svg{color:var(--ye)}
 /* panneau Atelier / Labo */
 #panel{position:absolute;z-index:2;background:#0d2230f2;display:flex;flex-direction:column}
-#panel nav{display:grid;grid-template-columns:1fr 1fr 1fr 44px;flex:none;background:#071520e0}
-nav button{height:44px;font:400 20px var(--px);color:var(--dim)}
+#panel nav{display:grid;grid-template-columns:1fr .8fr 1fr 1fr 40px;flex:none;background:#071520e0}
+nav button{white-space:nowrap;height:44px;font:400 18px var(--px);color:var(--dim)}
 nav button[aria-pressed=true]{color:#fff;box-shadow:inset 0 -3px var(--cy)}
 #bClose{display:grid;place-items:center;color:#ff9fce}#bClose svg{width:16px;height:16px}
 .tab{flex:1;min-height:0;overflow-y:auto;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));display:grid;grid-auto-rows:max-content;gap:6px;align-content:start;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
@@ -93,6 +93,21 @@ dialog textarea{width:100%;height:76px;background:var(--bg);color:var(--ink);bor
 #swap{display:grid;grid-template-columns:1fr 1fr;padding:0;background:var(--glass);font:400 16px/1 var(--px);color:#9fc0c8}#swap[hidden]{display:none}#swap b{font-weight:400;display:grid;place-items:center}#swap .on{background:#1f5468;color:#fff;box-shadow:inset 0 -2px var(--cy,#3df5ff)}
 #hGrid h4{grid-column:1/-1;margin:5px 0 0;font:400 20px/1 var(--px);color:#d5e8eb;display:flex;justify-content:space-between}#hGrid h4 b{font-weight:400;color:var(--ye)}#coll [hidden]{display:none}
 #atelier h4{margin:8px 0 0;font:400 21px/1 var(--px);color:#d5e8eb;border-bottom:2px solid var(--line);padding-bottom:5px}#atelier h4:first-child{margin-top:2px}
+/* tutoriel */
+#tuto{position:absolute;z-index:1;margin:0 auto;width:min(330px,100%);display:grid;grid-template-columns:auto 1fr auto;gap:0 8px;align-items:center;background:#0b2230ee;border-left:4px solid var(--ye);padding:5px 6px 7px 10px;text-align:left}
+#tN{font:400 17px/1 var(--px);color:var(--ye)}#tT{font:400 20px/1 var(--px);color:#fff}#tuto p{grid-column:1/-1;margin:3px 6px 0 0;font-size:13.5px;line-height:1.28;color:#d9ecee}
+#tX{width:34px;height:26px;position:relative}#tX::before{content:'';position:absolute;left:10px;right:10px;top:12px;height:3px;background:#9fc0c8}.plie #tX::after{content:'';position:absolute;top:6px;bottom:5px;left:15.5px;width:3px;background:#9fc0c8}
+#tOk{grid-column:1/-1;justify-self:start;margin-top:6px;height:32px;padding:0 14px;background:var(--ye);color:#2a1a00;font-weight:600;font-size:14px}
+#tuto.plie{width:fit-content;padding:2px 4px 2px 10px}#tuto.plie p,#tuto.plie #tOk{display:none}#tuto.neuve{animation:arrive .35s steps(6)}@keyframes arrive{from{transform:translateY(-16px);opacity:0}}
+.look{outline:3px solid var(--ye)!important;outline-offset:1px;animation:clin .8s steps(2) infinite}@keyframes clin{50%{outline-color:#ffd23f55}}
+/* saison, clients, carnet, talents */
+#sea{pointer-events:auto;width:26px;height:22px;display:grid;place-items:center;margin:-4px 0}#sea svg{width:15px;height:15px}
+.seed.sais::after{content:'';position:absolute;right:5px;top:6px;width:7px;height:7px;background:var(--s);box-shadow:0 0 6px var(--s)}
+#client{position:absolute;z-index:1;display:grid;justify-items:center;gap:2px;width:52px;padding:4px 3px 5px;background:#3a1a30ee;border:2px solid #ff8fd0;cursor:pointer}#client canvas{width:34px;height:37px;image-rendering:pixelated}#client i{width:100%;height:5px;background:#ffffff2e}#client i b{display:block;height:100%;background:#ff8fd0}
+#floors .client{color:#fff;border-color:#ff8fd0}#floors .client i{background:#ff8fd0;box-shadow:0 0 8px #ff8fd0}
+#carnet h4{margin:8px 0 0;font:400 21px/1 var(--px);color:#d5e8eb;border-bottom:2px solid var(--line);padding-bottom:5px;display:flex;justify-content:space-between}#carnet h4:first-child{margin-top:2px;justify-content:flex-start;gap:6px}#carnet h4 b{font-weight:400;color:var(--ye)}#carnet p{margin:0;font-size:14px;color:#c4d8dc}
+.pat{display:grid;grid-template-columns:52px 1fr;gap:1px 12px;align-items:center;background:var(--pan2);padding:8px}.pat canvas{grid-row:1/4;width:52px;height:52px;image-rendering:pixelated}.pat strong{font:400 21px/1 var(--px);color:#8fb0b8}.pat small{font-size:13px;line-height:1.25;color:#93b5bd}.pat.got strong{color:var(--c)}.pat.got small{color:#d5e8eb}.pat em{font-style:normal;font-size:13px;color:#9dffb0}
+.tal{display:grid;grid-template-columns:34px 1fr;gap:1px 12px;align-items:center;text-align:left;background:var(--pan2);padding:10px 12px;width:100%}.tal svg{grid-row:1/3;width:28px;height:28px;color:var(--ye)}.tal strong{font:400 23px/1 var(--px);color:#fff}.tal small{font-size:14px;line-height:1.25;color:#c4d8dc}dialog .tal{padding:10px 12px;margin-bottom:8px;font-weight:500}#tPick{height:44px;background:var(--ye);color:#2a1a00;font-weight:600}
 /* étages */
 #floors{position:absolute;display:grid;gap:3px}#floors button{position:relative;min-width:46px;height:40px;background:var(--glass);font:400 19px/1 var(--px);color:#b9d3d9;display:grid;place-content:center;justify-items:center;border-left:3px solid #35586a}
 #floors [aria-pressed=true]{color:#fff;background:#1f5468;border-color:var(--cy)}#floors .lock{color:#7f9ba4;border-style:dashed}#floors small{font-size:14px;color:#7f9ba4}#floors .can small{color:var(--cy)}#floors small:empty{display:none}#floors i{position:absolute;top:4px;right:4px;width:7px;height:7px;background:var(--ye)}
@@ -146,7 +161,7 @@ dialog textarea{width:100%;height:76px;background:var(--bg);color:var(--ink);bor
 #sys{left:var(--l);bottom:var(--b)}
 #left{position:absolute;top:var(--t);left:var(--l);width:226px;display:flex;flex-direction:column;gap:7px;align-items:stretch}.combo #aim{visibility:hidden}
 #combo{left:calc(var(--l) + 6px);top:38%}
-#msg{top:var(--t);left:calc(var(--l) + 236px);right:calc(var(--r) + 144px)}
+#msg,#tuto{top:var(--t);left:calc(var(--l) + 236px);right:calc(var(--r) + 144px)}#client{right:calc(var(--r) + 140px);top:calc(var(--t) + 74px)}
 #floors{right:calc(var(--r) + 140px);bottom:var(--b)}
 #panel{top:0;right:0;bottom:0;width:min(350px,50vw);padding-right:env(safe-area-inset-right,0px)}
 }
@@ -166,9 +181,11 @@ dialog textarea{width:100%;height:76px;background:var(--bg);color:var(--ink);bor
 #menus{order:3;grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-left:var(--l)}
 #sys{top:var(--t);right:var(--r)}#floors{top:calc(var(--t) + 45px);right:var(--r);grid-auto-flow:column}#floors button{min-width:50px;height:34px;font-size:18px;border-left:0;border-bottom:3px solid #35586a}#floors [aria-pressed=true]{border-color:var(--cy)}#floors button:has(small:not(:empty)){grid-auto-flow:column;gap:5px}.ic{width:36px}.city i{display:none!important}.money span{display:none}.money strong{font-size:30px}.money em{font-size:17px}.city i{width:48px}header{padding-right:14px}
 header{position:absolute;top:var(--t);left:var(--l)}#aim{position:absolute;left:var(--l);right:var(--r);bottom:calc(142px + env(safe-area-inset-bottom,0px))}#aCv{width:38px;height:35px}.ah{grid-template-columns:38px 1fr auto}
-#combo{left:0;right:0;top:calc(var(--t) + 82px);justify-items:center}.combo #msg{visibility:hidden}
-#msg{top:calc(var(--t) + 104px);left:16px;right:16px}
+#combo{left:0;right:0;top:calc(var(--t) + 82px);justify-items:center}.combo #msg,.combo #tuto{visibility:hidden}
+#msg,#tuto{top:calc(var(--t) + 92px);left:16px;right:16px}#client{right:var(--r);top:calc(var(--t) + 92px);z-index:2}
 #panel{left:0;right:0;bottom:0;height:min(58%,460px)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(orientation:landscape) and (max-width:700px){#floors{right:calc(var(--r) + 135px)}#floors button{min-width:40px}}
+@media(orientation:landscape) and (max-height:430px){#tuto{padding:3px 4px 5px 9px}#tuto p{font-size:12.5px;line-height:1.2;margin-top:1px}#tT{font-size:18px}#tOk{height:28px;margin-top:3px}dialog{padding:12px 16px}dialog h2{font-size:25px;margin-bottom:6px}dialog p{margin-bottom:8px}dialog .tal{padding:5px 10px;margin-bottom:5px;min-height:0}dialog .tal strong{font-size:20px}dialog .tal small{font-size:13px}}
+@media(orientation:portrait){#app:has(#client:not([hidden])) #tuto{right:76px}}
