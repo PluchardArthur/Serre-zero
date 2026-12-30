@@ -25,7 +25,7 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 - **Replanter** : remet dans chaque cuve vide la dernière plante qui y poussait.
 - **Fiche d'une plante** : sur ordinateur, les graines sont en barre au bas de l'écran ; un clic montre ce que la plante sert à créer (`drawFiche`), et « Me guider » suit l'espèce. Sur téléphone : appui long sur la graine.
 - **Cadeaux** : un tous les 5 % de lumière (`GIFTS`, `stepGift`).
-- **Fièvre** : récolter remplit une jauge ; pleine, tout pousse trois fois plus vite pendant 15 s.
+- **Floraison** : récolter remplit une jauge ; pleine, tout pousse trois fois plus vite pendant 15 s.
 - **Retour** : après une absence, une plante de la serre a muté.
 - **Temps de pousse** : chaque graine pousse plus lentement que la précédente (`grow0`, `growA`, `growB` dans `BAL`). Certaines sont exigeantes et ne poussent qu'à bonne lumière, bien entourées, au bord, pendant une météo… (`NEEDS`).
 - **Glitch** : une plante qui grésille est bloquée et contamine ses voisines de même espèce. Touche-la pour la soigner.

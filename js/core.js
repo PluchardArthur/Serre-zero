@@ -304,7 +304,7 @@ function boost(s, i) {
   return true;
 }
 
-/* ---------- Fièvre : les circuits remplissent une jauge ; pleine, tout pousse trois fois plus vite ---------- */
+/* ---------- Floraison : les circuits remplissent une jauge ; pleine, tout pousse trois fois plus vite ---------- */
 function heat(s, x) { if (s.frenzy > 0) return false; s.fev = Math.min(1, s.fev + x * (perk(s, 'kabuki') ? 2 : 1)); if (s.fev < 1 - 1e-9) return false; return fever(s); }
 function fever(s) { s.fev = 0; s.fevN++; s.frenzy = Math.max(s.frenzy, tal(s, 10) ? 25 : BAL.feverT); return true; }
 

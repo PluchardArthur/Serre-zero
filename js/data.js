@@ -20,7 +20,7 @@ const BAL = {
   seve: 1.35, racine: .15, halo: .12, eclair: 5, // Labo
   fly: 15, flyLm: .02, caps: 40, capsLm: .03, order: .8, orderVal: 1.2, // lucioles, capsules, quêtes
   gates: 1,                     // 1 : les mécaniques arrivent ville après ville (voir GATE)
-  fever: .012, feverT: 15,      // fièvre : part de jauge par maillon au-delà du deuxième, durée en secondes
+  fever: .012, feverT: 15,      // floraison : part de jauge par maillon au-delà du deuxième, durée en secondes
   off: .25, offTech: .4,        // hors ligne
 };
 const N = 6; // la terrasse fait 6 x 6 cases au maximum
@@ -262,7 +262,7 @@ const TALENTS = [
   ['Pépiniériste', 'Replanter la même espèce coûte bien moins cher', 'seve'], ['Architecte', 'Terrasse et étages coûtent quatre fois moins cher', 'terrasse'],
   ['Chercheur d’or', 'Variantes rares deux fois et demie plus fréquentes', 'mutation'], ['Quatre saisons', 'Toutes tes plantes sont toujours de saison', 'soleil'],
   // cartes rares : elles changent la façon de jouer
-  ['Cœur en fièvre', 'La fièvre se remplit deux fois plus vite et dure 25 s', 'luciole'], ['Monoculture', 'Chaque voisine de la même espèce : +20 %. Mais le mélange ne rapporte plus rien', 'engrais'],
+  ['Cœur en floraison', 'La floraison se remplit deux fois plus vite et dure 25 s', 'luciole'], ['Monoculture', 'Chaque voisine de la même espèce : +20 %. Mais le mélange ne rapporte plus rien', 'engrais'],
   ['Jardin clairsemé', 'Chaque cuve vide à côté d’une plante : +25 %', 'arrache'], ['Loterie', 'Une récolte sur vingt-cinq vaut quinze fois plus. Les autres valent 20 % de moins', 'eclair'],
   ['Grand circuit', 'Les circuits de 7 plantes ou plus valent moitié plus', 'bobine'], ['Contrebande', 'Les graines coûtent moitié moins cher, mais les améliorations moitié plus', 'cadeau'],
 ];
@@ -333,7 +333,7 @@ const RECIPES = [
   { id: 'averse', type: 'module', e: [4, 1, 1], m: 'arros', name: 'Grande averse', info: 'Les arroseurs arrosent deux rangées à la fois' },
   { id: 'semoir', type: 'module', e: [3, 1, 6], m: 'robot', name: 'Semoir', info: 'Le robot replante les cuves vides sur son passage' },
   { id: 'grelot', type: 'module', e: [7, 0, 2], m: 'chat', name: 'Grelot doré', info: 'La plante du chat repousse toujours en variante rare' },
-  { id: 'surcharge', type: 'module', e: [6, 5, 0], m: 'foudre', name: 'Surcharge', info: 'La décharge du condensateur lance aussi une fièvre' },
+  { id: 'surcharge', type: 'module', e: [6, 5, 0], m: 'foudre', name: 'Surcharge', info: 'La décharge du condensateur lance aussi une floraison' },
   { id: 'tropiques', type: 'module', e: [5, 2, 4], m: 'brume', name: 'Cœur tropical', info: 'Avec la jungle, toute la serre vaut 25 % de plus' },
   { id: 'orage', type: 'plante', e: [6, 6, 1] }, { id: 'horloge', type: 'plante', e: [7, 4, 1] }, { id: 'miroir', type: 'plante', e: [7, 7, 0] }, { id: 'aimant', type: 'plante', e: [3, 6, 7] },
   { id: 'alambic', type: 'plante', e: [8, 2, 1] }, { id: 'gel', type: 'plante', e: [9, 4, 4] }, { id: 'braisier', type: 'plante', e: [10, 5, 5] }, { id: 'soleil', type: 'plante', e: [11, 0, 0] },
@@ -375,7 +375,7 @@ const PERKS = {
   canal: ['Lanternes', 'La lumière des plantes agit 30 % plus fort', 'ampoule'],
   parc: ['Abeilles', 'Les naissances vont deux fois plus vite', 'fleur'],
   halles: ['Grand marché', 'Toutes les graines coûtent 30 % de moins', 'cadeau'],
-  kabuki: ['Nuit de fête', 'La jauge de fièvre se remplit deux fois plus vite', 'soleil'],
+  kabuki: ['Nuit de fête', 'La jauge de floraison se remplit deux fois plus vite', 'soleil'],
   port: ['Cargos', 'Toutes les 2 min 30, un cargo t’apporte 45 s de revenus', 'capsule'],
   yuki: ['Source chaude', 'Loin des bords de la serre, tout pousse 50 % plus vite', 'flocon'],
   colline: ['Pluie de pétales', 'Les variantes rares sont deux fois plus fréquentes', 'feuille'],
@@ -407,7 +407,7 @@ const TUTO = [
   { id: 'souvenir', t: 'Plante de la ville', d: 'Chaque ville a une espèce qui ne naît que chez elle. Pars sans elle, et elle ne reviendra qu’à sa saison. Cherche « Plantes des villes » dans l’Herbier', lu: 1, on: s => s.found.length > 0 && s.district > 0 },
   { id: 'secret', t: 'Naissances secrètes', d: 'Miroir, coin, glitch, plantes qu’on laisse mûrir… certaines espèces ont des exigences étranges, ou ne donnent qu’une énigme. Leurs fiches sont dans l’Herbier', lu: 1, on: s => s.found.length > 4 && s.district > 0 },
   { id: 'code', t: 'Sauvegarde', d: 'Ta partie s’enregistre seule sur ce téléphone. Dans les Paramètres, crée un code pour la mettre à l’abri', el: '#bSet', ev: 1, on: s => s.harv > 90 },
-  { id: 'fievre', long: 1, t: 'Fièvre', d: 'Chaque circuit remplit la jauge sous tes lumens. Pleine, elle déclenche la fièvre : tout pousse trois fois plus vite', el: '#fev', ok: s => s.fevN > 0, on: s => s.best >= 3 && s.harv > 30, r: 300 },
+  { id: 'fievre', long: 1, t: 'Floraison', d: 'Chaque circuit remplit la jauge sous tes lumens. Pleine, elle déclenche la floraison : tout pousse trois fois plus vite', el: '#fev', ok: s => s.fevN > 0, on: s => s.best >= 3 && s.harv > 30, r: 300 },
   { id: 'replanter', t: 'Replanter', d: 'Ce bouton remet d’un coup tes plantes là où elles étaient, ou remplit les cuves vides avec la graine choisie', el: '#bPlan', ev: 1, on: () => !document.getElementById('bPlan').hidden },
   { id: 'pollen', t: 'Croiser', d: 'Avec Croiser, touche une plante : tu sauras ce qui manque pour un croisement, ou tu le forceras avec des éléments', el: '[data-tool=croix]', ev: 1, on: s => s.found.length > 1 && elSum(s) >= 12 },
   { id: 'elem', t: 'Éléments', d: 'Tes circuits font tomber des éléments, différents selon les plantes. Garde-les : ils serviront au Labo dès la deuxième ville', el: '#pol', on: s => elSum(s) >= 2 },

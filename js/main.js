@@ -227,7 +227,7 @@ function refresh() {
   set($('rate'), r > .05 ? '+' + fmt(r) + '/s' : '');
   const L = lit(S); set($('dist'), DISTRICTS[S.district % DISTRICTS.length].name + (S.district >= DISTRICTS.length ? ' ' + (1 + S.district / DISTRICTS.length | 0) : '')); set($('pct'), Math.floor(L * 100) + ' %'); $('bar').style.width = L * 100 + '%';
   { const nx = DISTRICTS[(S.district + 1) % DISTRICTS.length].name, B = $('lum'); if ($('next').dataset.k !== nx) { $('next').dataset.k = nx; $('next').innerHTML = icon('train') + `<span>${nx}</span>`; } B.classList.toggle('plein', L >= 1); $('gift').hidden = S.pal >= STEPS; $('gift').style.left = Math.min(STEPS, S.pal + 1) / STEPS * 100 + '%'; }
-  { const hot = S.frenzy > 0, F = $('fev'); $('app').classList.toggle('fievre', hot); F.hidden = !hot && S.best < 3 && !S.fevN; F.classList.toggle('on', hot); F.querySelector('b').style.width = (hot ? Math.min(1, S.frenzy / BAL.feverT) : S.fev) * 100 + '%'; set(F.firstChild, hot ? `Fièvre x3 · ${Math.ceil(S.frenzy)} s` : 'Fièvre'); }
+  { const hot = S.frenzy > 0, F = $('fev'); $('app').classList.toggle('fievre', hot); const T = performance.now(); if (ui.fev !== undefined && S.fev > ui.fev + .001) ui.fevT = T + 4000; ui.fev = S.fev; F.hidden = !hot && !(T < ui.fevT); /* visible pendant la floraison, et un instant quand un circuit la remplit */ F.classList.toggle('on', hot); F.querySelector('b').style.width = (hot ? Math.min(1, S.frenzy / BAL.feverT) : S.fev) * 100 + '%'; set(F.firstChild, hot ? `Floraison x3 · ${Math.ceil(S.frenzy)} s` : 'Floraison'); }
   { // les boutons apparaissent quand ils servent
     const old = S.district > 0, h = holes(S, tool, R.guide ? R.guide.spot : -1).length; $('sea').hidden = !has(S, 'saison'); $('nCar').hidden = !old && !S.pats.length && S.tal < 0; document.querySelector('.menu[data-tab=herbier]').hidden = !old && S.seen < 3 && !S.found.length; document.querySelector('[data-tool=arrache]').hidden = !old && S.seen < 4; document.querySelector('[data-tool=croix]').hidden = !old && !S.found.length; $('bGift').hidden = !old && !S.caps && S.harv < 40; $('bPlan').hidden = !(S.harv > 10 && h > 1); }
   { const on = lvl(S, 'foudre') > 0, c = S.ch || 0, z = $('bZap'); z.hidden = !on; z.style.setProperty('--p', c * 100 + '%'); z.classList.toggle('pret', c >= 1); z.setAttribute('aria-label', `Condensateur, ${Math.floor(c * 100)} %`); const q = perkOf(S), B = $('perk'); if (B.dataset.k !== q[0]) { B.dataset.k = q[0]; B.innerHTML = icon(q[2]) + `<span>${q[0]}</span>`; B.setAttribute('aria-label', `Avantage de la ville : ${q[0]}`); } }
@@ -297,7 +297,7 @@ const today = () => { const d = new Date(); return [d.getFullYear(), String(d.ge
 const PRIZE = {
   deco: p => ({ name: DECOS[p.k], info: 'Nouvelle décoration, posée sur le rebord de ta serre', deco: p.k, col: '#ff8fd0' }), pollen: p => ({ name: `${plur(p.n, 'élément')}`, info: 'À garder pour le Labo, ou pour forcer un croisement', icon: 'fiole', col: '#ffd23f' }),
   lumens: p => ({ name: `${fmt(p.n)} lumens`, info: 'Le courant repart', icon: 'eclair', col: '#3df5ff' }), graine: () => ({ name: 'Trois graines rares', info: 'Tes trois prochaines récoltes repousseront en variante', icon: 'mutation', col: '#ffd84a' }),
-  frenesie: () => ({ name: 'Fièvre', info: 'Tout pousse trois fois plus vite pendant 40 s', icon: 'luciole', col: '#ffb340' }), mutante: () => ({ name: 'Graine mutante', info: 'À dépenser dans l’Atelier, rayon « Pour toujours »', icon: 'seve', col: '#ff4fa8' }),
+  frenesie: () => ({ name: 'Floraison', info: 'Tout pousse trois fois plus vite pendant 40 s', icon: 'luciole', col: '#ffb340' }), mutante: () => ({ name: 'Graine mutante', info: 'À dépenser dans l’Atelier, rayon « Pour toujours »', icon: 'seve', col: '#ff4fa8' }),
 };
 function gifts() {
   const D = S.day, g = dayPrize(S);
@@ -340,8 +340,8 @@ function drawOrder() {
   $('ordT').style.width = 100 * o.end / o.max + '%'; $('ordT').className = o.end < 30 ? 'hurry' : '';
 }
 function tell(s, c = '', ms = 3200) { warn = { s, c, t: performance.now() + ms }; refresh(); }
-const GIFT = { pollen: s => `+${2 + s.district} éléments`, capsule: () => 'une capsule', fievre: 'fièvre offerte', graine: () => 'ta prochaine récolte repoussera en variante rare', grand: () => 'deux capsules et trois éléments' };
-function feverOn(t = 'Fièvre') { Snd.fever(); buzz([30, 40, 30, 40, 90]); R.flash = Math.max(R.flash, calm ? 0 : .3); R.pulse = 1; for (let i = 0; i < N * N; i++) if (S.grid[i]) burst(i, i % 2 ? '#ff8a3a' : '#ffd23f', 4); tell(`${t}. Tout pousse trois fois plus vite pendant ${Math.round(S.frenzy)} s`, 'goal', 3000); }
+const GIFT = { pollen: s => `+${2 + s.district} éléments`, capsule: () => 'une capsule', fievre: 'floraison offerte', graine: () => 'ta prochaine récolte repoussera en variante rare', grand: () => 'deux capsules et trois éléments' };
+function feverOn(t = 'Floraison') { Snd.fever(); buzz([30, 40, 30, 40, 90]); R.flash = Math.max(R.flash, calm ? 0 : .3); R.pulse = 1; for (let i = 0; i < N * N; i++) if (S.grid[i]) burst(i, i % 2 ? '#ff8a3a' : '#ffd23f', 4); tell(`${t}. Tout pousse trois fois plus vite pendant ${Math.round(S.frenzy)} s`, 'goal', 3000); }
 function district() {
   if (lit(S) >= 1 && S.film !== S.district && !panel && !Reveal.on && !chain && !$('dlg').open && !document.hidden) { if (++filmWait > 7) { filmWait = 0; return cityFilm(); } } else filmWait = 0;
 const g = !Film.on && stepGift(S); if (!g) return; // un cadeau tous les 5 %
@@ -590,7 +590,7 @@ function orders(dt) {
 function catchFly() {
   tuto('luciole');
   R.fly = null; Snd.gold();
-  if (Math.random() < .5) { fever(S); if (tech(S, 'luciole')) S.frenzy = Math.max(S.frenzy, 25); feverOn('Luciole dorée : fièvre'); }
+  if (Math.random() < .5) { fever(S); if (tech(S, 'luciole')) S.frenzy = Math.max(S.frenzy, 25); feverOn('Luciole dorée : floraison'); }
   else { const g = flyPrize(S); tell(`Luciole dorée : +${fmt(g)} lumens`, 'goal'); }
 }
 function bind() {
