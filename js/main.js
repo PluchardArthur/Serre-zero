@@ -62,7 +62,7 @@ function savePanel() {
   inp.oninput = () => { ready = null; load.textContent = 'Reprendre'; };
   inp.onkeydown = e => { if (e.key === 'Enter') load.click(); };
   load.onclick = async () => {
-    if (ready) { S = ready.s; S.t = Date.now(); drones = []; hist = []; tool = seed = 0; stepLit = -1; sound(); if (ready.code) { mem(CODE, ready.code); mem(CODE + '-t', String(ready.t)); } save(true); refresh(); d.close(); tell('Partie reprise', 'goal'); if (ready.away) back(ready.away); return; }
+    if (ready) { S = ready.s; S.t = Date.now(); drones = []; hist = []; tool = 0; stepLit = -1; sound(); if (ready.code) { mem(CODE, ready.code); mem(CODE + '-t', String(ready.t)); } save(true); refresh(); d.close(); tell('Partie reprise', 'goal'); if (ready.away) back(ready.away); return; }
     const raw = inp.value.trim(), short = raw.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!raw) return inp.focus();
     let s = null, code = null, t = 0;
     if (short.length === 8 && raw.length < 14) {
@@ -75,7 +75,7 @@ function savePanel() {
     ready = { s, code, t, away: (Date.now() - s.t) / 1000 }; load.textContent = 'Oui, remplacer';
     say(`Partie trouvée : ${DISTRICTS[s.district % DISTRICTS.length].name}, ${fmt(s.lm)} lumens. Elle remplacera celle en cours.`);
   };
-  let sure = false; $$('#cReset').onclick = e => { if (!sure) { sure = true; e.target.textContent = 'Oui, effacer ma partie'; return; } wiped = true; S = newState(); drones = []; hist = []; tool = seed = 0; mem(CODE, null); mem(CODE + '-t', null); save(true); refresh(); d.close(); };
+  let sure = false; $$('#cReset').onclick = e => { if (!sure) { sure = true; e.target.textContent = 'Oui, effacer ma partie'; return; } wiped = true; S = newState(); drones = []; hist = []; tool = 0; mem(CODE, null); mem(CODE + '-t', null); save(true); refresh(); d.close(); };
 }
 
 /* ---------- Dock ---------- */
@@ -88,15 +88,15 @@ function build() {
   [...BASE, ...HYB].forEach(k => {
     const P = PLANTS[k], b = document.createElement('button'); b.className = 'seed'; b.style.setProperty('--c', P.col); b.innerHTML = '<canvas width="30" height="33"></canvas><span></span><small></small>';
     const c = b.firstChild.getContext('2d'), s = SPR[k][STAGES - 1][2]; c.drawImage(s.A, 0, -7);
-    b.onclick = () => { if (!unlocked(S, k)) { tell(`Prochaine graine à ${fmt(P.cost * .35)} lumens produits dans ce quartier. Tu en es à ${fmt(S.run)}`); return; } pick(k); tell(`${P.name} : ${P.info.toLowerCase()} · ${fmt(P.val)} lm toutes les ${P.time} s`); };
+    b.onclick = () => { if (!unlocked(S, k)) { tell(`Prochaine graine à ${fmt(P.cost * .35)} lumens produits dans ce quartier. Tu en es à ${fmt(S.run)}`); return; } tell(pick(k) ? `${P.name} : ${P.info.toLowerCase()} · ${fmt(P.val)} lm toutes les ${P.time} s` : `${P.name} désélectionné${/^(Lumiherbe|Fougère|Mousse|Morille|Liane|Orchidée|Courge|Fleur)/.test(P.name) ? 'e' : ''} : tu récoltes sans planter`, '', 2600); };
     G.append(b); ui.seeds[k] = b;
   });
-  for (const t in TOOLS) { const b = document.createElement('button'); b.className = 'tool'; b.dataset.tool = t; b.style.setProperty('--c', TOOLS[t][1]); b.innerHTML = `${icon(t)}<span>${TOOLS[t][0]}</span>`; b.onclick = () => { if (tool === t) { pick(seed); tell(`${TOOLS[t][0]} désactivé : tu peux récolter et planter`, '', 2200); return; } pick(t); tell(TIP[t] + `. Retouche ${TOOLS[t][0]} pour revenir à la récolte`, '', 5000); }; $('tools').insertBefore(b, $('bPause')); }
+  for (const t in TOOLS) { const b = document.createElement('button'); b.className = 'tool'; b.dataset.tool = t; b.style.setProperty('--c', TOOLS[t][1]); b.innerHTML = `${icon(t)}<span>${TOOLS[t][0]}</span>`; b.onclick = () => { if (pick(t)) tell(TIP[t] + `. Retouche ${TOOLS[t][0]} pour le désélectionner`, '', 5000); else tell(`${TOOLS[t][0]} désélectionné : tu peux récolter`, '', 2200); }; $('tools').insertBefore(b, $('bPause')); }
   $('bPause').onclick = () => { S.pause = !S.pause; Snd.tone(S.pause ? 500 : 330, .2, .06, 'triangle', S.pause ? 250 : 660); tell(S.pause ? 'Drones en pause : ils ne récoltent plus, même hors ligne' : 'Les drones reprennent le travail', '', 2800); save(); };
   // herbier : une fiche par hybride, avec un seul parent dévoilé tant qu'il n'est pas trouvé
   const icn = (k, w, h) => { const c = mk(w, h); c.getContext('2d').drawImage(SPR[k][STAGES - 1][2].A, (w - PW) / 2, h - OY - 2); return c; };
   [...HYB, ...BASE].forEach(k => {
-    const d = document.createElement('button'); d.className = 'hs'; d.style.setProperty('--c', PLANTS[k].col); d.append(icn(k, 30, 30)); d.setAttribute('aria-label', 'Fiche espèce'); d.onclick = () => { card = k; Snd.tick(); refresh(); }; $('hGrid').append(d); ui.herb[k] = d; if (isBase(k)) return;
+    const d = document.createElement('button'); d.className = 'hs'; d.style.setProperty('--c', PLANTS[k].col); d.append(icn(k, 30, 30)); d.setAttribute('aria-label', 'Fiche espèce'); d.onclick = () => { card = card === k ? -2 : k; Snd.tick(); refresh(); }; $('hGrid').append(d); ui.herb[k] = d; if (isBase(k)) return;
     const s = icn(k, 26, 26); s.style.setProperty('--c', PLANTS[k].col); $('coll').append(s); ui.coll[k] = s;
   });
   $('aim').onclick = () => { card = aimOf(S); openPanel(panel === 'herbier' ? null : 'herbier'); }; $('born').onclick = () => Reveal.tap();
@@ -109,7 +109,7 @@ function build() {
   $('sGo').onclick = askSurge;
   for (const k in LAB) ui.labs[k] = row(L, k, LAB[k], () => { if (buyLab(S, k)) { Snd.buy(); refresh(true); save(true); } else Snd.no(); });
   document.querySelectorAll('.menu').forEach(b => b.onclick = () => openPanel(panel === b.dataset.tab ? null : b.dataset.tab));
-  document.querySelectorAll('nav [data-tab]').forEach(b => b.onclick = () => openPanel(b.dataset.tab));
+  document.querySelectorAll('nav [data-tab]').forEach(b => b.onclick = () => openPanel(panel === b.dataset.tab ? null : b.dataset.tab));
   $('bClose').innerHTML = icon('arrache'); $('bClose').onclick = () => openPanel(null);
   if (document.fullscreenEnabled) { const f = $('bFull'); f.hidden = false; f.innerHTML = icon('plein'); f.onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (matchMedia('(pointer:coarse)').matches && screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } } catch (e) { } }; }
   $('bSnd').onclick = () => { // musique et sons, puis sons seuls, puis silence
@@ -127,8 +127,9 @@ function openPanel(k) {
   if (k) document.querySelectorAll('nav [data-tab]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.tab === k); $(b.dataset.tab).hidden = b.dataset.tab !== k; });
   refresh();
 }
-let seed = 0; // dernière graine choisie, rendue quand on quitte un outil
-function pick(t) { if (typeof t === 'number') seed = t; tool = t; mark = -1; Snd.tick(); refresh(true); }
+// Un appui sélectionne, un second désélectionne. Rien de sélectionné (null) : on récolte et on accélère, sans planter.
+// Rend vrai si l'élément vient d'être sélectionné.
+function pick(t) { tool = tool === t ? null : t; mark = -1; Snd.tick(); refresh(true); return tool !== null; }
 const set = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 function refresh() {
   set($('lm'), fmt(S.lm));
@@ -171,14 +172,16 @@ function drawAim() {
     for (const q of HYB) ui.coll[q].className = S.found.includes(q) ? 'got' : q === k ? 'now' : '';
   }
   if (panel !== 'herbier') return;
-  if (card < 0) card = k >= 0 ? k : HYB[0]; const ok = unlocked(S, card), base = isBase(card), P = PLANTS[card], ct = base ? null : track(S, card, BR), ck = [card, ok, k, ct && stepsHtml(ct), S.xp[card], S.vars[card], collBonus(S)].join();
+  if (card === -1) card = k >= 0 ? k : HYB[0];
+  const none = card < 0; if (none) { for (const q of [...HYB, ...BASE]) ui.herb[q].setAttribute('aria-pressed', false); if (cardKey !== 'rien') { cardKey = 'rien'; $('hCard').innerHTML = `<p class="co">Bonus de collection\u00a0: <b>+${Math.round((collBonus(S) - 1) * 100)} %</b></p><p>Touche une plante pour voir sa fiche.</p>`; } return; }
+  const ok = unlocked(S, card), base = isBase(card), P = PLANTS[card], ct = base ? null : track(S, card, BR), ck = [card, ok, k, S.aim, ct && stepsHtml(ct), S.xp[card], S.vars[card], collBonus(S)].join();
   for (const q of [...HYB, ...BASE]) { const e = ui.herb[q], l = mastery(S, q); e.classList.toggle('got', unlocked(S, q)); e.style.setProperty('--m', l ? MASTERY[l - 1][1] : 'transparent'); e.setAttribute('aria-pressed', q === card); e.classList.toggle('now', q === k); }
   if (ck === cardKey) return; cardKey = ck;
   $('hCard').style.setProperty('--c', P.col); const ml = mastery(S, card), xp = S.xp[card] || 0, nx = ml < 3 ? mastNeed(card, ml) : 0, vr = S.vars[card] || [0, 0, 0], step = MILES.find(([n]) => S.found.length < n);
   $('hCard').innerHTML = `<p class="co">Bonus de collection\u00a0: <b>+${Math.round((collBonus(S) - 1) * 100)} %</b>${step ? `, grand palier à ${step[0]} espèces` : ''}</p><h3>${ok ? P.name : base ? 'Graine à débloquer' : 'Espèce à créer'}</h3><p class="pw">${P.info}</p>`
     + (ok ? `<p>${ml ? `Maîtrise ${MASTERY[ml - 1][0].toLowerCase()}\u00a0: gains x${String(MASTERY[ml - 1][2]).replace('.', ',')}. ` : ''}${ml < 3 ? `${MASTERY[ml][0]} à ${nx} récoltes (${xp})` : `${xp} récoltes`}</p><i class="mb"><b style="width:${ml < 3 ? xp / nx * 100 : 100}%;background:${MASTERY[Math.min(2, ml)][1]}"></b></i><div class="va">${VARIANTS.map((v, i) => `<span class="${vr[i] ? 'ok' : ''}" style="--v:${v[1]}">${v[0][0].toUpperCase() + v[0].slice(1)}${vr[i] ? ' ' + vr[i] : ''}</span>`).join('')}</div>` : '')
     + (base ? '' : `<p>${P.from.map(p => unlocked(S, p) ? PLANTS[p].name : 'Graine à débloquer').join(' + ')}</p><div class="st">${stepsHtml(ct)}</div><p class="ti">${ok ? `Pour en refaire naître une\u00a0: ${P.pol} pollens avec Croiser.` : `Naît en ${BREED} s quand tout est coché, ou tout de suite contre ${P.pol} pollens avec Croiser.`}</p>`);
-  if (!ok && !base) { const b = document.createElement('button'); b.className = 'fol'; b.textContent = k === card ? 'Objectif suivi' : 'Suivre cette espèce'; b.disabled = k === card; b.onclick = () => { S.aim = card; Snd.buy(); save(); refresh(); }; $('hCard').append(b); }
+  if (!ok && !base) { const b = document.createElement('button'); b.className = 'fol'; const on = S.aim === card; b.textContent = on ? 'Ne plus suivre' : 'Suivre cette espèce'; b.setAttribute('aria-pressed', on); b.onclick = () => { S.aim = on ? -1 : card; Snd.tick(); save(); refresh(); }; $('hCard').append(b); }
 }
 // Défi du jour, capsules et décorations
 const plur = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
@@ -249,7 +252,7 @@ let surgeT = 0;
 function playSurge(dt) { // montée douce, noir, puis le nouveau quartier apparaît
   const a = surgeT; surgeT += dt;
   if (surgeT < 2.4) R.flash = Math.pow(surgeT / 2.4, 3);
-  else if (a < 2.4) { R.flash = 0; R.dark = 1; surge(S); drones = []; tool = seed = 0; hist = []; for (const k in BR) delete BR[k]; surging = false; save(true); surging = true; openPanel('labo'); stepLit = 0; }
+  else if (a < 2.4) { R.flash = 0; R.dark = 1; surge(S); drones = []; tool = 0; hist = []; for (const k in BR) delete BR[k]; surging = false; save(true); surging = true; openPanel('labo'); stepLit = 0; }
   else { R.dark = Math.max(0, 1 - (surgeT - 3) / 1.8); if (surgeT > 4.8) { surging = false; R.dark = 0; tell(`Nouveau quartier : ${DISTRICTS[S.district % DISTRICTS.length].name}. Dépense tes graines mutantes au Labo`, 'goal', 6000); } }
 }
 
@@ -273,7 +276,8 @@ function touch(i, first) {
   if (tool === 'croix') { if (first) crossTap(i); return; }
   if (tool === 'arrache') { if (p) { const b = pull(S, i); floatText(i, '+' + fmt(b).replace(' ', ''), '#ff9fce'); burst(i, '#ff7a9a', 8); Snd.tone(300, .15, .06, 'triangle', 120); } return; }
   if (!p) {
-    if (typeof tool !== 'number') return; if (plant(S, i, tool)) { Snd.plant(); wave(i, PLANTS[tool].col); burst(i, PLANTS[tool].col, 5); }
+    if (typeof tool !== 'number') { if (first) tell('Choisis une graine pour planter ici', '', 1800); return; }
+    if (plant(S, i, tool)) { Snd.plant(); wave(i, PLANTS[tool].col); burst(i, PLANTS[tool].col, 5); }
     else if (first) { tell(`Il manque ${fmt(Math.ceil(seedCost(S, tool) - S.lm))} lumens pour ${PLANTS[tool].name}`, 'warn', 1800); Snd.no(); }
   } else if (p.g >= 1) return;
   else if (first) { boost(S, i); burst(i, PLANTS[p.k].col, 3); Snd.tick(); info(i); }
@@ -314,7 +318,7 @@ function fireChain() {
   goals();
 }
 function crossTap(i) {
-  if (!S.grid[i]) { mark = -1; return; }
+  if (!S.grid[i] || mark === i) { mark = -1; warn = null; return; } // retoucher la plante choisie l'abandonne
   const r = pollinate(S, BR, i); mark = i; if (r.why) { Snd.tick(); return tell(r.why, '', 6000); } mark = -1; born(r);
 }
 const HOW = {
@@ -346,13 +350,13 @@ function catchFly() {
 }
 function bind() {
   const v = $('view'), pos = e => { const b = v.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }, low = p => p.map(a => a * R.dpr / R.sc);
-  v.addEventListener('pointerdown', e => { Snd.wake(); const p = pos(e), q = low(p); R.ptr = q; try { v.setPointerCapture(e.pointerId); } catch (x) { } if (R.fly && Math.hypot(q[0] - R.fly.x, q[1] - R.fly.y) < 14) return catchFly(); drag = cellAt(...p); if (!surging && drag >= 0 && typeof tool === 'number' && isOpen(S, drag) && pickable(S, drag)) { chain = [drag]; full = false; hideCombo(); drones.hold = chain; Snd.link(0); wave(drag, PLANTS[S.grid[drag].k].col); } else touch(drag, true); refresh(); });
+  v.addEventListener('pointerdown', e => { Snd.wake(); const p = pos(e), q = low(p); R.ptr = q; try { v.setPointerCapture(e.pointerId); } catch (x) { } if (R.fly && Math.hypot(q[0] - R.fly.x, q[1] - R.fly.y) < 14) return catchFly(); drag = cellAt(...p); if (!surging && drag >= 0 && (tool === null || typeof tool === 'number') && isOpen(S, drag) && pickable(S, drag)) { chain = [drag]; full = false; hideCombo(); drones.hold = chain; Snd.link(0); wave(drag, PLANTS[S.grid[drag].k].col); } else touch(drag, true); refresh(); });
   v.addEventListener('pointermove', e => { const p = pos(e); R.ptr = low(p); if (!e.buttons) return; const i = cellAt(...p); if (chain) { // seul le coeur de la case accroche, pour pouvoir passer en diagonale
     for (const ev of e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]) { const o = pos(ev), j = cellAt(...o); if (j < 0) continue; const [cx, cy] = cellXY(j), [lx, ly] = low(o); if (Math.abs(lx - cx) < 11 && Math.abs(ly - (cy - 7)) < 10) linkChain(j); } return; }
     if (i !== drag) { drag = i; touch(i, false); } });
   const end = e => { if (chain) { if (e.type === 'pointerup') fireChain(); else if (e.type === 'pointercancel') { chain = null; full = false; drones.hold = null; hideCombo(); } else return; } if (e.type !== 'pointerup' || e.pointerType !== 'mouse') R.ptr = null; drag = -1; };
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) v.addEventListener(t, end);
-  addEventListener('keydown', e => { if ($('dlg').open || e.ctrlKey || e.metaKey) return; const n = +e.key; if (n >= 1 && n <= 9 && S.seen >= n) pick(BASE[n - 1]); else if (e.key === 'x') pick(tool === 'arrache' ? seed : 'arrache'); else if (e.key === 'c') pick(tool === 'croix' ? seed : 'croix'); else if (e.key === 'p' && droneCount(S)) $('bPause').click(); else if (e.key === 'Escape') openPanel(null); });
+  addEventListener('keydown', e => { if ($('dlg').open || e.ctrlKey || e.metaKey) return; const n = +e.key; if (n >= 1 && n <= 9 && S.seen >= n) pick(BASE[n - 1]); else if (e.key === 'x') pick('arrache'); else if (e.key === 'c') pick('croix'); else if (e.key === 'p' && droneCount(S)) $('bPause').click(); else if (e.key === 'Escape') openPanel(null); });
   addEventListener('visibilitychange', () => { if (document.hidden) save(true); }); addEventListener('pagehide', () => save(true));
 }
 
