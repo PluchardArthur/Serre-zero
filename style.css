@@ -80,6 +80,15 @@ dialog label{display:block;font-weight:600;margin-top:16px}dialog .in{flex-wrap:
 #cMsg{min-height:1.4em;margin:10px 0 0;font-size:14px;color:#ffe9a8}#cMsg.bad{color:#ff9fce}dialog .end{margin-top:20px;justify-content:space-between}dialog button:disabled{opacity:.6}
 dialog textarea{width:100%;height:76px;background:var(--bg);color:var(--ink);border:1px solid var(--line);font:16px/1.3 monospace;padding:8px;resize:none}
 
+/* combo de circuit */
+#combo{position:absolute;z-index:1;pointer-events:none;display:grid;justify-items:start;font-family:var(--px);line-height:.9;transform:rotate(-5deg);color:var(--k);white-space:nowrap}
+#combo b{font-weight:400;font-size:calc(68px*var(--z));text-shadow:3px 3px 0 #04101a,-2px -2px 0 #04101a,2px -2px 0 #04101a,-2px 2px 0 #04101a,0 0 22px var(--k)}
+#combo span,#combo em{font-style:normal;background:#040a12e0;padding:3px 8px 2px}#combo span{font-size:20px;color:#e6f7f7}#combo em{font-size:27px;margin-top:3px}
+#combo.hit b{animation:hit .16s steps(4)}#combo.full b{animation:shake .24s steps(6)}#combo.end{animation:out 1.5s forwards}#combo.end em{animation:hit .2s steps(4)}
+@keyframes hit{0%{transform:scale(1.5)}100%{transform:none}}
+@keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-4px)}}
+@keyframes out{0%,65%{opacity:1}100%{opacity:0;translate:0 -14px}}
+
 /* PAYSAGE, mode principal : la ville occupe tout l'écran, les commandes sont sur une colonne à droite */
 @media(orientation:landscape){
 #dock{top:var(--t);right:var(--r);bottom:var(--b);width:132px;display:grid;grid-template-rows:36px minmax(0,1fr) 86px;gap:5px;max-height:520px}
@@ -87,10 +96,12 @@ dialog textarea{width:100%;height:76px;background:var(--bg);color:var(--ink);bor
 .menu{font-size:18px;height:36px}.tool{gap:0}.tool svg{width:15px;height:15px}.menu .dot{position:absolute;margin:0;top:4px;right:4px}.menu{position:relative}
 .seed span{display:none}
 #sys{left:var(--l);bottom:var(--b)}
+#combo{left:calc(var(--l) + 6px);top:41%}
 #msg{top:var(--t);left:calc(var(--l) + 236px);right:calc(var(--r) + 144px)}
 #panel{top:0;right:0;bottom:0;width:min(350px,50vw);padding-right:env(safe-area-inset-right,0px)}
 }
 @media(orientation:landscape) and (min-height:600px){
+#combo{left:calc(var(--l) + 28px);top:34%;zoom:1.35}
 #dock{width:184px;max-height:600px;grid-template-rows:40px minmax(0,1fr) 112px}#strip{grid-auto-rows:minmax(92px,1fr)}.menu{height:40px}.tool svg{width:20px;height:20px}.seed span{display:block}.seed canvas{height:calc(100% - 34px)}.menu{font-size:21px}#msg{font-size:17px}.money strong{font-size:40px}.city i{width:110px}#panel{width:370px}.tab{gap:8px;padding:12px}
 }
 /* PORTRAIT : graines en bas sur une rangée, panneau qui monte du bas */
@@ -102,6 +113,7 @@ dialog textarea{width:100%;height:76px;background:var(--bg);color:var(--ink);bor
 .tool,.menu{background:var(--pan2)}#tools{display:grid;grid-template-columns:1fr 1fr;gap:4px}.tool{gap:0}.tool svg{width:15px;height:15px}
 #menus{order:3;grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-left:var(--l)}
 #sys{top:var(--t);right:var(--r)}.ic{width:40px}.money span{display:none}.money strong{font-size:30px}.money em{font-size:17px}.city i{width:48px}header{padding-right:14px}
+#combo{left:0;right:0;top:calc(var(--t) + 116px);justify-items:center}.combo #msg{visibility:hidden}
 #msg{top:calc(var(--t) + 118px);left:16px;right:16px}
 #panel{left:0;right:0;bottom:0;height:min(58%,460px)}
 }

@@ -217,19 +217,29 @@ function info(i) {
 let chain = null, mark = -1;
 function linkChain(i) {
   const n = chain.length; if (i < 0 || i === chain[n - 1]) return;
-  if (n > 1 && i === chain[n - 2]) { chain.pop(); Snd.link(chain.length - 1); return showChain(); }
+  if (n > 1 && i === chain[n - 2]) { chain.pop(); full = false; Snd.link(chain.length - 1); return showChain(); }
   if (chain.includes(i) || !linkable(S, chain[n - 1], i) || !pickable(S, i)) return;
-  if (n >= chainMax(S)) return tell(`Circuit plein : ${n} plantes. Allonge-le avec la Bobine dans l’Atelier`, 'warn', 1500);
-  chain.push(i); Snd.link(n); wave(i, PLANTS[S.grid[i].k].col); showChain();
+  if (n >= chainMax(S)) { if (!full) { full = true; Snd.no(); showChain(); } return; }
+  chain.push(i); Snd.link(n); wave(i, PLANTS[S.grid[i].k].col); showChain(); floatText(i, mulText(chainMult(S, chain)), '#ffffff');
 }
 const mulText = m => 'x' + m.toFixed(2).replace(/0$/, '').replace('.', ',');
-function showChain() { if (chain.length > 1) tell(`Circuit de ${chain.length} : ${mulText(chainMult(S, chain))}`, 'goal', 60000); }
+// Compteur de combo : multiplicateur, longueur et gain annoncé, mis à jour à chaque plante reliée.
+let full = false, comboT = 0;
+function combo(m, line, gain, end) {
+  const el = $('combo'), [b, s, e] = el.children; clearTimeout(comboT);
+  set(b, mulText(m)); set(s, line); set(e, gain); el.hidden = false; $('app').classList.add('combo');
+  el.style.setProperty('--k', m >= 2.99 ? '#ffffff' : m >= 2.19 ? '#ff4fa8' : m >= 1.59 ? '#ffd23f' : '#3df5ff'); // plus ça monte, plus ça chauffe
+  el.style.setProperty('--z', Math.min(1.35, .85 + m * .14)); el.className = ''; void el.offsetWidth; el.className = end ? 'end' : full ? 'full' : 'hit';
+  if (end) comboT = setTimeout(hideCombo, 1500);
+}
+function hideCombo() { clearTimeout(comboT); $('combo').hidden = true; $('app').classList.remove('combo'); }
+function showChain() { if (chain.length < 2) return hideCombo(); combo(chainMult(S, chain), full ? `${chain.length} plantes, maximum` : `${chain.length} plantes`, '+' + fmt(chainValue(S, chain))); }
 function fireChain() {
-  const c = chain.filter(i => pickable(S, i)); chain = null; drones.hold = null; if (warn && warn.t > performance.now() + 9000) warn = null;
-  if (!c.length) return;
+  const c = chain.filter(i => pickable(S, i)); chain = null; full = false; drones.hold = null;
+  if (!c.length) return hideCombo();
   const cut = c.findIndex((i, n) => n && !linkable(S, c[n - 1], i)), list = cut > 0 ? c.slice(0, cut) : c, q = harvestChain(S, list);
   q.res.forEach(({ i, r }, n) => { const p = S.grid[i], k = p.k; if (n >= list.length) arc(list[list.length - 1], i); setTimeout(() => { if (S.grid[i] === p) { popHarvest(i, k, r, false); Snd.link(n); } }, n * 55); });
-  if (list.length > 1) tell(`Circuit de ${list.length}, ${mulText(q.m)} : +${fmt(q.total)} lumens${q.pol ? ` et ${q.pol} pollen${q.pol > 1 ? 's' : ''}` : ''}`, 'goal', 2200);
+  if (list.length > 1) combo(q.m, q.pol ? `+${q.pol} pollen${q.pol > 1 ? 's' : ''}` : `${list.length} plantes`, '+' + fmt(q.total), true);
   else if (q.pol) tell(`+${q.pol} pollen`, 'goal', 1500);
   goals();
 }
@@ -266,11 +276,11 @@ function catchFly() {
 }
 function bind() {
   const v = $('view'), pos = e => { const b = v.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }, low = p => p.map(a => a * R.dpr / R.sc);
-  v.addEventListener('pointerdown', e => { Snd.wake(); const p = pos(e), q = low(p); R.ptr = q; try { v.setPointerCapture(e.pointerId); } catch (x) { } if (R.fly && Math.hypot(q[0] - R.fly.x, q[1] - R.fly.y) < 14) return catchFly(); drag = cellAt(...p); if (!surging && drag >= 0 && typeof tool === 'number' && isOpen(S, drag) && pickable(S, drag)) { chain = [drag]; drones.hold = chain; Snd.link(0); wave(drag, PLANTS[S.grid[drag].k].col); } else touch(drag, true); refresh(); });
+  v.addEventListener('pointerdown', e => { Snd.wake(); const p = pos(e), q = low(p); R.ptr = q; try { v.setPointerCapture(e.pointerId); } catch (x) { } if (R.fly && Math.hypot(q[0] - R.fly.x, q[1] - R.fly.y) < 14) return catchFly(); drag = cellAt(...p); if (!surging && drag >= 0 && typeof tool === 'number' && isOpen(S, drag) && pickable(S, drag)) { chain = [drag]; full = false; hideCombo(); drones.hold = chain; Snd.link(0); wave(drag, PLANTS[S.grid[drag].k].col); } else touch(drag, true); refresh(); });
   v.addEventListener('pointermove', e => { const p = pos(e); R.ptr = low(p); if (!e.buttons) return; const i = cellAt(...p); if (chain) { // seul le coeur de la case accroche, pour pouvoir passer en diagonale
     for (const ev of e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]) { const o = pos(ev), j = cellAt(...o); if (j < 0) continue; const [cx, cy] = cellXY(j), [lx, ly] = low(o); if (Math.abs(lx - cx) < 9 && Math.abs(ly - (cy - 4)) < 8) linkChain(j); } return; }
     if (i !== drag) { drag = i; touch(i, false); } });
-  const end = e => { if (chain) { if (e.type === 'pointerup') fireChain(); else if (e.type === 'pointercancel') { chain = null; drones.hold = null; warn = null; } else return; } if (e.type !== 'pointerup' || e.pointerType !== 'mouse') R.ptr = null; drag = -1; };
+  const end = e => { if (chain) { if (e.type === 'pointerup') fireChain(); else if (e.type === 'pointercancel') { chain = null; full = false; drones.hold = null; hideCombo(); } else return; } if (e.type !== 'pointerup' || e.pointerType !== 'mouse') R.ptr = null; drag = -1; };
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) v.addEventListener(t, end);
   addEventListener('keydown', e => { if ($('dlg').open || e.ctrlKey || e.metaKey) return; const n = +e.key; if (n >= 1 && n <= 9 && S.seen >= n) pick(BASE[n - 1]); else if (e.key === 'x') pick('arrache'); else if (e.key === 'c') pick('croix'); else if (e.key === 'Escape') openPanel(null); });
   addEventListener('visibilitychange', () => { if (document.hidden) save(true); }); addEventListener('pagehide', () => save(true));

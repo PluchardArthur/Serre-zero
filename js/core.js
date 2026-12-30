@@ -121,9 +121,15 @@ function chainMult(s, c) {
   if (tech(s, 'prisme') && new Set(c.map(i => s.grid[i].k)).size >= 4) m += .4;
   return m + (c.length > 1 && s.grid[c[0]].k === 6 ? .2 : 0);
 }
-function harvestChain(s, chain, rnd = Math.random) {
-  const m = chainMult(s, chain), kinds = new Set(chain.map(i => s.grid[i].k)), list = [...chain];
+// Plantes réellement récoltées : la chaîne, plus les voisines mûres des orchidées-orage.
+function chainList(s, chain) {
+  const list = [...chain];
   for (const i of chain) if (s.grid[i].k === 11) for (const [j, d] of NEAR[i]) if (d === 1 && pickable(s, j) && !list.includes(j)) list.push(j);
+  return list;
+}
+const chainValue = (s, chain) => chainList(s, chain).reduce((a, i) => a + valueAt(s, i), 0) * chainMult(s, chain); // gain annoncé, hors mutations
+function harvestChain(s, chain, rnd = Math.random) {
+  const m = chainMult(s, chain), kinds = new Set(chain.map(i => s.grid[i].k)), list = chainList(s, chain);
   let pol = chain.length < 3 ? 0 : Math.max(1, Math.floor(chain.length / 4)) + (kinds.size >= 4 ? 1 : 0);
   const res = list.map(i => { const k = s.grid[i].k; if (k === 12 || (k === 18 && list.length > 1)) pol++; const r = harvest(s, i, rnd, m, true); return r && { i, r }; }).filter(Boolean);
   pol = addPollen(s, pol); s.best = Math.max(s.best, chain.length);
