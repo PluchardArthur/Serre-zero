@@ -163,11 +163,11 @@ function refresh() {
 // Objectif permanent : l'espèce visée en ombre chinoise, ses étapes cochées en direct, et toute la collection.
 const stepsHtml = t => t.steps.map(o => `<span class="${o.ok ? 'ok' : ''}">${o.t}</span>`).join('');
 function drawAim() {
-  const k = aimOf(S), n = S.found.length, t = k >= 0 ? track(S, k, BR) : null, live = t && t.grow > 0, key = k + '|' + n + '|' + (t ? stepsHtml(t) : '') + live;
+  const k = aimOf(S), n = S.found.length, t = k >= 0 ? track(S, k, BR) : null, live = t && t.grow > 0, key = k + '|' + S.aim + '|' + !!S.ord + '|' + n + '|' + (t ? stepsHtml(t) : '') + live;
   $('aBar').style.width = (t ? live ? t.grow * 100 : t.done / t.steps.length * 100 : 100) + '%'; $('aim').classList.toggle('live', !!live);
   if (key !== aimKey) {
     aimKey = key; const c = $('aCv').getContext('2d'); c.clearRect(0, 0, 30, 28); if (k >= 0) c.drawImage(SPR[k][STAGES - 1][2].A, 0, 28 - OY - 1);
-    $('aim').style.setProperty('--c', k >= 0 ? PLANTS[k].col : '#ffd23f'); set($('aLab'), S.ord && S.ord.type === 'espece' && !S.ord.need[0].d ? 'Espèce demandée' : 'Prochaine espèce'); set($('aName'), k < 0 ? 'Collection complète' : live ? 'Naissance en cours' : t.done === t.steps.length ? 'Tout est réuni' : PLANTS[k].from.map(p => unlocked(S, p) ? PLANTS[p].name.split(/[- ]/)[0] : '?').join(' + '));
+    $('aim').style.setProperty('--c', k >= 0 ? PLANTS[k].col : '#ffd23f'); $('aim').classList.toggle('pin', k >= 0 && k === S.aim); set($('aLab'), k >= 0 && k === S.aim ? 'Espèce suivie' : S.ord && S.ord.type === 'espece' && !S.ord.need[0].d ? 'Espèce demandée' : 'Prochaine espèce'); set($('aName'), k < 0 ? 'Collection complète' : live ? 'Naissance en cours' : t.done === t.steps.length ? 'Tout est réuni' : PLANTS[k].from.map(p => unlocked(S, p) ? PLANTS[p].name.split(/[- ]/)[0] : '?').join(' + '));
     set($('aN'), `${n}/${HYB.length}`); $('aSteps').innerHTML = t ? stepsHtml({ steps: [...t.steps].sort((a, b) => a.ok - b.ok) }) : '';
     for (const q of HYB) ui.coll[q].className = S.found.includes(q) ? 'got' : q === k ? 'now' : '';
   }
@@ -181,7 +181,7 @@ function drawAim() {
   $('hCard').innerHTML = `<p class="co">Bonus de collection\u00a0: <b>+${Math.round((collBonus(S) - 1) * 100)} %</b>${step ? `, grand palier à ${step[0]} espèces` : ''}</p><h3>${ok ? P.name : base ? 'Graine à débloquer' : 'Espèce à créer'}</h3><p class="pw">${P.info}</p>`
     + (ok ? `<p>${ml ? `Maîtrise ${MASTERY[ml - 1][0].toLowerCase()}\u00a0: gains x${String(MASTERY[ml - 1][2]).replace('.', ',')}. ` : ''}${ml < 3 ? `${MASTERY[ml][0]} à ${nx} récoltes (${xp})` : `${xp} récoltes`}</p><i class="mb"><b style="width:${ml < 3 ? xp / nx * 100 : 100}%;background:${MASTERY[Math.min(2, ml)][1]}"></b></i><div class="va">${VARIANTS.map((v, i) => `<span class="${vr[i] ? 'ok' : ''}" style="--v:${v[1]}">${v[0][0].toUpperCase() + v[0].slice(1)}${vr[i] ? ' ' + vr[i] : ''}</span>`).join('')}</div>` : '')
     + (base ? '' : `<p>${P.from.map(p => unlocked(S, p) ? PLANTS[p].name : 'Graine à débloquer').join(' + ')}</p><div class="st">${stepsHtml(ct)}</div><p class="ti">${ok ? `Pour en refaire naître une\u00a0: ${P.pol} pollens avec Croiser.` : `Naît en ${BREED} s quand tout est coché, ou tout de suite contre ${P.pol} pollens avec Croiser.`}</p>`);
-  if (!ok && !base) { const b = document.createElement('button'); b.className = 'fol'; const on = S.aim === card; b.textContent = on ? 'Ne plus suivre' : 'Suivre cette espèce'; b.setAttribute('aria-pressed', on); b.onclick = () => { S.aim = on ? -1 : card; Snd.tick(); save(); refresh(); }; $('hCard').append(b); }
+  if (!ok && !base) { const b = document.createElement('button'); b.className = 'fol'; const on = S.aim === card; b.textContent = on ? 'Ne plus suivre' : 'Suivre cette espèce'; b.setAttribute('aria-pressed', on); b.onclick = () => { S.aim = on ? -1 : card; Snd.tick(); save(); tell(on ? 'Tu ne suis plus cette espèce' : `Espèce suivie : ${P.from.map(p => unlocked(S, p) ? PLANTS[p].name : '?').join(' + ')}`, 'goal', 2600); }; $('hCard').append(b); }
 }
 // Défi du jour, capsules et décorations
 const plur = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;

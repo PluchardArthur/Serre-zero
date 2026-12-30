@@ -219,10 +219,10 @@ function pollinate(s, br, i) {
   return birth(s, k, i, j);
 }
 
-// Espèce visée : celle de la quête, sinon celle choisie par le joueur, sinon la plus accessible.
+// Espèce visée : celle que le joueur suit passe toujours devant, puis celle de la quête, puis la plus accessible.
 function aimOf(s) {
-  if (s.ord && s.ord.type === 'espece' && !s.ord.need[0].d) return s.ord.need[0].k;
   if (s.aim >= 0 && !s.found.includes(s.aim)) return s.aim;
+  if (s.ord && s.ord.type === 'espece' && !s.ord.need[0].d) return s.ord.need[0].k;
   const left = HYB.filter(k => !s.found.includes(k)); if (!left.length) return -1;
   return left.find(k => PLANTS[k].from.every(p => unlocked(s, p))) ?? left[0];
 }
