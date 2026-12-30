@@ -23,18 +23,18 @@ function resize() {
   if (key === R.size) return;
   const low = DESK.matches ? 116 * dpr : 0; // sur grand écran, la barre de graines occupe le bas
   R.size = key; const [o, z] = AREA[R.lv], n = R.n = z - o + 1;
-  // La serre prend toute la place libre entre les panneaux : z0 et z1 en sont les bords, en pixels d'écran. Côté court, elle peut passer un peu dessous.
-  const wide = w > h, [z0, z1] = DESK.matches ? [322, b.width - 134] : wide ? [246, b.width - 172] : [0, b.width], st = dpr < 1.5 ? 2 : 1;
+  // La serre reste au milieu de l'écran. side : place prise par le panneau le plus large, à gauche.
+  const wide = w > h, side = DESK.matches ? 322 : wide ? 246 : 0, free = Math.max(1, b.width - side * 2), st = dpr < 1.5 ? 2 : 1;
   // base : la taille d'origine. On vise ZOOM fois plus grand, sans jamais dépasser la place libre (max).
-  const base = Math.floor(Math.min(w / (CW * n + 26), (h - low) / (CH * n + (low ? 48 : wide ? 70 : 66)), (dpr < 1.5 ? 96 : wide ? 66 : 72) * dpr / CW)), max = Math.min((z1 - z0) * dpr / (CW * n + (wide ? 16 : 24)), (h - low) / (CH * n + (low ? 38 : wide ? 34 : 66)));
-  R.sc = Math.max(1, Math.min(Math.round(base * ZOOM * st), Math.floor(max * st)) / st);
+  const base = Math.floor(Math.min(w / (CW * n + 26), (h - low) / (CH * n + (low ? 48 : wide ? 70 : 66)), (dpr < 1.5 ? 96 : wide ? 66 : 72) * dpr / CW)), max = Math.min(free * dpr / (CW * n + (wide ? 0 : 24)), (h - low) / (CH * n + (low ? 38 : wide ? 34 : 66)));
+  R.sc = Math.max(1, Math.min(Math.round(base * ZOOM * st), Math.max(base * st, Math.floor(max * st))) / st);
   R.dpr = dpr; R.W = Math.ceil(w / R.sc); R.H = Math.ceil(h / R.sc); R.q = Math.min(R.sc, QUALITY[R.ql].out);
   { const a = R.W * R.q, c = R.H * R.q; if (view.width !== a || view.height !== c) { view.width = a; view.height = c; } view.style.width = R.W * R.sc / dpr + 'px'; view.style.height = R.H * R.sc / dpr + 'px'; }
   for (const k of LAYERS) { const d = k === 'b1' ? 2 : k === 'b2' ? 4 : k === 'b3' ? 8 : k === 'bd' ? 1.2 : k === 'h1' || k === 'pl' ? 2 : k === 'h2' ? 6 : 1; /* bd : léger flou du lointain, les tours proches restent nettes */ const c = mk(Math.ceil(R.W / d), Math.ceil(R.H / d)); buf[k] = c.getContext('2d'); }
-  R.cx = Math.round((z0 + z1) / 2 * dpr / R.sc); R.bx = Math.round(R.cx - CW * n / 2);
+  R.cx = Math.round(w / 2 / R.sc); R.bx = Math.round(R.cx - CW * n / 2);
   R.by = Math.round((R.H - low / R.sc - CH * n) / 2 + (w > h ? 14 : 0)); // au milieu de l'écran, la verrière comptant un peu
   R.gx = R.bx - o * CW; R.gy = R.by - o * CH;
-  R.edge = (z1 - z0) * dpr / R.sc - CW * n < 44 ? 12 : 19;
+  R.edge = free * dpr / R.sc - CW * n < 44 ? 12 : 19;
   R.hz = R.by - 14; R.key = ''; R.parts = []; R.floats = []; R.arcs = []; R.waves = []; R.ptr = null; R.move = null;
 }
 const roofX = () => [R.bx - R.edge, R.bx + CW * R.n + R.edge - 1]; // bords du toit
