@@ -162,7 +162,7 @@ function draw(s, drones, dt) {
   if (R.lv !== lvl(s, 'terrasse')) { R.lv = lvl(s, 'terrasse'); resize(); }
   const { W, H, gx, gy, hz } = R; R.time += dt; const T = R.time, L = Math.pow(lit(s), 1.3), // la ville se rallume d'abord timidement
     b = buf;
-  const cityKey = [W, H, s.district, Math.round(L * 18), R.lv, floorCount(s)].join(), key = [cityKey, ...Object.keys(UPGRADES).map(k => Math.min(20, lvl(s, k))), droneCount(s), s.deco.length, s.fl, s.sea.i].join();
+  const cityKey = [W, H, s.district, Math.round(L * 18), R.lv, floorCount(s)].join(), key = [cityKey, ...Object.keys(UPGRADES).map(k => Math.min(20, lvl(s, k))), droneCount(s), s.deco.length, s.rec.length, s.fl, s.sea.i].join();
   if (cityKey !== R.cityKey || !R.key) { buildCity(s, L); R.cityKey = cityKey; }
   if (key !== R.key) { drawRoof(s); R.key = key; }
   const mv = R.move; if (mv && (mv.t += dt / 1.15) >= 1) R.move = null; const ease = R.move ? mv.t * mv.t * (3 - 2 * mv.t) : 1; City.d = R.move ? mv.from + (s.fl - mv.from) * ease : s.fl;
@@ -245,7 +245,7 @@ function draw(s, drones, dt) {
     if ((M2 || R.guide.cells.length + (R.guide.clear >= 0)) && R.guide.spot >= 0 && !done.has(R.guide.spot)) { const i = R.guide.spot, [x, y] = cellXY(i), bad = !!s.grid[i]; cor(i, bad ? '#ff5a78' : '#ffd23f', u); em.globalAlpha = u + .2; if (bad) for (let q = -4; q <= 4; q++) { em.fillRect(x + q, y - 8 + q, 2, 2); em.fillRect(x - q, y - 8 + q, 2, 2); } else for (const [q, w, e, h] of [[-3, -14, 6, 2], [2, -12, 2, 4], [-1, -8, 3, 2], [-1, -6, 2, 2], [-1, -2, 2, 2]]) em.fillRect(x + q, y + w, e, h); }
     em.globalAlpha = 1;
   }
-  machLive(fg, em, s, T, drones); R.tide = Math.max(0, (R.tide || 0) - dt);
+  machLive(fg, em, s, T, drones); labLive(em, s, T); R.tide = Math.max(0, (R.tide || 0) - dt);
   for (const d of drones) { const x = gx + d.x * CW + 8, y = gy + d.y * CH - 9 + Math.sin(T * 3 + d.x) * 1.5; fg.fillStyle = 'rgba(0,8,16,.4)'; fg.fillRect(Math.round(x + 3), Math.round(y + 28), 9, 1); put(DRONE[s.pause ? 0 : (T * 20 | 0) % 2], x, y); if (lvl(s, 'rotor')) { em.fillStyle = tech(s, 'rotor') ? '#7dff8a' : '#3df5ff'; for (let q = 0; q < Math.min(5, 1 + lvl(s, 'rotor')); q++) { em.globalAlpha = .7 - q * .13; em.fillRect(Math.round(x + 1 - q), Math.round(y + 1), 1, 1); em.fillRect(Math.round(x + 13 + q), Math.round(y + 1), 1, 1); } em.globalAlpha = 1; } if (tech(s, 'rotor')) { em.fillStyle = '#ffffff'; em.fillRect(Math.round(x + 6), Math.round(y + 4), 3, 1); em.fillRect(Math.round(x + 7), Math.round(y + 3), 1, 3); } }
 
   // naissance en cours : une double hélice relie les parents, la jauge se remplit
@@ -283,6 +283,7 @@ function draw(s, drones, dt) {
   R.zaps = R.zaps.filter(z => (z.l -= dt) > 0); for (const z of R.zaps) { // gros circuit : l'éclair file rallumer un immeuble
     const a = 2 - z.l; if (a < z.d) continue; const t = a - z.d; em.fillStyle = z.col; if (t < .3) { em.globalAlpha = 1 - t * 2.6; let [x, y] = [z.x0, z.y0]; const n = Math.ceil(Math.hypot(z.x - x, z.y - y)); for (let q = 0; q <= n; q++) { const w = q / n, o = Math.sin(q * .9 + z.x) * 3 * Math.sin(w * 3.14) + (Math.random() - .5) * 3; em.fillRect(Math.round(x + (z.x - x) * w + o), Math.round(y + (z.y - y) * w + o), 2, 2); } }
     em.globalAlpha = Math.min(1, z.l * .9); for (let q = 0; q < 5; q++) for (let c = 0; c < 4; c++) if (t > (q + c) * .035) { em.fillStyle = t < .3 ? '#ffffff' : (q * 3 + c * 5 + z.x | 0) % 3 ? '#ffe9b0' : z.col; em.fillRect(z.x - 6 + c * 4, z.y - 8 + q * 4, 2, 2); } } em.globalAlpha = 1;
+  lootDraw(em, dt);
   if (R.fly) { const f = R.fly, X = Math.round(f.x), Y = Math.round(f.y), o = Math.sin(T * 30) > 0; em.fillStyle = '#ffd23f'; em.fillRect(X - 1, Y - 1, 3, 3); em.fillStyle = '#fff'; em.fillRect(X, Y, 1, 1); em.fillStyle = '#fff4b8'; if (o) { em.fillRect(X - 4, Y - 2, 3, 1); em.fillRect(X + 2, Y - 2, 3, 1); } else { em.fillRect(X - 3, Y - 3, 2, 1); em.fillRect(X + 2, Y - 3, 2, 1); } if (Math.random() < .5) R.parts.push({ x: X, y: Y + 1, vx: 0, vy: 5, l: .8, col: '#ffd23f', g: 0 }); }
 
   wxGlow(em, T);

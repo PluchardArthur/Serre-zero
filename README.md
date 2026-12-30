@@ -7,7 +7,8 @@ Petit jeu de ferme incrémental en pixel art néon. Tu cultives des plantes lumi
 Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 
 - Touche une cuve vide pour planter, une plante mûre pour récolter, une jeune pousse pour l'accélérer. Tu peux aussi glisser le doigt.
-- **Circuit** : glisse d'une plante mûre à ses voisines puis lâche. Plus la chaîne est longue et variée, plus elle rapporte, et elle donne du pollen.
+- **Circuit** : glisse d'une plante mûre à ses voisines puis lâche. Plus la chaîne est longue et variée, plus elle rapporte, et elle fait tomber des éléments (12, selon les plantes).
+- **Labo** (dès la 2ᵉ ville) : trois éléments assemblés donnent une plante de labo, un module de machine, une potion ou un décor (20 recettes, `RECIPES` dans `js/data.js`).
 - **Nouvelles espèces** : deux plantes voisines se croisent toutes seules en 25 s quand leurs conditions sont réunies (lumière, météo, équipement, cuve vide…). Il y a 30 graines et 90 espèces à créer, sur quatre générations : à partir de la deuxième, les parents sont eux-mêmes des espèces créées. Les recettes sont dans l'herbier. L'outil Croiser dit ce qui manque, ou force la naissance avec du pollen.
 - **Plantes des villes et naissances secrètes** : 11 espèces ne naissent que dans leur ville (ou plus tard, à leur saison), 19 autres demandent un placement (coin, centre, miroir, trio, cuve entre les deux…), un moment (saison, maturité) ou la résolution d'une énigme. Conditions dans `EXTRA` (`js/core.js`).
 - **Étages** : deux serres de plus sous le toit, à acheter à l'Atelier : la salle des eaux au 1er (pousse +15 %) et la boutique de fleurs au rez-de-chaussée (valeur +20 %). La caméra descend le long de l'immeuble, jusqu'à la rue. Chacune a sa grille, ses drones et ses croisements, et toutes produisent en même temps.

@@ -56,7 +56,7 @@ header{pointer-events:none;padding:4px 10px 6px;background:#06111cb0;text-shadow
 #bPause svg{color:var(--cy)}#bPlan svg{color:#7dff8a}#bPause[aria-pressed=true]{background:#5a2a12;color:#ffe0b0}#bPause[aria-pressed=true] svg{color:var(--ye)}
 /* panneau Atelier / Labo */
 #panel{position:absolute;z-index:2;background:#0d2230f2;display:flex;flex-direction:column}
-#panel nav{display:grid;grid-template-columns:1fr 1fr 1fr 44px;flex:none;background:#071520e0}
+#panel nav{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;grid-template-columns:none;flex:none;background:#071520e0}
 nav button{white-space:nowrap;height:44px;font:400 18px var(--px);color:var(--dim)}
 nav button[aria-pressed=true]{color:#fff;box-shadow:inset 0 -3px var(--cy)}
 #bClose{display:grid;place-items:center;color:#ff9fce}#bClose svg{width:16px;height:16px}
@@ -280,3 +280,20 @@ header{position:absolute;top:var(--t);left:var(--l)}#now{position:absolute;left:
 #swap{order:-1}#allS{order:999;justify-content:center;gap:3px;background:#0b2230}#allS strong{font:400 20px/1 var(--px);color:#cfe6ea}#allS small{font:500 12px/1 inherit;color:#8fb0b8}
 .seed.lock{order:998}.seed.utile:not(.pair,[aria-pressed=true]){box-shadow:inset 0 -3px var(--ye)}
 #hMore{grid-column:1/-1;margin:10px 0 0;font-size:14px;color:#9fc0c8}
+
+/* Labo */
+#panel nav{display:flex}#panel nav button{flex:1}#panel nav #bClose{flex:0 0 44px}
+.menu[data-tab=chimie] svg{color:#c08aff}
+#pol{pointer-events:auto;gap:4px;min-height:22px}#pol b{font-weight:400;color:#fff;margin-left:1px}#pol .el svg{width:12px;height:12px}#pol.hop{animation:hit .35s steps(5)}
+.el{display:inline-grid;place-items:center;color:var(--e)}.el svg{width:16px;height:16px;filter:drop-shadow(0 0 4px var(--e))}
+#chimie h4{margin:8px 0 0;font:400 21px/1 var(--px);color:#d5e8eb;border-bottom:2px solid var(--line);padding-bottom:5px;display:flex;justify-content:space-between}#chimie h4 b{font-weight:400;color:var(--ye)}
+#cLab{width:100%;image-rendering:pixelated;display:block;background:#081a26}
+#cSlots{display:grid;grid-template-columns:repeat(3,48px) 1fr;gap:6px}#cSlots button{height:46px;background:var(--pan2);display:grid;place-items:center;box-shadow:inset 0 0 0 2px var(--line)}#cSlots i{font:400 24px/1 var(--px);color:#6f98a6}#cSlots .el svg{width:26px;height:26px}
+#cSlots #cGo{background:#c08aff;color:#1c0638;font:400 23px/1 var(--px);box-shadow:none}#cGo:disabled{background:#3a2c5c!important;color:#b8a4d8!important;cursor:default}
+#cSay{margin:0;min-height:20px;font-size:14px;line-height:1.3;color:#d9ecee}#cSay.ok{color:#9dffb0}#cSay.bad{color:#ffb0c8}#cPot,#cRec{display:grid;gap:6px}#cMore{margin:4px 0 0;font-size:13.5px;color:#9fc0c8}
+#cEls{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}#cEls button{display:grid;grid-template-columns:22px 1fr;align-items:center;gap:0 5px;background:var(--pan2);padding:6px;min-height:46px;text-align:left}#cEls svg{width:20px;height:20px;color:var(--e);filter:drop-shadow(0 0 4px var(--e))}#cEls b{font:400 21px/1 var(--px);color:#fff}#cEls small{grid-column:1/-1;font-size:12px;line-height:1.1;color:#b9d3d9}#cEls .peu{opacity:.55}#cEls button:hover{background:#1b4155}
+.rec{display:grid;grid-template-columns:40px 1fr auto;gap:1px 10px;align-items:center;text-align:left;background:var(--pan2);padding:7px 10px 7px 7px;min-height:54px;border-left:3px solid var(--c)}.rec .ri{grid-row:1/3;width:40px;height:40px;display:grid;place-items:center;background:#0b2230}.rec .ri svg{width:24px;height:24px;color:var(--c)}.rec canvas{width:40px;height:40px;image-rendering:pixelated;filter:brightness(0) invert(.45)}.rec.ok canvas{filter:none}
+.rec strong{font-weight:600;line-height:1.15}.rec small{grid-column:2;font-size:13px;line-height:1.2;color:#a9c6cd}.rec .es{grid-column:3;grid-row:1/3;display:flex;gap:4px}.rec button{grid-column:3;grid-row:1/3;min-height:40px;padding:0 10px;background:var(--c);color:#04101a;font-weight:600;font-size:13px}.rec button:disabled{background:#24505f;color:#9fc0c8}.el.vide{width:16px;height:16px;color:#7fa0a8;font:400 18px/1 var(--px);box-shadow:inset 0 0 0 1px #3f6476}
+.seed.pot{order:0!important}.seed.pot svg{position:absolute;top:14%;width:auto;height:46%;color:var(--c);filter:drop-shadow(0 0 5px var(--c))}
+#panel nav button{position:relative;font-size:17px}#panel nav button:not(#bClose){padding:0 2px}#panel nav .dot{position:absolute;top:6px;right:4px;margin:0}
+@media(orientation:portrait){#menus:has(>:nth-child(3 of :not([hidden]))) .menu{gap:1px;font-size:11px}#menus:has(>:nth-child(3 of :not([hidden]))) .menu svg{width:12px;height:12px}#rail{min-height:0}}

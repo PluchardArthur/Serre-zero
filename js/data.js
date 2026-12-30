@@ -40,7 +40,7 @@ const PLANTS = [
   { name: 'Liane-réseau', col: '#4d9bff', cost: 6e4, time: 40, val: 1500, light: .15, reach: 1, from: [2, 3], pol: 40, need: [['near', 14]], info: '+20 % pour chaque autre liane de la serre' },
   { name: 'Nénuphar-miroir', col: '#dbeeff', cost: 4e5, time: 60, val: 3e3, light: .3, reach: 1, from: [1, 4], pol: 60, need: [['light', 1.6], ['ripe']], info: 'Copie la valeur de sa plus riche voisine' },
   { name: 'Orchidée-orage', col: '#e85bff', cost: 1e6, time: 80, val: 12e3, light: .4, reach: 1, from: [3, 4], pol: 80, need: [['wx', 'orage']], info: 'Dans un circuit, récolte aussi ses voisines mûres' },
-  { name: 'Saule-comète', col: '#39e0a8', cost: 1e7, time: 160, val: 1.2e5, light: .3, reach: 2, from: [2, 5], pol: 110, need: [['gear', 'nutri', 4]], info: 'Récolté à la main, donne du pollen' },
+  { name: 'Saule-comète', col: '#39e0a8', cost: 1e7, time: 160, val: 1.2e5, light: .3, reach: 2, from: [2, 5], pol: 110, need: [['gear', 'nutri', 4]], info: 'Récolté à la main, donne un élément' },
   { name: 'Baobab-nova', col: '#ff4d7e', cost: 5e7, time: 300, val: 6e5, light: .6, reach: 2, from: [4, 5], pol: 150, need: [['light', 2.5]], info: '+25 % par espèce différente dans la serre' },
   // Graines de base ajoutées
   { name: 'Bambou-pixel', col: '#7dff8a', cost: 200, time: 20, val: 30, light: .08, reach: 1, info: '+10 % à chaque récolte à la main, jusqu’à x2. Un drone remet à zéro' },
@@ -48,7 +48,7 @@ const PLANTS = [
   { name: 'Courge-lanterne', col: '#ffb340', cost: 28e3, time: 60, val: 1500, light: .55, reach: 1, info: 'Laissée mûre, elle double de valeur en 25 s' },
   { name: 'Corail-synthé', col: '#ff6464', cost: 6e5, time: 130, val: 26e3, light: .3, reach: 1, info: '+30 % par cuve vide autour de lui' },
   // Espèces à créer avec elles
-  { name: 'Bambou-carillon', col: '#a8fff0', cost: 1500, time: 18, val: 75, light: .15, reach: 1, from: [0, 14], pol: 12, need: [['gear', 'nutri', 1], ['ripe']], info: 'Dans un circuit, donne un pollen' },
+  { name: 'Bambou-carillon', col: '#a8fff0', cost: 1500, time: 18, val: 75, light: .15, reach: 1, from: [0, 14], pol: 12, need: [['gear', 'nutri', 1], ['ripe']], info: 'Dans un circuit, donne un élément' },
   { name: 'Sakura de nuit', col: '#b06bff', cost: 9e5, time: 90, val: 15e3, light: .2, reach: 1, from: [4, 15], pol: 75, need: [['wx', 'lune']], info: 'Vaut le double sous une lumière de x1,5 ou moins' },
   { name: 'Courge-fantôme', col: '#d8ffe0', cost: 1.2e5, time: 55, val: 2600, light: .6, reach: 1, from: [1, 16], pol: 45, need: [['wx', 'brume']], info: 'Protège ses voisines des glitchs' },
   { name: 'Corail-laser', col: '#ff3b3b', cost: 5e6, time: 120, val: 6e4, light: .35, reach: 1, from: [3, 17], pol: 95, need: [['free', 3]], info: 'Récolté, fait pousser toute sa rangée' },
@@ -64,7 +64,7 @@ const PLANTS = [
   { name: 'Dahlia-turbine', col: '#ff5a4d', cost: 1e7, time: 150, val: 1.1e5, light: .35, reach: 1, fx: { growCol: .15 }, info: 'Récolté, fait pousser toute sa colonne' },
   { name: 'Méduse-ballon', col: '#7fd8ff', cost: 4e7, time: 180, val: 2.8e5, light: .45, reach: 2, fx: { young: .2 }, info: '+20 % par voisine en train de pousser' },
   { name: 'Érable-braise', col: '#ff6b2e', cost: 1.5e8, time: 200, val: 6.1e5, light: .4, reach: 1, fx: { quest: .05 }, info: '+5 % par quête réussie, jusqu’à x2' },
-  { name: 'Ginkgo d’or', col: '#f7d64a', cost: 6e8, time: 220, val: 1.3e6, light: .35, reach: 1, fx: { pol: 3 }, info: 'Donne un pollen toutes les trois récoltes' },
+  { name: 'Ginkgo d’or', col: '#f7d64a', cost: 6e8, time: 220, val: 1.3e6, light: .35, reach: 1, fx: { pol: 3 }, info: 'Donne un élément toutes les trois récoltes' },
   { name: 'Edelweiss-givre', col: '#dff6ff', cost: 2.5e9, time: 240, val: 3.1e6, light: .4, reach: 1, fx: { edge: 2 }, info: 'Vaut le double au bord de la serre' },
   { name: 'Papyrus-code', col: '#b6ff6a', cost: 1e10, time: 200, val: 5.1e6, light: .25, reach: 1, fx: { best: .06 }, info: '+6 % par plante de ton plus long circuit' },
   { name: 'Anémone-pulsar', col: '#ff6fd8', cost: 4e10, time: 260, val: 1.3e7, light: .5, reach: 1, fx: { haste: .25 }, info: 'Ses voisines poussent 25 % plus vite' },
@@ -108,7 +108,7 @@ const PLANTS = [
   { name: 'Bambou-fusée', col: '#ff7a5a', cost: 1e12, time: 160, val: 4.3e7, light: .4, reach: 1, from: [46, 54], pol: 380, need: [['gear', 'rotor', 6]], fx: { frenzy: [12, 6] }, info: 'Toutes les 12 récoltes, 6 s de frénésie' },
   { name: 'Bonsaï céleste', col: '#a8c4ff', cost: 3e12, time: 240, val: 1.1e8, light: .5, reach: 1, from: [55, 57], pol: 400, need: [['kinds', 12]], fx: { caps: 60 }, info: 'Toutes les 60 récoltes, une capsule' },
   { name: 'Lotus-magma', col: '#ff5a2a', cost: 8e12, time: 250, val: 1.9e8, light: .7, reach: 1, from: [50, 56], pol: 430, need: [['near', 30], ['gear', 'nutri', 10]], fx: { reap: 1 }, info: 'Dans un circuit, emporte aussi ses voisines mûres' },
-  { name: 'Glycine de Kirin', col: '#ffc4e8', cost: 3e13, time: 270, val: 4.1e8, light: .5, reach: 2, from: [49, 57], pol: 460, need: [['wx', 'lune'], ['mast', 2]], fx: { pol: 1 }, info: 'Donne un pollen à chaque récolte' },
+  { name: 'Glycine de Kirin', col: '#ffc4e8', cost: 3e13, time: 270, val: 4.1e8, light: .5, reach: 2, from: [49, 57], pol: 460, need: [['wx', 'lune'], ['mast', 2]], fx: { pol: 1 }, info: 'Donne un élément à chaque récolte' },
   { name: 'Citrouille-volcan', col: '#ff6a1c', cost: 8e13, time: 280, val: 7.1e8, light: .8, reach: 1, from: [47, 56], pol: 490, need: [['near', 28], ['gear', 'engrais', 12]], fx: { guardAll: 1 }, info: 'Protège toute la serre des glitchs' },
   { name: 'Prunier-comète', col: '#ff8ab8', cost: 4e14, time: 300, val: 1.7e9, light: .5, reach: 1, from: [54, 55], pol: 520, need: [['wx', 'essaim']], fx: { mut: 80 }, info: 'Toutes les 80 récoltes, une graine mutante' },
   { name: 'Saule-arc-en-ciel', col: '#fff4d0', cost: 2e15, time: 320, val: 4.2e9, light: .7, reach: 2, from: [53, 57], pol: 560, need: [['light', 3.5], ['kinds', 12]], fx: { auraAll: .15 }, info: 'Toute la serre vaut 15 % de plus' },
@@ -129,7 +129,7 @@ const PLANTS = [
   { name: 'Volubilis-enseigne', col: '#ff6ac8', cost: 1700, time: 49, val: 451, light: 0.4, reach: 1, from: [14, 25], pol: 20, need: [['city', 'neo', 0]], fx: { trip: .1 }, info: '+10 % par ville déjà rallumée' },
   { name: 'Posidonie-marée', col: '#4de8c8', cost: 12000, time: 62, val: 1545, light: 0.3, reach: 1, from: [15, 3], pol: 34, need: [['city', 'umi', 1]], fx: { again: .3 }, info: 'Repousse à partir de 30 % après chaque récolte' },
   { name: 'Érythrine d’Akane', col: '#ff4a3a', cost: 50000, time: 73, val: 3766, light: 0.35, reach: 1, from: [27, 28], pol: 50, need: [['city', 'canal', 2]], fx: { aura: .12 }, info: 'Ses voisines valent 12 % de plus' },
-  { name: 'Bleuet-luciole', col: '#5a8aff', cost: 100000, time: 80, val: 5877, light: 0.45, reach: 1, from: [26, 4], pol: 58, need: [['city', 'parc', 0]], fx: { pol: 3 }, info: 'Donne un pollen toutes les 3 récoltes' },
+  { name: 'Bleuet-luciole', col: '#5a8aff', cost: 100000, time: 80, val: 5877, light: 0.45, reach: 1, from: [26, 4], pol: 58, need: [['city', 'parc', 0]], fx: { pol: 3 }, info: 'Donne un élément toutes les 3 récoltes' },
   { name: 'Chou-néon de Midori', col: '#8aff5a', cost: 500000, time: 97, val: 16193, light: 0.4, reach: 1, from: [2, 17], pol: 72, need: [['city', 'halles', 1]], fx: { base: .2 }, info: '+20 % par voisine issue d’une simple graine' },
   { name: 'Hibiscus de Kabuki', col: '#ff2f8a', cost: 2.2e6, time: 115, val: 40870, light: 0.5, reach: 1, from: [28, 5], pol: 90, need: [['city', 'kabuki', 2]], fx: { link: 2 }, info: 'Compte double dans un circuit' },
   { name: 'Algue-phare d’Aoi', col: '#5ad0ff', cost: 3e7, time: 158, val: 210412, light: 0.8, reach: 2, from: [4, 31], pol: 150, need: [['city', 'port', 1]], fx: { full: 1 }, info: 'Éclaire fort et loin, dès la pousse' },
@@ -156,6 +156,15 @@ const PLANTS = [
   { name: 'Silène muette', col: '#c8b8e8', cost: 35000, time: 70, val: 3011, light: 0.15, reach: 1, from: [26, 16], pol: 44, need: [['riddle', 0]], fx: { auto: 2 }, info: 'Vaut le double quand un drone la récolte' },
   { name: 'Saxifrage serrée', col: '#ff9ac0', cost: 8000, time: 59, val: 1195, light: 0.25, reach: 1, from: [24, 3], pol: 30, need: [['riddle', 1]], fx: { row: .08 }, info: 'Toute sa ligne vaut 8 % de plus' },
   { name: 'Belle-de-nuit', col: '#ffe0ff', cost: 180000, time: 85, val: 8427, light: 0.6, reach: 1, from: [25, 4], pol: 62, need: [['riddle', 2]], fx: { moon: 3 }, info: 'Vaut trois fois plus pendant la pleine lune' },
+  // Plantes de labo : ni graine ni croisement, elles s'assemblent (RECIPES). Leurs effets valent à tout âge du jeu.
+  { name: 'Fougère d’orage', lab: 'orage', col: '#8fe6ff', cost: 2e3, time: 30, val: 200, light: .3, reach: 1, fx: { jolt: 1 }, info: 'Récoltée, elle fait mûrir d’un coup toutes ses voisines d’une autre espèce' },
+  { name: 'Rose-miroir', lab: 'miroir', col: '#f0dcff', cost: 9e3, time: 45, val: 600, light: .25, reach: 1, fx: { mime: 1.5 }, info: 'Vaut une fois et demie sa plus riche voisine' },
+  { name: 'Mousse-horloge', lab: 'horloge', col: '#9fffe8', cost: 4e3, time: 35, val: 260, light: .2, reach: 1, fx: { haste: .6 }, info: 'Ses voisines poussent 60 % plus vite' },
+  { name: 'Soleil en pot', lab: 'soleil', col: '#fff2a0', cost: 6e4, time: 60, val: 1500, light: 2, reach: 2, fx: { full: 1 }, info: 'Une lumière énorme, à deux cases, dès la pousse' },
+  { name: 'Chardon-aimant', lab: 'aimant', col: '#ff7ac8', cost: 1.5e4, time: 45, val: 800, light: .25, reach: 1, fx: { link: 3, reap: 1 }, info: 'Dans un circuit, compte triple et emporte ses voisines mûres' },
+  { name: 'Orchidée-alambic', lab: 'alambic', col: '#a8ff7a', cost: 7e3, time: 40, val: 420, light: .25, reach: 1, fx: { elem: 1 }, info: 'Donne un élément à chaque récolte à la main' },
+  { name: 'Cœur de braise', lab: 'braisier', col: '#ff5a2a', cost: 3e4, time: 50, val: 1100, light: .5, reach: 1, fx: { aged: [8, 40] }, info: 'Laissé mûr, il vaut jusqu’à huit fois plus en 40 s' },
+  { name: 'Lotus de gel', lab: 'gel', col: '#d8f4ff', cost: 2.5e4, time: 55, val: 950, light: .35, reach: 1, fx: { aura: .6 }, info: 'Ses voisines valent 60 % de plus' },
 ];
 /* fx, sur la valeur de la plante : kin, ripe, young, hyb, base, col, quest, best, drone, gold, vars, deco, found, kinds, empty, gens (bonus par unité) ;
    trip (par ville rallumée), anyWx, moon, edge, core, twin, only, diverse (multiplicateurs) ; aged [maximum, secondes] ; swift (sa vitesse) ; sun (plafond) ; drain (part des voisines) ; auto (par un drone), tenth et every [n, x] (une récolte sur n).
@@ -173,7 +182,7 @@ let priceAt = r => r; // prix au rang r de l'échelle des graines : 0 pour la pr
 let rankAt = () => 0;
 function tunePlants() {
   for (const P of PLANTS) { P.raw = P.raw || P.val; P.old = P.old || P.cost; }
-  const steps = PLANTS.filter(P => !P.from).map(P => P.old).sort((a, b) => a - b), now = [Math.log(10)];
+  const steps = PLANTS.filter(P => !P.from && !P.lab).map(P => P.old).sort((a, b) => a - b), now = [Math.log(10)];
   for (let n = 1; n < steps.length; n++) now.push(now[n - 1] + Math.log(BAL.ladder + BAL.ladderUp * (n - 1)));
   const last = steps.length - 1; priceAt = r => { const n = Math.max(0, Math.min(last - 1, Math.floor(r))); return round2(Math.exp(now[n] + (now[n + 1] - now[n]) * (r - n))); };
   rankAt = c => { if (c >= steps[last]) return last + Math.log(c / steps[last]) / 8; let n = 0; while (c > steps[n + 1]) n++; return n + Math.log(c / steps[n]) / Math.log(steps[n + 1] / steps[n]); };
@@ -182,7 +191,7 @@ function tunePlants() {
   PLANTS.forEach((P, k) => {
     P.t0 = P.t0 || P.time; const n = rankAt(P.old), own = Math.pow(Math.max(.6, Math.min(1.7, P.raw / P.t0 / law(P.old))), .25), need = NEEDS[k];
     P.cost = ladderAt(P.old); P.time = round2(BAL.grow0 * (1 + BAL.growA * n + BAL.growB * n * n));
-    P.val = round2(.67 * Math.pow(P.cost / 10, BAL.yield) * own * P.time * (!need ? 1 : need[0] === 'wx' ? BAL.needWx : BAL.needV) * (k >= 90 ? BAL.secret : 1));
+    P.val = round2(.67 * Math.pow(P.cost / 10, BAL.yield) * own * P.time * (!need ? 1 : need[0] === 'wx' ? BAL.needWx : BAL.needV) * (k >= 90 && k < 120 ? BAL.secret : 1));
   });
 }
 // Plantes exigeantes : elles ne poussent que si leur condition est remplie là où elles sont. En échange, elles rapportent plus.
@@ -199,20 +208,21 @@ const RIDDLES = [
   ['Elle attend la toute dernière place', s => s.grid.filter((p, i) => !p && isOpen(s, i)).length === 1, 'Remplis toute la serre, sauf une seule cuve'],
   ['Elle a peur des lumières de la ville', s => lit(s) < .3, 'Fais-la naître avant que la ville soit éclairée à 30 %'],
 ];
-const isBase = k => !PLANTS[k].from;
+const isBase = k => !PLANTS[k].from && !PLANTS[k].lab;
 const BASE = PLANTS.map((_, k) => k).filter(isBase).sort((a, b) => PLANTS[a].cost - PLANTS[b].cost); // ordre de déblocage
-const HYB = PLANTS.map((_, k) => k).filter(k => !isBase(k)).sort((a, b) => PLANTS[a].cost - PLANTS[b].cost);
+const LABP = PLANTS.map((_, k) => k).filter(k => PLANTS[k].lab);
+const HYB = PLANTS.map((_, k) => k).filter(k => PLANTS[k].from).sort((a, b) => PLANTS[a].cost - PLANTS[b].cost);
 
 // Mutations technologiques : [niveau, nom, effet]. L'équipement change aussi d'allure dans la serre.
 const TECH = {
-  engrais: [5, 'Bio-réacteur', 'une récolte sur douze donne du pollen'],
+  engrais: [5, 'Bio-réacteur', 'une récolte sur douze donne un élément'],
   nutri: [5, 'Racines nano', 'les plantes repartent à 12 % après récolte'],
   reflet: [4, 'Miroirs actifs', 'la lumière porte une case plus loin'],
   prisme: [4, 'Spectre complet', 'circuits de 4 espèces ou plus : +25 %'],
   bobine: [4, 'Supraconducteur', 'les circuits sautent par-dessus une case'],
   main: [4, 'Main de foudre', 'toucher une pousse réveille aussi ses voisines'],
   drone: [3, 'Ruche', 'les drones récoltent 5 % de plus par drone'],
-  combo: [5, 'Esprit d’essaim', 'les combos des drones donnent aussi du pollen'],
+  combo: [5, 'Esprit d’essaim', 'les combos des drones donnent aussi des éléments'],
   rotor: [4, 'Drones soigneurs', 'ils réparent les glitchs'],
   luciole: [2, 'Essaim', 'la frénésie dure 25 s'],
   batterie: [2, 'Pile à fusion', 'hors ligne, les drones tournent à 40 %'],
@@ -261,7 +271,7 @@ const WEATHER = {
   petales: { name: 'Pluie de pétales', info: 'tout pousse 50 % plus vite', time: 70, col: '#ffb0dc' },
   orage: { name: 'Orage', info: 'la foudre fait mûrir des plantes', time: 75, col: '#ffe04d' },
   brume: { name: 'Brume', info: 'moitié moins de lumière, mais les naissances vont deux fois plus vite', time: 80, col: '#b9d6e0' },
-  lune: { name: 'Pleine lune', info: 'le pollen compte double', time: 80, col: '#dbe6ff' },
+  lune: { name: 'Pleine lune', info: 'les éléments comptent double', time: 80, col: '#dbe6ff' },
   essaim: { name: 'Nuée de lucioles', info: 'attrape-les', time: 40, col: '#ffd23f' },
 };
 
@@ -282,7 +292,7 @@ const UPGRADES = {
   batterie: { name: 'Batteries', info: '+2 h de récolte hors ligne', r: 1, d: .5, max: 5 },
   // Machines : trois niveaux chacune, visibles dans la serre (js/machines.js)
   arros: { name: 'Arroseurs', info: 'Toutes les 12 s, ils arrosent une rangée : elle pousse d’un coup de 12 % par niveau', costs: [150, 2e3, 2e4], max: 3 },
-  ruche: { name: 'Ruche', info: 'Les abeilles rapportent du pollen et accélèrent les naissances de 20 % par niveau', costs: [400, 5e3, 4e4], max: 3 },
+  ruche: { name: 'Ruche', info: 'Les abeilles rapportent des éléments et accélèrent les naissances de 20 % par niveau', costs: [400, 5e3, 4e4], max: 3 },
   chat: { name: 'Chat mécanique', info: 'Il s’assoit près d’une plante : récolte-la avant qu’il parte, elle vaut x4, puis x6 et x8', costs: [900, 8e3, 6e4], max: 3 },
   brume: { name: 'Jungle', info: 'Fougères et brumisateurs : pousse +10 % et bonus de mélange +3 pts par niveau', costs: [1e3, 1e4, 8e4], max: 3 },
   robot: { name: 'Robot jardinier', info: 'Il longe les rangées et récolte ce qui est mûr, sans rien garder. Chaque plante de la rangée vaut 12 % de plus que la précédente', costs: [2e3, 1.5e4, 1e5], max: 3 },
@@ -302,7 +312,36 @@ const needLvl = (k, n) => MERGED[k] ? [MERGED[k][0], Math.ceil(n / MERGED[k][1] 
 const techsOf = k => [k, ...Object.keys(MERGED).filter(m => MERGED[m][0] === k)].filter(m => TECH[m]).map(m => ({ k: m, at: needLvl(m, TECH[m][0])[1], name: TECH[m][1], info: TECH[m][2] })).sort((a, b) => a.at - b.at);
 // Ville (0 pour la première) où chaque mécanique apparaît.
 const GATE = { motif: 1, saison: 1, besoin: 1, meteo: 2, glitch: 2, client: 2 };
-const NEWS = { 1: ['Les saisons : une plante de saison pousse plus vite et vaut plus', 'Les plantes exigeantes : certaines veulent des conditions précises, et rapportent plus', 'Les combinaisons : des formes de plantes qui donnent un bonus'], 2: ['La météo : pluie de pétales, orage, brume…', 'Les glitchs : touche une plante qui grésille pour la soigner', 'Les clients de la boutique, au rez-de-chaussée'] };
+const NEWS = { 1: ['Le Labo : assemble trois éléments pour créer plantes, modules, potions et décors', 'Les saisons : une plante de saison pousse plus vite et vaut plus', 'Les plantes exigeantes : certaines veulent des conditions précises, et rapportent plus', 'Les combinaisons : des formes de plantes qui donnent un bonus'], 2: ['La météo : pluie de pétales, orage, brume…', 'Les glitchs : touche une plante qui grésille pour la soigner', 'Les clients de la boutique, au rez-de-chaussée'] };
+
+/* ---------- Le Labo : éléments et recettes ---------- */
+// Huit éléments de base, un par famille de plantes, puis quatre rares, lâchés par les espèces créées selon leur génération.
+const ELEMS = [
+  ['Lumière', '#ffe45a'], ['Sève', '#6dff8a'], ['Spore', '#ff8fd8'], ['Épine', '#c8a06a'], ['Givre', '#a8e8ff'], ['Braise', '#ff7a3a'], ['Foudre', '#6a9cff'], ['Écho', '#c08aff'],
+  ['Nectar', '#ffb84a'], ['Prisme', '#7affea'], ['Nova', '#ff4a7a'], ['Zéro', '#ffffff'],
+];
+const EL0 = { 0: 0, 24: 1, 1: 2, 25: 4, 14: 1, 2: 2, 26: 0, 15: 7, 3: 6, 27: 5, 16: 5, 28: 0, 4: 7, 29: 6, 17: 3, 5: 0, 30: 3, 31: 4, 32: 5, 33: 1, 34: 4, 35: 7, 36: 6, 37: 5, 38: 3, 39: 3, 40: 7, 41: 6, 42: 2, 43: 1 };
+const elemOf = k => PLANTS[k].from ? elemOf(PLANTS[k].from[k % 2]) : EL0[k] ?? 0, rareOf = k => PLANTS[k].from ? 7 + genOf(k) : -1; // une espèce créée tient d'un de ses parents
+const doseOf = e => e > 7 ? 1 : 3; // unités par emplacement
+// e : les trois éléments, le premier est toujours montré. Une potion se refabrique ; le reste est acquis pour toujours.
+const RECIPES = [
+  { id: 'pousse', type: 'potion', e: [1, 1, 0], name: 'Élixir de pousse', info: 'Verse-le sur une plante : toute sa rangée mûrit d’un coup', col: '#6dff8a' },
+  { id: 'naissance', type: 'potion', e: [2, 2, 0], name: 'Philtre de naissance', info: 'Touche une plante : elle se croise avec une voisine, même si les conditions manquent', col: '#ff8fd8' },
+  { id: 'or', type: 'potion', e: [5, 0, 0], name: 'Potion d’or', info: 'La prochaine récolte de la plante vaut dix fois plus', col: '#ffd23f' },
+  { id: 'arc', type: 'potion', e: [7, 4, 0], name: 'Potion arc-en-ciel', info: 'La plante devient holographique : sa récolte vaut huit fois plus', col: '#7ff0ff' },
+  { id: 'miel', type: 'module', e: [2, 1, 2], m: 'ruche', name: 'Miel doré', info: 'Les abeilles rapportent deux éléments à la fois, dont parfois un rare' },
+  { id: 'averse', type: 'module', e: [4, 1, 1], m: 'arros', name: 'Grande averse', info: 'Les arroseurs arrosent deux rangées à la fois' },
+  { id: 'semoir', type: 'module', e: [3, 1, 6], m: 'robot', name: 'Semoir', info: 'Le robot replante les cuves vides sur son passage' },
+  { id: 'grelot', type: 'module', e: [7, 0, 2], m: 'chat', name: 'Grelot doré', info: 'La plante du chat repousse toujours en variante rare' },
+  { id: 'surcharge', type: 'module', e: [6, 5, 0], m: 'foudre', name: 'Surcharge', info: 'La décharge du condensateur lance aussi une fièvre' },
+  { id: 'tropiques', type: 'module', e: [5, 2, 4], m: 'brume', name: 'Cœur tropical', info: 'Avec la jungle, toute la serre vaut 25 % de plus' },
+  { id: 'orage', type: 'plante', e: [6, 6, 1] }, { id: 'horloge', type: 'plante', e: [7, 4, 1] }, { id: 'miroir', type: 'plante', e: [7, 7, 0] }, { id: 'aimant', type: 'plante', e: [3, 6, 7] },
+  { id: 'alambic', type: 'plante', e: [8, 2, 1] }, { id: 'gel', type: 'plante', e: [9, 4, 4] }, { id: 'braisier', type: 'plante', e: [10, 5, 5] }, { id: 'soleil', type: 'plante', e: [11, 0, 0] },
+  { id: 'fontaine', type: 'decor', e: [4, 0, 6], name: 'Fontaine de néon', info: 'Posée devant la serre : la lumière agit 15 % plus fort', col: '#7ff0ff' },
+  { id: 'autel', type: 'decor', e: [3, 2, 7], name: 'Alambic géant', info: 'Posé devant la serre : les circuits lâchent 30 % d’éléments en plus', col: '#c08aff' },
+];
+RECIPES.forEach(q => { if (q.type === 'plante') { q.k = PLANTS.findIndex(P => P.lab === q.id); Object.assign(q, { name: PLANTS[q.k].name, info: PLANTS[q.k].info, col: PLANTS[q.k].col }); } else q.col = q.col || '#ffd23f'; });
+const elSum = s => s.el.reduce((a, b) => a + b, 0), labOpen = s => s.district > 0, made = (s, id) => s.rec.includes(id), POTS = RECIPES.filter(q => q.type === 'potion');
 
 const LAB = {
   seve: { name: 'Sève ancestrale', info: 'Récoltes +35 %' },
@@ -370,7 +409,9 @@ const TUTO = [
   { id: 'code', t: 'Sauvegarde', d: 'Ta partie s’enregistre seule sur ce téléphone. Dans les Paramètres, crée un code pour la mettre à l’abri', el: '#bSet', ev: 1, on: s => s.harv > 90 },
   { id: 'fievre', long: 1, t: 'Fièvre', d: 'Chaque circuit remplit la jauge sous tes lumens. Pleine, elle déclenche la fièvre : tout pousse trois fois plus vite', el: '#fev', ok: s => s.fevN > 0, on: s => s.best >= 3 && s.harv > 30, r: 300 },
   { id: 'replanter', t: 'Replanter', d: 'Ce bouton remet d’un coup tes plantes là où elles étaient, ou remplit les cuves vides avec la graine choisie', el: '#bPlan', ev: 1, on: () => !document.getElementById('bPlan').hidden },
-  { id: 'pollen', t: 'Pollen', d: 'Avec Croiser, touche une plante : tu sauras ce qui manque pour un croisement, ou tu le forceras avec du pollen', el: '[data-tool=croix]', ev: 1, on: s => s.found.length > 0 && s.pol >= 8 },
+  { id: 'pollen', t: 'Croiser', d: 'Avec Croiser, touche une plante : tu sauras ce qui manque pour un croisement, ou tu le forceras avec des éléments', el: '[data-tool=croix]', ev: 1, on: s => s.found.length > 1 && elSum(s) >= 12 },
+  { id: 'elem', t: 'Éléments', d: 'Tes circuits font tomber des éléments, différents selon les plantes. Garde-les : ils serviront au Labo dès la deuxième ville', el: '#pol', on: s => elSum(s) >= 2 },
+  { id: 'labo2', t: 'Le Labo est ouvert', d: 'Pose trois éléments dans la machine et regarde ce qui en sort : plantes, modules, potions, décors', el: '.menu[data-tab=chimie]', on: s => labOpen(s) },
   { id: 'arracher', t: 'Arracher', d: 'Avec Arracher, tu libères une cuve et récupères la moitié du prix payé', el: '[data-tool=arrache]', ev: 1, on: s => s.seen > 4 },
   { id: 'glitch', t: 'Glitch', d: 'Une plante grésille : elle est bloquée et contamine ses voisines identiques. Touche-la pour la soigner', ev: 1, vite: 1, on: s => s.grid.some(p => p && p.v) },
   { id: 'luciole', t: 'Luciole dorée', d: 'Attrape-la avant qu’elle ne s’envole', ev: 1, vite: 1, on: () => !!R.fly },
