@@ -10,7 +10,7 @@ const KANA = { // 5x5, une ligne par groupe de 5
   'ミ': '1111000000011100000011111', 'イ': '0001000100011001010000100', 'ト': '0100001000011100100001000', 'ョ': '0000001110000100111001110',
 };
 const WORDS = ['ラーメン', 'ゼロ', 'ホテル', 'ヒカリ', 'ハナ', 'ネオン', 'サケ', 'デンキ', 'ミライ', 'トーキョー'];
-const City = { mx: 0, my: 0, cx: 0, cy: 0, tilt: null, mouse: null, g0: null, far: [], mid: [], near: [], screens: [], shaky: [], glows: [], last: '' };
+const City = { mx: 0, my: 0, cx: 0, cy: 0, tilt: null, mouse: null, g0: null, far: [], mid: [], near: [], screens: [], shaky: [], glows: [], last: '', d: 0 };
 const PAD = 7, UP = 26; // marge des textures pour les enseignes qui dépassent et les antennes
 const AMPX = 12, AMPY = 6;
 
@@ -104,12 +104,17 @@ function paintFace(seed, D, L, z, w, h, o) {
   return out;
 }
 
+// Descente : d vaut 0 sur le toit, 2 dans la rue. Un étage fait un écran de haut ; plus un plan est loin, moins il bouge.
+const DROP = { sky: .03, far0: .07, far1: .15, mid: .34, rail: .42, near: .62, cab: .95 };
+const dropY = k => City.d * R.H * DROP[k];
+const streetY = () => R.H * (.84 + DROP.near * 2) - dropY('near'); // pied des tours proches ; visible seulement en bas
 function buildCity(s, L) {
+  const deep = floorCount(s) - 1, more = k => Math.ceil(deep * R.H * DROP[k]);
   const D = DISTRICTS[s.district % DISTRICTS.length], { W, H, hz } = R, r = rng(23 + s.district * 97), M = AMPX + 3;
   City.D = D; City.hot = mix(D.sky[1], D.sky[2], .4 + .5 * L); City.vx = W / 2; City.vy = Math.round(hz * .66); City.last = ''; City.M = M;
   const { vx, vy, hot } = City;
   // ciel et lune : une seule toile, un peu plus grande que l'écran
-  const sky = City.sky = mk(W + M * 2, H + M), k = sky.getContext('2d');
+  const sky = City.sky = mk(W + M * 2, H + M + more('sky')), k = sky.getContext('2d');
   const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], bands = 16;
   const cols = Array.from({ length: bands + 2 }, (_, i) => { const t = Math.min(1, i / bands); return t < .5 ? mix(D.sky[0], D.sky[1], t / .5) : mix(D.sky[1], hot, (t - .5) / .5); });
   for (let y = 0; y < sky.height; y++) { const v = Math.min(1, Math.pow(y / (hz * 1.05), 1.15)) * bands, f = v | 0; k.fillStyle = cols[f]; k.fillRect(0, y, sky.width, 1); k.fillStyle = cols[f + 1]; for (let x = 0; x < sky.width; x++) if ((v - f) * 16 > B4[(y % 4) * 4 + x % 4]) k.fillRect(x, y, 1, 1); }
@@ -121,14 +126,14 @@ function buildCity(s, L) {
   const edge = x => Math.min(1, Math.abs(x - vx) / (W / 2)); // 0 au centre, 1 au bord : les tours forment un canyon
   // deux plans lointains, à plat
   City.far = [[.92, .72, 7, 7, .25], [.8, .52, 10, 9, .08]].map(([p, air, w0, w1, tint], n) => {
-    const A = mk(W + M * 2, H + M), E = mk(W + M * 2, H + M), a = A.getContext('2d'), e = E.getContext('2d');
-    for (let x = -4; x < A.width;) { const w = w0 + r() * w1 | 0, q = edge(x + w / 2 - M), top = Math.round(vy - hz * ((n ? .16 : .1) + q * (n ? .4 : .28) + r() * .3)); const f = paintFace(r() * 1e9 | 0, D, L, 0, w, H + M - top, { base: mix(D.bld[0], D.sky[1], tint + r() * .15) }); a.drawImage(f.A, x - PAD, top - UP); e.globalAlpha = n ? .7 : .35; e.drawImage(f.E, x - PAD, top - UP); e.globalAlpha = 1; x += w + (r() * 4 | 0); }
+    const hh = H + M + more('far' + n), A = mk(W + M * 2, hh), E = mk(W + M * 2, hh), a = A.getContext('2d'), e = E.getContext('2d');
+    for (let x = -4; x < A.width;) { const w = w0 + r() * w1 | 0, q = edge(x + w / 2 - M), top = Math.round(vy - hz * ((n ? .16 : .1) + q * (n ? .4 : .28) + r() * .3)); const f = paintFace(r() * 1e9 | 0, D, L, 0, w, hh - top, { base: mix(D.bld[0], D.sky[1], tint + r() * .15) }); a.drawImage(f.A, x - PAD, top - UP); e.globalAlpha = n ? .7 : .35; e.drawImage(f.E, x - PAD, top - UP); e.globalAlpha = 1; x += w + (r() * 4 | 0); }
     fogOn(A, air * .6, air + .15); return { p, A, E };
   });
   // boîtes en 3D
   const box = (z, x, w, top, o) => {
-    const base = mix(D.bld[z], '#000000', r() * .18), F = paintFace(r() * 1e9 | 0, D, L, z, w, H + AMPY + 2 - top, { base, free: z === 2, first: Math.max(6, 8 - top) });
-    const right = x + w / 2 < vx, SH = Math.ceil((H + AMPY - vy) / o.s + vy - top) + 6, S = paintFace(r() * 1e9 | 0, D, L, z, o.dep, SH, { base: mix(base, '#000000', .3), side: true, first: Math.max(6, 8 - top) });
+    const ext = more(z === 2 ? 'near' : 'mid'), base = mix(D.bld[z], '#000000', r() * .18), F = paintFace(r() * 1e9 | 0, D, L, z, w, H + AMPY + 2 - top + ext, { base, free: z === 2, first: Math.max(6, 8 - top) });
+    const right = x + w / 2 < vx, SH = Math.ceil((H + AMPY - vy) / o.s + vy - top) + 6 + ext, S = paintFace(r() * 1e9 | 0, D, L, z, o.dep, SH, { base: mix(base, '#000000', .3), side: true, first: Math.max(6, 8 - top) });
     if (o.air) { fogOn(F.A, o.air * .5, o.air); fogOn(S.A, o.air * .7, o.air * 1.3); }
     for (const q of [F, S]) { q.A = Spr.bake(q.A); q.E = Spr.bake(q.E); }
     return { x, w, top, F, S, SH, right, ...o, cap: mix(base, D.sky[2], .26) };
@@ -155,7 +160,7 @@ function buildCity(s, L) {
   for (const x of [M * 2 - 5, W + M * 2 + 1]) { f.fillRect(x, 0, 4, f0.height); for (let y = 20 + r() * 30; y < f0.height; y += 46) f.fillRect(x - 1, y | 0, 6, 3); }
   const hf = mk(f0.width >> 1, f0.height >> 1), h2 = hf.getContext('2d'); h2.imageSmoothingEnabled = true; h2.drawImage(f0, 0, 0, hf.width, hf.height); City.front = hf;
   // lueurs des enseignes proches sur le toit
-  City.glows = []; for (const b of City.near) for (const g of b.F.signs) { const q = { x: b.x + g.x - PAD, y: b.top + g.y - UP, w: g.w, h: g.h, col: g.col }; if (q.y + q.h > hz * .5 && q.x + q.w > x0 - 45 && q.x < x1 + 45 && City.glows.length < 12) City.glows.push(q); }
+  City.glows = []; for (const b of City.near) for (const g of b.F.signs) { const q = { x: b.x + g.x - PAD, y: b.top + g.y - UP, w: g.w, h: g.h, col: g.col }; if (q.y + q.h > hz * .5 && q.x + q.w > x0 - 45 && q.x < x1 + 45) City.glows.push(q); }
 }
 
 /* ---------- Caméra : inclinaison du téléphone, souris, sinon lente dérive ---------- */
@@ -174,41 +179,63 @@ addEventListener('deviceorientation', e => {
 });
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') City.mouse = [-(e.clientX / innerWidth * 2 - 1) * .9, -(e.clientY / innerHeight * 2 - 1) * .8]; });
 
-function drawBoxes(k, e, list) {
+function drawBoxes(k, e, list, up) {
   const { vx, vy, cx, cy } = City;
-  for (const b of list) { // côtés d'abord : ils sont derrière toutes les façades du même plan
+  for (const b of list) { const top = b.top - up; // côtés d'abord : ils sont derrière toutes les façades du même plan
     const X = b.right ? b.x + b.w : b.x, xf = Math.round(X + cx * b.p), xb = Math.round(vx + (X - vx) * b.s + cx * b.pb), n = b.right ? xb - xf : xf - xb, K = 1 / b.s - 1;
     const at = t => { const q = 1 - t * (1 - b.s), u = (1 / q - 1) / K; return [q, u, cy * (b.p + (b.pb - b.p) * t)]; };
     if (n > 0) for (let i = 0; i < n; i++) {
-      const [q, u, oy] = at((i + .5) / n), x = b.right ? xf + i : xf - 1 - i, sx = PAD + Math.min(b.dep - 1, u * b.dep | 0), y = vy + (b.top - vy) * q + oy, h = b.SH * q;
+      const [q, u, oy] = at((i + .5) / n), x = b.right ? xf + i : xf - 1 - i, sx = PAD + Math.min(b.dep - 1, u * b.dep | 0), y = vy + (top - vy) * q + oy, h = b.SH * q;
       k.drawImage(b.S.A, sx, UP, 1, b.SH, x, Math.round(y), 1, Math.ceil(h)); e.drawImage(b.S.E, sx, UP, 1, b.SH, x, Math.round(y), 1, Math.ceil(h));
     }
     // dessus du toit, vu d'en haut
-    const yf = b.top + cy * b.p, [q, , oy] = at(1), yb = vy + (b.top - vy) * q + oy;
+    const yf = top + cy * b.p, [q, , oy] = at(1), yb = vy + (top - vy) * q + oy;
     if (yb < yf - 1) for (let y = Math.round(yb); y < yf; y++) { const t = (yf - y) / (yf - yb), l = b.x + cx * b.p, L = vx + (b.x - vx) * b.s + cx * b.pb, g = b.x + b.w + cx * b.p, G = vx + (b.x + b.w - vx) * b.s + cx * b.pb, a = Math.round(l + (L - l) * t), z = Math.round(g + (G - g) * t); k.fillStyle = y - Math.round(yb) < 1 || (y - Math.round(yb)) % 6 === 5 ? mix(b.cap, '#000000', .25) : b.cap; k.fillRect(a, y, z - a, 1); e.fillStyle = '#000'; e.fillRect(a, y, z - a, 1); }
   }
-  for (const b of list) { const x = Math.round(b.x + cx * b.p) - PAD, y = Math.round(b.top + cy * b.p) - UP; b.sx = x; b.sy = y; k.drawImage(b.F.A, x, y); e.drawImage(b.F.E, x, y); }
+  for (const b of list) { const x = Math.round(b.x + cx * b.p) - PAD, y = Math.round(b.top - up + cy * b.p) - UP; b.sx = x; b.sy = y; k.drawImage(b.F.A, x, y); e.drawImage(b.F.E, x, y); }
 }
 function composeCity() {
-  const { cx, cy, M, D, hot } = City, id = [cx * 3 | 0, cy * 3 | 0].join(); if (id === City.last) return; City.last = id;
-  const k = buf.bg, e = buf.bgE, { W, H, hz } = R, at = p => [Math.round(cx * p) - M, Math.round(cy * p) - (M >> 1)];
+  const { cx, cy, M, D, hot } = City, id = [cx * 3 | 0, cy * 3 | 0, City.d * 400 | 0].join(); if (id === City.last) return; City.last = id;
+  const k = buf.bg, e = buf.bgE, { W, H, hz } = R, at = (p, z) => [Math.round(cx * p) - M, Math.round(cy * p - dropY(z)) - (M >> 1)];
   k.globalAlpha = e.globalAlpha = 1; k.imageSmoothingEnabled = e.imageSmoothingEnabled = false; e.fillStyle = '#000'; e.fillRect(0, 0, W, H);
-  k.drawImage(City.sky, ...at(1)); for (const f of City.far) { k.drawImage(f.A, ...at(f.p)); e.drawImage(f.E, ...at(f.p)); }
+  k.drawImage(City.sky, ...at(1, 'sky')); City.far.forEach((f, n) => { k.drawImage(f.A, ...at(f.p, 'far' + n)); e.drawImage(f.E, ...at(f.p, 'far' + n)); });
   const veil = a => { const q = rgb(hot).join(), g = k.createLinearGradient(0, City.vy - hz * .5, 0, H); g.addColorStop(0, `rgba(${q},0)`); g.addColorStop(.35, `rgba(${q},${a})`); g.addColorStop(1, `rgba(${q},${a * 1.4})`); k.fillStyle = g; k.fillRect(0, 0, W, H); };
-  veil(.2); drawBoxes(k, e, City.mid);
-  const ry = Math.round(City.rail + cy * .4), rx = Math.round(cx * .4); k.fillStyle = mix(D.bld[2], '#8fa6b8', .35); k.fillRect(0, ry, W, 1); k.fillStyle = D.bld[2]; k.fillRect(0, ry + 1, W, 2); e.fillStyle = '#000'; e.fillRect(0, ry, W, 3);
+  veil(.2); drawBoxes(k, e, City.mid, dropY('mid')); if (City.d > .9) street(k, e);
+  const ry = Math.round(City.rail + cy * .4 - dropY('rail')), rx = Math.round(cx * .4); k.fillStyle = mix(D.bld[2], '#8fa6b8', .35); k.fillRect(0, ry, W, 1); k.fillStyle = D.bld[2]; k.fillRect(0, ry + 1, W, 2); e.fillStyle = '#000'; e.fillRect(0, ry, W, 3);
   for (let x = -28 + rx; x < W; x += 37) { k.fillRect(x, ry, 3, H - ry); e.fillRect(x, ry, 3, H - ry); }
+  if (R.H * DROP.rail && City.d > .02) { // voie express, un étage sous le métro aérien : on la découvre en descendant
+    const y = Math.round(City.rail + R.H * .52 + cy * .4 - dropY('rail')); if (y < H && y > -14) { k.fillStyle = mix(D.bld[2], '#a8b4c8', .4); k.fillRect(0, y, W, 2); k.fillStyle = mix(D.bld[2], '#6a7488', .3); k.fillRect(0, y + 2, W, 5); e.fillStyle = '#000'; e.fillRect(0, y - 3, W, 10); for (let x = -10 + rx; x < W; x += 52) { k.fillRect(x, y + 7, 7, H); e.fillRect(x, y + 7, 7, H); e.fillStyle = '#ffd49a'; e.fillRect(x + 26, y - 6, 3, 1); k.fillRect(x + 27, y - 6, 1, 6); e.fillStyle = '#000'; } } }
   veil(.1); const k2 = buf.nr, e2 = buf.nrE; for (const q of [k2, e2]) { q.globalAlpha = 1; q.globalCompositeOperation = 'source-over'; q.imageSmoothingEnabled = false; q.clearRect(0, 0, W, H); }
-  drawBoxes(k2, e2, City.near);
-  const c = [Math.round(cx * .13) - M, Math.round(cy * .13)]; k2.drawImage(City.cab.A, ...c); e2.drawImage(City.cab.E, ...c);
+  drawBoxes(k2, e2, City.near, dropY('near')); if (City.d > .9) pavement(k2, e2);
+  const c = [Math.round(cx * .13) - M, Math.round(cy * .13 - dropY('cab'))]; k2.drawImage(City.cab.A, ...c); e2.drawImage(City.cab.E, ...c);
+}
+
+/* ---------- La rue, au pied de l'immeuble ---------- */
+function street(k, e) { // chaussée en perspective, vitrines au pied des tours du second plan
+  const { vx, vy, cx, D } = City, { W, H } = R, Y = streetY(), Ym = Math.round(vy + (Y - vy) * DROP.mid / DROP.near); if (Ym >= H) return; const L = lit(S), r = rng(91);
+  for (let y = Ym; y < H; y++) { k.fillStyle = mix('#20222f', '#3a3c4e', (y - Ym) / (H - Ym)); k.fillRect(0, y, W, 1); } e.fillStyle = '#000'; e.fillRect(0, Ym, W, H - Ym);
+  for (let x = -20; x < W + 20; ) { const w = 13 + r() * 10 | 0, X = Math.round(x + cx * .52), c = D.neon[r() * 5 | 0], on = r() < .15 + .85 * L; k.fillStyle = mix(D.bld[1], '#000000', .3); k.fillRect(X, Ym - 9, w, 9); k.fillStyle = mix(c, D.bld[1], .4); k.fillRect(X, Ym - 10, w, 2); e.fillStyle = '#000'; e.fillRect(X, Ym - 10, w, 10); if (on) { e.fillStyle = c; e.fillRect(X, Ym - 10, w, 1); e.globalAlpha = .75; e.fillStyle = D.win[r() * 3 | 0]; e.fillRect(X + 2, Ym - 7, w - 5, 5); e.globalAlpha = 1; } x += w + 1; }
+  for (let y = Ym + 1; y < H; y++) { const q = (y - vy) / (Y - vy); for (const a of [-1.15, -.62, .62, 1.15]) { if (Math.abs(a) < 1 && (1 / q * 14 | 0) % 2) continue; k.fillStyle = '#8f93a8'; k.fillRect(Math.round(vx + a * W * .42 * q + cx * (1 - q * .8)), y, Math.max(1, Math.round(q * 2)), 1); } if (q > .7 && q < .82) for (let j = -9; j < 10; j++) { k.fillStyle = '#b4b8c8'; k.fillRect(Math.round(vx + (j - .3) * W * .05 * q * 1.4 + cx * (1 - q * .8)), y, Math.round(W * .03 * q), 1); } }
+}
+function pavement(k, e) { // trottoir et boutiques des tours proches
+  const { cx, D } = City, { W, H } = R, Y = Math.round(streetY() + City.cy * .2); if (Y - 22 >= H) return; const L = lit(S), r = rng(47), AW = ['#c83a4a', '#2f8a6a', '#3a62b0', '#d0902a', '#8a4ab0'];
+  for (const b of City.near) { const X = b.sx + PAD; for (let x = 0; x < b.w - 6;) { const w = Math.min(b.w - x, 16 + r() * 12 | 0), on = r() < .2 + .8 * L, c = AW[r() * 5 | 0], x1 = X + x; k.fillStyle = mix(D.bld[2], '#3a2c34', .5); k.fillRect(x1, Y - 20, w, 20); e.fillStyle = '#000'; e.fillRect(x1, Y - 20, w, 20); if (on) { e.globalAlpha = .8; e.fillStyle = ['#ffca7a', '#ffe9b8', '#9fe8ff'][r() * 3 | 0]; e.fillRect(x1 + 2, Y - 13, w - 8, 10); e.globalAlpha = 1; k.fillStyle = '#2a2028'; for (let q = 4; q < w - 8; q += 4) k.fillRect(x1 + q, Y - 6, 2, 3); } k.fillStyle = '#1a1620'; k.fillRect(x1 + w - 5, Y - 12, 4, 12); e.fillStyle = '#000'; for (let q = 0; q < w; q += 3) { k.fillStyle = (q / 3 | 0) % 2 ? '#ece4dc' : c; k.fillRect(x1 + q, Y - 18, Math.min(3, w - q), 4); e.fillRect(x1 + q, Y - 18, 3, 4); } if (r() < .5) { e.fillStyle = on ? '#ff5a3a' : '#3a1410'; e.fillRect(x1 + 1, Y - 13, 3, 4); } x += w + 1; } }
+  for (let y = Y; y < H; y++) { k.fillStyle = mix('#5a5c70', '#7a7c92', (y - Y) / Math.max(1, H - Y)); k.fillRect(0, y, W, 1); } e.clearRect(0, Y, W, H - Y); k.fillStyle = '#a8acc0'; k.fillRect(0, Y, W, 1);
+  for (let y = Y + 5, g = 5; y < H; y += g, g += 2) { k.fillStyle = '#4a4c60'; k.fillRect(0, y, W, 1); } for (let x = -20; x < W; x += 13) { k.fillStyle = '#4a4c60'; k.fillRect(Math.round(x + cx * .2), Y + 1, 1, H - Y); }
+  for (let i = 0; i < W / 9; i++) { e.globalAlpha = .12 + .4 * L; e.fillStyle = D.neon[r() * 5 | 0]; const x = r() * W | 0, y = Y + 2 + r() * (H - Y) | 0; for (let j = 0; j < 4; j++) e.fillRect(x + (r() * 2 | 0), y + j * 2, 1 + r() * 4 | 0, 1); } e.globalAlpha = 1; // néons dans les flaques
+}
+function liveStreet(o, T) { // passants, vélos, voitures
+  const { D, cx } = City, { W, H } = R, Y = Math.round(streetY() + City.cy * .2); if (City.d < 1 || Y >= H + 12) return; const t = calm ? 4 : T, b = (x, y, w, h, c) => { o.fillStyle = c; o.fillRect(Math.round(x), Math.round(y), w, h); }, wrap = (v, m) => ((v % m) + m) % m;
+  for (let i = 0; i < 4; i++) { const d = i % 2 ? 1 : -1, q = .62 + i * .06, y = City.vy + (Y - City.vy) * q, x = wrap(d * t * (34 + i * 9) + i * 190, W + 160) - 80, c = ['#c83a4a', '#e8e4ec', '#3a62b0', '#e0b030'][i]; b(x, y - 7, 24, 5, c); b(x + 5, y - 11, 13, 4, '#1c2030'); b(x + 6, y - 10, 5, 3, '#7fa8c8'); b(x + 12, y - 10, 5, 3, '#7fa8c8'); b(x + 3, y - 3, 4, 3, '#0c0c14'); b(x + 17, y - 3, 4, 3, '#0c0c14'); b(d > 0 ? x + 23 : x, y - 6, 2, 2, '#fff8d8'); b(d > 0 ? x : x + 23, y - 6, 1, 2, '#ff3b4e'); o.globalAlpha = .22; for (let g = 1; g < 22; g++) b(d > 0 ? x + 24 + g : x - g, y - 6 + g * .08, 1, 2 + g * .12, '#fff4c8'); o.globalAlpha = 1; }
+  for (let i = 0; i < 12; i++) { const d = i % 2 ? 1 : -1, x = wrap(d * t * (7 + i % 4 * 3) + i * 61, W + 40) - 20 + cx * .2, y = Y + 9 + (i * 5) % Math.max(4, H - Y - 4), c = ['#3a4a6a', '#6a3a4a', '#4a4458', '#2f5a50'][i % 4], w = Math.sin(t * 7 + i) > 0; b(x, y - 9, 4, 6, c); b(x, y - 13, 4, 4, '#d8b09a'); b(x, y - 14, 4, 2, i % 3 ? '#1c1620' : '#8a5a34'); b(x + (w ? 0 : 1), y - 3, 1, 3, '#14121c'); b(x + (w ? 3 : 2), y - 3, 1, 3, '#14121c'); if (i % 3 === 0) { const u = D.neon[i % 5]; b(x - 3, y - 17, 10, 1, u); b(x - 2, y - 18, 8, 1, mix(u, '#ffffff', .35)); b(x + 4, y - 16, 1, 8, '#a8a8b8'); } }
 }
 
 /* ---------- Parties animées, dessinées dans le calque lumineux ---------- */
 function liveCity(em, s, T, L) {
   const { W, H, hz } = R, { D, cx, cy, vx, vy } = City, t = calm ? 3 : T;
   // carpe holographique
-  if (L > .12) {
-    const span = W + 120, dir = Math.floor(T * 7 / span) % 2 ? -1 : 1, px = (T * 7 + span * .45) % span - 60, X = (dir > 0 ? px : W - px) + cx * .6, Y = hz * .34 + cy * .6 + Math.sin(T * .35) * 6, z = Math.max(1, Math.min(1.9, hz / 62));
+  if (L > .12 && City.d < 1) {
+    const span = W + 120, dir = Math.floor(T * 7 / span) % 2 ? -1 : 1, px = (T * 7 + span * .45) % span - 60, X = (dir > 0 ? px : W - px) + cx * .6, Y = hz * .34 + cy * .6 + Math.sin(T * .35) * 6 - City.d * H * .4, z = Math.max(1, Math.min(1.9, hz / 62));
     for (let i = 0; i < 46 * z; i++) {
       const q = i / (46 * z), body = q < .72 ? Math.sin(Math.PI * Math.pow(q / .72, .6)) * 7 * z + .5 : (q - .72) * 20 * z, off = Math.sin(q * 5 - T * 2.4) * (1 + q * 5) * z, x = Math.round(X - dir * i);
       for (let y = -Math.round(body); y <= body; y++) { const Yy = Math.round(Y + off + y); if (Yy % 3 === 0) continue; const patch = Math.sin(q * 19) + Math.cos(y * .7 + q * 9) > .35; em.globalAlpha = Math.min(.5, .28 + L * .3); em.fillStyle = q > .72 ? '#e8604f' : patch ? '#ff2a2a' : '#d9a79c'; em.fillRect(x, Yy, 1, 1); }
@@ -219,21 +246,23 @@ function liveCity(em, s, T, L) {
   }
   // circulation en perspective : les files sortent du point de fuite et grossissent en approchant
   const lanes = [[-.62, -.5, 1], [-.5, -.12, -1], [.56, -.36, 1], [.7, -.02, -1], [-.3, -.85, -1], [.34, -.72, 1]], n = Math.round(L * 10);
-  if (!calm) lanes.forEach(([ax, ay, dir], j) => { for (let i = 0; i < n; i++) {
+  if (!calm) lanes.forEach(([ax, ay, dir], j) => { if (City.d > 1.2 && ay > -.3) return; for (let i = 0; i < n; i++) {
     let u = (T * (.055 + j * .006) + i / n + j * .17) % 1; if (dir < 0) u = 1 - u;
     const q = 1 / (1 + (1 - u) * 11), x = vx + ax * W * q * 1.15 + cx * (1 - q * .8), y = vy + ay * hz * q * 1.3 + cy * (1 - q * .8), z = q > .6 ? 3 : q > .28 ? 2 : 1;
     em.globalAlpha = Math.min(1, .35 + q * 1.4); em.fillStyle = dir > 0 ? '#fff0d0' : '#ff4560'; em.fillRect(Math.round(x), Math.round(y), z, z > 2 ? 2 : 1);
     if (z > 1) { em.globalAlpha *= .35; for (let g = 1; g < z * 3; g++) { const w = q * (1 - g * .035 * dir); em.fillRect(Math.round(vx + ax * W * w * 1.15 + cx * (1 - w * .8)), Math.round(vy + ay * hz * w * 1.3 + cy * (1 - w * .8)), 1, 1); } }
   } }); em.globalAlpha = 1;
   // train : il passe, puis la voie reste vide un moment
-  if (!calm && L > .2) { const p = (T * 62) % (W * 3.4 + 260) - 130, y = Math.round(City.rail + cy * .4) - 6; for (let c = 0; c < 5; c++) { const X = Math.round(p - c * 25 + cx * .4); if (X > W || X < -24) continue; em.fillStyle = '#24354a'; em.fillRect(X, y, 24, 6); em.fillStyle = '#ffe2a8'; for (let i = 0; i < 5; i++) em.fillRect(X + 2 + i * 4, y + 1, 3, 2); em.fillStyle = D.neon[0]; em.fillRect(X, y + 4, 24, 1); } }
+  if (!calm && L > .2) { const p = (T * 62) % (W * 3.4 + 260) - 130, y = Math.round(City.rail + cy * .4 - dropY('rail')) - 6; for (let c = 0; c < 5; c++) { const X = Math.round(p - c * 25 + cx * .4); if (X > W || X < -24) continue; em.fillStyle = '#24354a'; em.fillRect(X, y, 24, 6); em.fillStyle = '#ffe2a8'; for (let i = 0; i < 5; i++) em.fillRect(X + 2 + i * 4, y + 1, 3, 2); em.fillStyle = D.neon[0]; em.fillRect(X, y + 4, 24, 1); } }
+  if (!calm && City.d > .02) { const y = Math.round(City.rail + H * .52 + cy * .4 - dropY('rail')); if (y > -10 && y < H) for (let i = 0; i < 4 + L * 12; i++) { const d = i % 2 ? 1 : -1, x = ((d * T * (38 + i % 5 * 7) + i * 67) % (W + 40) + W + 40) % (W + 40) - 20; em.fillStyle = '#1c2230'; em.fillRect(Math.round(x), y - 3, 9, 3); em.fillStyle = d > 0 ? '#fff4d0' : '#ff4560'; em.fillRect(Math.round(x + (d > 0 ? 8 : 0)), y - 2, 2, 1); em.globalAlpha = .4; em.fillRect(Math.round(x + (d > 0 ? 10 : -7)), y - 2, 7, 1); em.globalAlpha = 1; } } // voie express
 }
 // Enseignes capricieuses et écrans des tours proches
 function liveNear(em, T) {
-  const t = calm ? 3 : T;
+  const t = calm ? 3 : T; liveStreet(em, T);
+  const low = City.d > .9 ? streetY() - 21 : 1e9; // rien ne s'allume devant les boutiques ni le trottoir
   for (const b of City.near) {
-    for (const q0 of b.F.shaky) { const q = { ...q0, x: q0.x + b.sx, y: q0.y + b.sy }; const v = (t + q.ph) % 9; if (calm || v > .9 || (v > .25 && v < .5)) paintSign(em, q); else { em.globalAlpha = .18; paintSign(em, q); em.globalAlpha = 1; } }
-    for (const q0 of b.F.screens) { const q = { ...q0, x: q0.x + b.sx, y: q0.y + b.sy };
+    for (const q0 of b.F.shaky) { const q = { ...q0, x: q0.x + b.sx, y: q0.y + b.sy }; if (q.y + q.h > low) continue; const v = (t + q.ph) % 9; if (calm || v > .9 || (v > .25 && v < .5)) paintSign(em, q); else { em.globalAlpha = .18; paintSign(em, q); em.globalAlpha = 1; } }
+    for (const q0 of b.F.screens) { const q = { ...q0, x: q0.x + b.sx, y: q0.y + b.sy }; if (q.y + q.h > low) continue;
       em.save(); em.beginPath(); em.rect(q.x, q.y, q.w, q.h); em.clip(); em.globalAlpha = .8;
       em.fillStyle = mix(q.col, '#0a0618', .72); em.fillRect(q.x, q.y, q.w, q.h);
       const cx = q.x + (q.w >> 1), cy = q.y + (q.h >> 1), u = t * .8 + q.ph; em.fillStyle = q.col;
@@ -259,4 +288,4 @@ function steam(o, T) { // vapeur des bouches d'aération, de part et d'autre de 
   for (let i = 0; i < 14; i++) { const u = (T * .11 + i / 14) % 1, x = (i % 2 ? x0 + 4 : x1 - 4) + Math.sin(u * 5 + i) * 5 * u, y = R.hz + 16 - u * R.hz * .75, q = 5 + u * 20; o.globalAlpha = (.05 + .13 * lit(S)) * Math.sin(u * 3.14); o.drawImage(l, x - q, y - q, q * 2, q * 2); }
   o.globalAlpha = 1; o.globalCompositeOperation = 'source-over';
 }
-function foreground(o) { const f = City.front; o.imageSmoothingEnabled = true; o.drawImage(f, -City.cx * .8 - City.M * 2, -City.cy * .8 - 4, f.width * 2, f.height * 2); o.imageSmoothingEnabled = false; }
+function foreground(o) { const f = City.front; o.imageSmoothingEnabled = true; o.drawImage(f, -City.cx * .8 - City.M * 2, -City.cy * .8 - 4 - City.d * R.H * .1, f.width * 2, f.height * 2); o.imageSmoothingEnabled = false; }

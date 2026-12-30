@@ -6,6 +6,7 @@ const newState = () => Object.defineProperty(blank(), 'grid', { get() { return t
 const floorCount = s => 1 + lvl(s, 'etage');
 function onFloor(s, f, fn) { const was = s.fl; s.fl = f; try { return fn(); } finally { s.fl = was; } }
 const perFloor = (s, fn) => Array.from({ length: floorCount(s) }, (_, f) => onFloor(s, f, () => fn(f)));
+// Atouts : au 1er étage (fl 1) tout pousse 15 % plus vite, au rez-de-chaussée (fl 2) tout vaut 20 % de plus.
 // Change d'étage. Les glitchs n'apparaissent que sous les yeux du joueur : ils disparaissent quand il s'en va.
 function goFloor(s, f) { if (f === s.fl || f < 0 || f >= floorCount(s)) return false; for (const p of s.grid) if (p) p.v = 0; s.fl = f; return true; }
 const blank = () => ({ v: 3, lm: 12, run: 0, all: 0, district: 0, mut: 0, up: {}, lab: {}, floors: Array.from({ length: FLOORS }, emptyGrid), fl: 0, harv: 0, obj: 0, seen: 1, frenzy: 0, pol: 0, found: [], best: 1, ord: null, ordIn: 20, ordN: 0, vir: 50, aim: -1, film: -1, xp: {}, vars: {}, caps: 0, lucky: 0, deco: [], day: null, streak: 0, wx: null, wxIn: 150, snd: true, mus: true, pause: false, t: Date.now() });
@@ -13,10 +14,11 @@ const lvl = (s, k) => s.up[k] || 0, lab = (s, k) => s.lab[k] || 0;
 const tech = (s, k) => lvl(s, k) >= TECH[k][0], wxIs = (s, k) => !!s.wx && s.wx.k === k;
 const mastery = (s, k) => { const n = s.xp[k] || 0; let l = 0; while (l < 3 && n >= mastNeed(k, l)) l++; return l; };
 const varCount = s => Object.values(s.vars).reduce((n, v) => n + v.filter(Boolean).length, 0);
-// Bonus permanent : 4 % par espèce créée, paliers de MILES, et 1 % par variante trouvée.
-function collBonus(s) { let m = (1 + .04 * s.found.length) * (1 + .01 * varCount(s)), p = 1; for (const [n, x] of MILES) if (s.found.length >= n) p = x; return m * p; }
+// Bonus permanent : par espèce créée, par palier (MILES) et par variante trouvée.
+function collBonus(s) { let m = (1 + BAL.coll * s.found.length) * (1 + BAL.vari * varCount(s)), p = 1; for (const [n, x] of MILES) if (s.found.length >= n) p = x; return m * p; }
 const unlocked = (s, k) => isBase(k) ? BASE.indexOf(k) < s.seen : s.found.includes(k);
-const goalOf = s => 8e6 * Math.pow(60, s.district);
+const goalOf = s => BAL.goals[Math.min(s.district, BAL.goals.length - 1)] * Math.pow(BAL.goalMul, Math.max(0, s.district - BAL.goals.length + 1));
+const priceK = s => Math.pow(BAL.price, s.district); // chaque ville est plus chère à équiper que la précédente
 const lit = s => Math.min(1, Math.pow(s.run / goalOf(s), .3));
 const droneCount = s => lvl(s, 'drone') + lab(s, 'memoire');
 const species = s => new Set(s.grid.filter(Boolean).map(p => p.k)).size;
@@ -46,7 +48,8 @@ function lightAt(s, i) {
   }
   return wxIs(s, 'brume') ? l / 2 : l;
 }
-const lightK = s => (1 + .2 * lvl(s, 'reflet')) * (1 + .25 * lab(s, 'halo'));
+const lightK = s => (1 + BAL.reflet * lvl(s, 'reflet')) * (1 + BAL.halo * lab(s, 'halo'));
+const soften = x => x <= BAL.soft ? x : BAL.soft + (x - BAL.soft) * BAL.softK; // au-delà d'un seuil, la lumière accélère de moins en moins
 const lightX = (s, i) => 1 + lightAt(s, i) * lightK(s); // la « lumière x1,6 » montrée au joueur
 const around = (s, i, f) => NEAR[i].reduce((n, [j, d]) => n + (d === 1 && isOpen(s, j) && f(s.grid[j]) ? 1 : 0), 0);
 function speedAt(s, i) {
@@ -55,12 +58,12 @@ function speedAt(s, i) {
   let near = 0, all = 0; for (const [j, d] of NEAR[i]) if (d === 1 && s.grid[j] && !s.grid[j].v) near += s.grid[j].k === 15 ? .15 : fxOf(s.grid[j].k).haste || 0;
   for (const q of s.grid) if (q && fxOf(q.k).hasteAll) all = Math.max(all, fxOf(q.k).hasteAll); // plusieurs ne s'ajoutent pas
   const wxS = p && s.wx && fxOf(p.k).swift || 1;
-  return lone * wxS * (1 + near) * (1 + all) * (wxIs(s, 'petales') ? 1.5 : 1) * (1 + .12 * lvl(s, 'nutri')) * (1 + .25 * lab(s, 'racine')) * (1 + lightAt(s, i) * lightK(s) * (p && p.k === 5 ? 2 : 1));
+  return (s.fl === 1 ? 1.15 : 1) * lone * wxS * (1 + near) * (1 + all) * (wxIs(s, 'petales') ? 1.5 : 1) * (1 + BAL.nutri * lvl(s, 'nutri')) * (1 + BAL.racine * lab(s, 'racine')) * soften(1 + lightAt(s, i) * lightK(s) * (p && p.k === 5 ? 2 : 1));
 }
 function mixAt(s, i) {
   const k = s.grid[i].k, set = new Set();
   for (const [j, d] of NEAR[i]) if (d === 1 && s.grid[j] && s.grid[j].k !== k) set.add(s.grid[j].k);
-  return set.size * (.15 + .05 * lvl(s, 'prisme'));
+  return set.size * (BAL.mix + BAL.mixUp * lvl(s, 'prisme'));
 }
 // Effets propres aux espèces de la deuxième vague, décrits par fx dans data.js.
 const goldCount = s => PLANTS.reduce((n, _, k) => n + (mastery(s, k) === 3 ? 1 : 0), 0);
@@ -114,17 +117,17 @@ function valueAt(s, i) {
   if (s.grid.some(q => q && q.k === 23)) base *= 1 + .02 * s.found.length;
   const ml = mastery(s, p.k); if (ml) base *= MASTERY[ml - 1][2];
   if (p.q) base *= VARIANTS[p.q - 1][2];
-  base *= fxValue(s, i, p);
-  return base * collBonus(s) * Math.pow(1.25, lvl(s, 'engrais')) * Math.pow(1.5, lab(s, 'seve')) * (1 + mixAt(s, i)) * (1 + .25 * fib);
+  base *= fxValue(s, i, p) * (s.fl === 2 ? 1.2 : 1); // au rez-de-chaussée, les fleurs se vendent sur place
+  return base * collBonus(s) * Math.pow(1 + BAL.engrais, lvl(s, 'engrais')) * Math.pow(BAL.seve, lab(s, 'seve')) * (1 + mixAt(s, i)) * (1 + BAL.fern * fib);
 }
 
-const seedCost = (s, k) => Math.ceil(PLANTS[k].cost * Math.pow(1.13, s.grid.filter(p => p && p.k === k).length));
+const seedCost = (s, k) => Math.ceil(PLANTS[k].cost * Math.pow(BAL.seed, s.grid.filter(p => p && p.k === k).length));
 function upCost(s, k) {
   const u = UPGRADES[k], n = lvl(s, k);
   if (u.max && n >= u.max) return Infinity;
-  return u.costs ? u.costs[n] : Math.ceil(u.base * Math.pow(u.mul, n));
+  return Math.ceil((u.costs ? u.costs[n] : u.base * Math.pow(u.mul, n)) * priceK(s));
 }
-const labCost = (s, k) => LAB[k].max && lab(s, k) >= LAB[k].max ? Infinity : 1 + lab(s, k);
+const labCost = (s, k) => LAB[k].max && lab(s, k) >= LAB[k].max ? Infinity : 1 + lab(s, k) * (lab(s, k) + 1) / 2;
 
 function earn(s, n) { s.lm += n; s.run += n; s.all += n; }
 const sprout = k => ({ k, g: 0, r: 0, v: 0, s: 0, q: 0 });
@@ -152,7 +155,7 @@ function rollVariant(s, hand, rnd, luck = 1) {
 function harvest(s, i, rnd = Math.random, mult = 1, hand = 0) {
   const p = s.grid[i];
   if (!p || p.g < 1 || p.v) return null;
-  const f = fxOf(p.k), nth = (s.xp[p.k] || 0) + 1, mut = rnd() < .03 * lab(s, 'mutation'), v = valueAt(s, i) * (mut ? 8 : 1) * mult * (f.auto && !hand ? f.auto : 1) * (f.tenth && nth % 10 === 0 ? f.tenth : 1) * (f.every && nth % f.every[0] === 0 ? f.every[1] : 1);
+  const f = fxOf(p.k), nth = (s.xp[p.k] || 0) + 1, mut = rnd() < .01 * lab(s, 'mutation'), v = valueAt(s, i) * (mut ? 8 : 1) * mult * (f.auto && !hand ? f.auto : 1) * (f.tenth && nth % 10 === 0 ? f.tenth : 1) * (f.every && nth % f.every[0] === 0 ? f.every[1] : 1);
   earn(s, v); s.harv++; p.r = 0; p.s = hand ? Math.min(10, (p.s || 0) + 1) : 0;
   const was = mastery(s, p.k), q = p.q || 0; let first = false; s.xp[p.k] = (s.xp[p.k] || 0) + 1; const up = mastery(s, p.k) > was ? was + 1 : 0;
   if (q) { const c = s.vars[p.k] = s.vars[p.k] || [0, 0, 0]; first = !c[q - 1]; c[q - 1]++; if (q === 2) addPollen(s, 3); if (q === 3) s.caps++; dayHit(s, 'variante', 1); }
@@ -192,8 +195,8 @@ const linkable = (s, i, j) => touching(i, j, tech(s, 'bobine') ? 2 : 1);
 const linkOf = k => k === 6 ? 2 : fxOf(k).link || 1, endsOf = (a, b) => (a === 6 ? .2 : fxOf(a).first || 0) + (fxOf(b).last || 0); // maillon plus fort, bonus de début et de fin
 function chainMult(s, c) {
   let m = 1;
-  for (let i = 1; i < c.length; i++) { const a = s.grid[c[i - 1]].k, b = s.grid[c[i]].k; m += (a === b ? .05 : .2) * linkOf(b); }
-  if (tech(s, 'prisme') && new Set(c.map(i => s.grid[i].k)).size >= 4) m += .4;
+  for (let i = 1; i < c.length; i++) { const a = s.grid[c[i - 1]].k, b = s.grid[c[i]].k; m += (a === b ? BAL.same : BAL.diff) * linkOf(b); }
+  if (tech(s, 'prisme') && new Set(c.map(i => s.grid[i].k)).size >= 4) m += BAL.prisme;
   return m + (c.length > 1 ? endsOf(s.grid[c[0]].k, s.grid[c[c.length - 1]].k) : 0);
 }
 // Plantes réellement récoltées : la chaîne, plus les voisines mûres des orchidées-orage.
@@ -324,7 +327,7 @@ function openCapsule(s, rnd = Math.random) {
   let x = rnd() * odds.reduce((a, o) => a + o[1], 0), type = 'pollen'; for (const [t, w] of odds) { x -= w; if (x < 0) { type = t; break; } }
   if (type === 'deco') { const k = left[rnd() * left.length | 0]; s.deco.push(k); return { type, k }; }
   if (type === 'pollen') { const n = 12 + (rnd() * 14 | 0); s.pol += n; return { type, n }; }
-  if (type === 'lumens') { const n = Math.ceil(Math.max(200, ratePerSec(s) * 240, s.lm * .2)); earn(s, n); return { type, n }; }
+  if (type === 'lumens') { const n = Math.ceil(Math.max(100, ratePerSec(s) * BAL.caps, s.lm * BAL.capsLm)); earn(s, n); return { type, n }; }
   if (type === 'graine') { s.lucky += 3; return { type, n: 3 }; }
   if (type === 'frenesie') { s.frenzy = Math.max(s.frenzy, 40); return { type, n: 40 }; }
   s.mut++; return { type, n: 1 };
@@ -360,13 +363,13 @@ function cure(s, i) {
 }
 
 /* ---------- Commandes ---------- */
-const boostK = s => Math.pow(1.25, lvl(s, 'engrais')) * Math.pow(1.5, lab(s, 'seve'));
-const upBase = ([, k, n]) => UPGRADES[k].base * Math.pow(UPGRADES[k].mul, n - 1);
+const boostK = s => Math.pow(1 + BAL.engrais, lvl(s, 'engrais')) * Math.pow(BAL.seve, lab(s, 'seve'));
+const upBase = ([, k, n], s) => UPGRADES[k].base * Math.pow(UPGRADES[k].mul, n - 1) * priceK(s);
 function newOrder(s, rnd = Math.random) {
-  const rich = Math.max(ratePerSec(s) * 60, s.lm * .15, 60), roll = rnd();
+  const rich = Math.max(ratePerSec(s) * 60 * BAL.order, s.lm * .03, 60), roll = rnd();
   // une quête sur trois demande de créer une espèce encore inconnue, si ses deux parents sont débloqués
-  const born = HYB.filter(k => !s.found.includes(k) && PLANTS[k].from.every(p => unlocked(s, p)) && PLANTS[k].need.every(c => c[0] !== 'gear' || upBase(c) < s.lm * 30 + 2e3)).slice(0, 3);
-  if (born.length && roll < .38) { const k = born[rnd() * born.length | 0]; return { type: 'espece', need: [{ k, n: 1, d: 0 }], end: 600, max: 600, lm: Math.ceil(rich * 3 + PLANTS[k].cost * .5), pol: 6 + Math.round(PLANTS[k].pol / 4), mut: 1 }; }
+  const born = HYB.filter(k => !s.found.includes(k) && PLANTS[k].from.every(p => unlocked(s, p)) && PLANTS[k].need.every(c => c[0] !== 'gear' || upBase(c, s) < s.lm * 30 + 2e3)).slice(0, 3);
+  if (born.length && roll < .38) { const k = born[rnd() * born.length | 0]; return { type: 'espece', need: [{ k, n: 1, d: 0 }], end: 600, max: 600, lm: Math.ceil(rich * 2.5), pol: 6 + Math.round(PLANTS[k].pol / 4), mut: 1 }; }
   if (roll > .84) { const len = Math.max(4, chainMax(s) - 1); return { type: 'circuit', need: [{ len, kinds: Math.min(3, species(s)), n: 3, d: 0 }], end: 200, max: 200, lm: Math.ceil(rich * 2), pol: 8 }; }
   if (roll > .74 && s.harv > 120) { if (!s.grid.some(p => p && p.v)) s.vir = Math.min(s.vir, 8); return { type: 'glitch', need: [{ n: 4, d: 0 }], end: 240, max: 240, lm: Math.ceil(rich * 2), pol: 6 }; }
   const pool = [...BASE.slice(0, s.seen), ...s.found].filter(k => seedCost(s, k) < s.lm * 4 + 200 || s.grid.some(p => p && p.k === k));
@@ -374,7 +377,7 @@ function newOrder(s, rnd = Math.random) {
   const need = [], c = [...pool].sort((a, b) => PLANTS[b].cost - PLANTS[a].cost).slice(0, 5); let T = 0, val = 0;
   for (let n = Math.min(c.length, rnd() < .55 ? 2 : rnd() < .5 ? 1 : 3); n > 0; n--) { const k = c.splice(rnd() * c.length | 0, 1)[0], q = Math.max(2, Math.min(14, Math.round(240 / PLANTS[k].time * (.7 + rnd() * .6)))); need.push({ k, n: q, d: 0 }); T = Math.max(T, PLANTS[k].time); val += PLANTS[k].val * q; }
   const end = Math.round(160 + T * 1.8);
-  return { type: 'recolte', need, end, max: end, lm: Math.ceil(val * 3 * boostK(s)), pol: 3 + need.length * 2 };
+  return { type: 'recolte', need, end, max: end, lm: Math.ceil(Math.max(60, Math.min(val * BAL.orderVal * boostK(s), rich * 3))), pol: 3 + need.length * 2 };
 }
 // Rend 'new', 'done' ou 'late' quand quelque chose change.
 function stepOrder(s, dt) {
@@ -388,7 +391,7 @@ function buyUp(s, k) { const c = upCost(s, k); if (s.lm < c) return false; s.lm 
 function buyLab(s, k) { const c = labCost(s, k); if (s.mut < c) return false; s.mut -= c; s.lab[k] = lab(s, k) + 1; return true; }
 
 const mutGain = s => s.run < goalOf(s) ? 0 : Math.floor(3 * Math.pow(s.run / goalOf(s), .4)) + s.district;
-const startLm = s => 12 * Math.pow(12, lab(s, 'eclair'));
+const startLm = s => 12 * Math.pow(BAL.eclair, lab(s, 'eclair'));
 function surge(s) {
   const g = mutGain(s); if (!g) return 0;
   s.mut += g; s.district++; s.run = 0; s.up = {}; s.floors = Array.from({ length: FLOORS }, emptyGrid); s.fl = 0; s.frenzy = 0; s.wx = null; s.wxIn = 120; s.ord = null; s.ordIn = 60; s.vir = 60; s.lm = startLm(s);
@@ -405,10 +408,10 @@ function* chainSearch(s, ok, max, width = 220) {
   const val = {}, near = {}, kind = i => s.grid[i].k, far = tech(s, 'bobine') ? 2 : 1, full = tech(s, 'prisme'), storm = cells.some(i => reaps(kind(i)));
   for (let i = 0; i < N * N; i++) if (pickable(s, i)) val[i] = valueAt(s, i);
   for (const i of cells) near[i] = NEAR[i].filter(([j, d]) => d <= far && cells.includes(j)).map(q => q[0]);
-  const sum = c => (storm ? chainList(s, c) : c).reduce((a, i) => a + (val[i] || 0), 0), link = (a, b) => (kind(a) === kind(b) ? .05 : .2) * linkOf(kind(b));
+  const sum = c => (storm ? chainList(s, c) : c).reduce((a, i) => a + (val[i] || 0), 0), link = (a, b) => (kind(a) === kind(b) ? BAL.same : BAL.diff) * linkOf(kind(b));
   // m : liens seuls ; r : gain total de la chaîne telle quelle
   // v : somme des valeurs, k : cases occupées codées en binaire (36 bits, exact dans un nombre)
-  const node = (c, m, v, k) => ({ c, m, v, k, r: (storm ? sum(c) : v) * (1 + m + (c.length > 1 ? endsOf(kind(c[0]), kind(c[c.length - 1])) : 0) + (full && c.length > 3 && new Set(c.map(kind)).size >= 4 ? .4 : 0)) });
+  const node = (c, m, v, k) => ({ c, m, v, k, r: (storm ? sum(c) : v) * (1 + m + (c.length > 1 ? endsOf(kind(c[0]), kind(c[c.length - 1])) : 0) + (full && c.length > 3 && new Set(c.map(kind)).size >= 4 ? BAL.prisme : 0)) });
   let front = cells.map(i => node([i], 0, val[i], 2 ** i)), best = null;
   for (let n = 1; ; n++) {
     for (const f of front) if (!best || f.r > best.r) best = f;
@@ -427,7 +430,7 @@ function bestChain(s, ok, max, width) { const g = chainSearch(s, ok, max, width)
 const restOf = p => fxOf(p.k).aged ? fxOf(p.k).aged[1] : p.k === 16 || p.q ? 25 : PATIENCE;
 const droneReady = (s, drones, i) => pickable(s, i) && s.grid[i].r >= restOf(s.grid[i]) && !(drones.hold && drones.hold.includes(i)) && !(drones.lock && drones.lock.has(i));
 function stepSquad(s, drones, dt, onHarvest, onCombo) {
-  const sp = 2.4 * (1 + .25 * lvl(s, 'rotor')), max = droneLen(s), taken = new Set(drones.flatMap(d => d.path || []));
+  const sp = 2.4 * (1 + BAL.rotor * lvl(s, 'rotor')), max = droneLen(s), taken = new Set(drones.flatMap(d => d.path || []));
   drones.plan = (drones.plan || 0) - dt;
   for (const d of drones) {
     if (d.wait > 0) { d.wait -= dt; continue; }
@@ -447,7 +450,7 @@ function stepSquad(s, drones, dt, onHarvest, onCombo) {
     const parts = [[]]; for (const i of d.path) { const p = parts[parts.length - 1]; if (!droneReady(s, drones, i)) { if (p.length) parts.push([]); } else if (p.length && !linkable(s, p[p.length - 1], i)) parts.push([i]); else p.push(i); }
     const c = parts.filter(p => p.length).sort((a, b) => chainValue(s, b) - chainValue(s, a))[0]; d.path = null; d.wait = .5; if (!c) continue;
     const m = chainMult(s, c), list = chainList(s, c).filter(i => c.includes(i) || (droneReady(s, drones, i) && !taken.has(i))); let total = 0;
-    for (const i of list) { const k = s.grid[i].k, r = harvest(s, i, Math.random, m * (tech(s, 'drone') ? 1 + .1 * drones.length : 1)); if (r) { total += r.v; onHarvest(i, r, true, k); } }
+    for (const i of list) { const k = s.grid[i].k, r = harvest(s, i, Math.random, m * (tech(s, 'drone') ? 1 + .05 * drones.length : 1)); if (r) { total += r.v; onHarvest(i, r, true, k); } }
     const pol = tech(s, 'combo') && c.length >= 4 ? addPollen(s, Math.floor(c.length / 4)) : 0; if (c.length > 1 && onCombo) onCombo(c, m, total, pol);
   }
 }
@@ -462,7 +465,7 @@ function stepDrones(s, drones, dt, onHarvest, onCombo) {
     return;
   }
   if (droneLen(s)) return stepSquad(s, drones, dt, onHarvest, onCombo);
-  const sp = 2.4 * (1 + .25 * lvl(s, 'rotor'));
+  const sp = 2.4 * (1 + BAL.rotor * lvl(s, 'rotor'));
   for (const d of drones) {
     let left = dt; d.path = null;
     if (d.wait > 0) { d.wait -= left; continue; }
@@ -479,7 +482,7 @@ function stepDrones(s, drones, dt, onHarvest, onCombo) {
     const dx = d.to % N - d.x, dy = ((d.to / N) | 0) - d.y, L = Math.hypot(dx, dy);
     if (L <= sp * left) {
       d.x += dx; d.y += dy;
-      const r = harvest(s, d.to, Math.random, tech(s, 'drone') ? 1 + .1 * n : 1); if (r) onHarvest(d.to, r, true);
+      const r = harvest(s, d.to, Math.random, tech(s, 'drone') ? 1 + .05 * n : 1); if (r) onHarvest(d.to, r, true);
       d.to = -1; d.wait = .35;
     } else { d.x += dx / L * sp * left; d.y += dy / L * sp * left; }
   }
@@ -507,14 +510,15 @@ function floorRate(s) {
   const list = [];
   for (let i = 0; i < N * N; i++) { const p = s.grid[i]; if (p) list.push([valueAt(s, i), 1 / (PLANTS[p.k].time / speedAt(s, i) + PATIENCE)]); }
   list.sort((a, b) => b[0] - a[0]);
-  let cap = droneCount(s) / (.35 + 1.6 / (2.4 * (1 + .25 * lvl(s, 'rotor')))), r = 0;
+  let cap = droneCount(s) / (.35 + 1.6 / (2.4 * (1 + BAL.rotor * lvl(s, 'rotor')))), r = 0;
   for (const [v, f] of list) { const n = Math.min(cap, f); r += v * n; cap -= n; }
   const c = droneLen(s); return c > 1 ? r * (1 + .1 * (c - 1)) : r; // combos : estimation prudente
 }
+function flyPrize(s) { const g = Math.max(25, s.lm * BAL.flyLm, ratePerSec(s) * BAL.fly); earn(s, g); return g; } // luciole dorée
 const offlineHours = s => 2 + 2 * lvl(s, 'batterie');
 function offline(s, sec) {
   if (sec < 60 || !droneCount(s) || s.pause) return 0;
-  const g = ratePerSec(s) * Math.min(sec, offlineHours(s) * 3600) * (tech(s, 'batterie') ? .75 : .5);
+  const g = ratePerSec(s) * Math.min(sec, offlineHours(s) * 3600) * (tech(s, 'batterie') ? BAL.offTech : BAL.off);
   earn(s, g);
   return g;
 }

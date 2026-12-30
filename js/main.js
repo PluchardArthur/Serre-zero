@@ -2,20 +2,19 @@ const $ = id => document.getElementById(id), KEY = 'serre-zero';
 let S, squads = [[], [], []], births = [{}, {}, {}], drones = squads[0], tool = 0, goalT = 0, warn = null, hist = [], flyIn = 45, cloud = null, loadedAt = 0, wiped = false;
 
 /* ---------- Étages : une équipe de drones et des croisements par étage ---------- */
-const FNAME = ['Toit', 'B1', 'B2'], FTEXT = ['Le toit', 'B1, la salle des eaux', 'B2, l’ancien métro'];
+const FNAME = ['Toit', '1er', 'RdC'], FTEXT = ['Le toit', '1er étage, la salle des eaux : tout pousse 15 % plus vite', 'Rez-de-chaussée, la boutique de fleurs : les récoltes valent 20 % de plus'];
 function crews(fresh) { if (fresh) { squads = [[], [], []]; births = [{}, {}, {}]; } drones = squads[S.fl]; BR = births[S.fl]; }
 function lift(f) { // l'ascenseur : l'ancienne vue s'en va pendant que la nouvelle arrive
-  if (f >= floorCount(S)) { if (f > floorCount(S)) return tell(`Achète d’abord l’étage ${FNAME[f - 1]}`, '', 2500); openPanel('atelier'); const b = ui.ups.etage; b.scrollIntoView({ block: 'center' }); b.classList.add('neuf'); setTimeout(() => b.classList.remove('neuf'), 3000); return; }
-  const dir = Math.sign(f - S.fl), old = mk(view.width, view.height); old.getContext('2d').drawImage(view, 0, 0); if (!goFloor(S, f)) return;
+  if (f >= floorCount(S)) { if (f > floorCount(S)) return tell(`Achète d’abord le 1er étage`, '', 2500); openPanel('atelier'); const b = ui.ups.etage; b.scrollIntoView({ block: 'center' }); b.classList.add('neuf'); setTimeout(() => b.classList.remove('neuf'), 3000); return; }
+  if (R.move || f === S.fl) return; const dir = Math.sign(f - S.fl), next = S.fl + dir; startMove(S.fl); goFloor(S, next); // un étage à la fois
   chain = null; full = false; drones.hold = null; hideCombo(); mark = -1; drag = -1; R.info = -1; R.parts = []; R.floats = []; R.arcs = []; R.waves = []; WX.bolt = null; crews(); drones.lock = breedLock(S, BR);
-  Snd.tone(dir > 0 ? 420 : 210, .4, .05, 'triangle', dir > 0 ? 210 : 420); draw(S, drones, 0); refresh(); save(); tell(FTEXT[f], 'goal', 1600);
-  if (calm) return; old.id = 'lift'; const was = $('lift'); if (was) was.remove(); view.after(old); const o = { duration: 460, easing: 'cubic-bezier(.45,0,.2,1)' };
-  view.animate([{ transform: `translateY(${dir * 100}%)` }, { transform: 'none' }], o); old.animate([{ transform: 'none' }, { transform: `translateY(${-dir * 100}%)` }], o).onfinish = () => old.remove();
+  Snd.tone(dir > 0 ? 420 : 210, .4, .05, 'triangle', dir > 0 ? 210 : 420); draw(S, drones, 0); refresh(); save(); tell(FTEXT[next], 'goal', 2600);
+  if (next !== f) { const go = () => R.move ? requestAnimationFrame(go) : lift(f); go(); }
 }
 function drawFloors() {
-  const box = $('floors'), n = floorCount(S), on = n > 1 || S.run > UPGRADES.etage.costs[0] * .1 || S.district > 0; box.hidden = !on; if (!on) return;
+  const box = $('floors'), n = floorCount(S), on = n > 1 || S.run > UPGRADES.etage.costs[0] * .1 * priceK(S) || S.district > 0; box.hidden = !on; if (!on) return;
   if (!box.children.length) FNAME.forEach((t, f) => { const b = document.createElement('button'); b.innerHTML = `<span>${t}</span><small></small><i hidden></i>`; b.onclick = () => lift(f); box.append(b); });
-  [...box.children].forEach((b, f) => { const own = f < n; b.hidden = f > n; b.classList.toggle('lock', !own); b.setAttribute('aria-pressed', f === S.fl); b.setAttribute('aria-label', FTEXT[f] + (own ? '' : ', à acheter')); set(b.children[1], own ? '' : fmt(UPGRADES.etage.costs[f - 1])); b.classList.toggle('can', !own && upCost(S, 'etage') <= S.lm);
+  [...box.children].forEach((b, f) => { const own = f < n; b.hidden = f > n; b.classList.toggle('lock', !own); b.setAttribute('aria-pressed', f === S.fl); b.setAttribute('aria-label', FTEXT[f] + (own ? '' : ', à acheter')); set(b.children[1], own ? '' : fmt(UPGRADES.etage.costs[f - 1] * priceK(S))); b.classList.toggle('can', !own && upCost(S, 'etage') <= S.lm);
     b.children[2].hidden = !own || f === S.fl || !S.floors[f].some(p => p && p.g >= 1 && p.r > PATIENCE + 6); }); // pastille : des plantes mûres attendent là-bas
 }
 
@@ -42,7 +41,7 @@ async function linkCloud() {
 function back(sec) {
   const g = offline(S, sec); if (g < 1) return;
   const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60);
-  dialog('Bon retour', `<p>En ${h ? h + ' h ' : ''}${m} min, tes drones ont récolté <strong>${fmt(g)} lumens</strong>.</p><p>Hors ligne, ils tournent à mi-régime pendant ${offlineHours(S)} h au plus.</p><div class="row"><button class="go" data-close>Reprendre</button></div>`);
+  dialog('Bon retour', `<p>En ${h ? h + ' h ' : ''}${m} min, tes drones ont récolté <strong>${fmt(g)} lumens</strong>.</p><p>Hors ligne, ils tournent au ralenti pendant ${offlineHours(S)} h au plus.</p><div class="row"><button class="go" data-close>Reprendre</button></div>`);
 }
 
 const sound = () => { Snd.on = S.snd; Mus.set(S.snd && S.mus); if (S.snd && S.mus && Snd.c) Mus.start(Snd.c); };
@@ -241,12 +240,12 @@ function milestones(i, k, r, auto, far) { // far : récolte sur un autre étage,
   const P = PLANTS[k];
   if (r.q) {
     const v = VARIANTS[r.q - 1], n = varCount(S); burst(i, v[1], 50); wave(i, v[1]); Snd.gold();
-    if (r.first && r.q > 1 && !auto) Reveal.show(k, { kind: 'variante', q: r.q, col: v[1], top: `Première variante ${v[0]}`, name: P.name, info: `Elle valait ${v[2]} fois plus. +1 % sur tous tes gains, pour toujours`, count: `${plur(n, 'variante')} sur ${PLANTS.length * 3} au total` });
-    else tell(`${P.name}, variante ${v[0]}\u00a0: gain x${v[2]}${r.first ? ', et +1 % pour toujours' : ''}`, 'goal', 3500);
+    if (r.first && r.q > 1 && !auto) Reveal.show(k, { kind: 'variante', q: r.q, col: v[1], top: `Première variante ${v[0]}`, name: P.name, info: `Elle valait ${v[2]} fois plus. +0,5 % sur tous tes gains, pour toujours`, count: `${plur(n, 'variante')} sur ${PLANTS.length * 3} au total` });
+    else tell(`${P.name}, variante ${v[0]}\u00a0: gain x${v[2]}${r.first ? ', et +0,5 % pour toujours' : ''}`, 'goal', 3500);
   }
   if (r.up) {
     const M = MASTERY[r.up - 1]; burst(i, M[1], 36); Snd.gold();
-    if (r.up === 3 && !auto) Reveal.show(k, { kind: 'or', q: 1, col: M[1], top: 'Maîtrise d’or', name: P.name, info: 'Ses récoltes valent maintenant le double. Une capsule gagnée', count: `${plur(PLANTS.filter((_, j) => mastery(S, j) === 3).length, 'plante')} en or sur ${PLANTS.length}` });
+    if (r.up === 3 && !auto) Reveal.show(k, { kind: 'or', q: 1, col: M[1], top: 'Maîtrise d’or', name: P.name, info: 'Ses récoltes valent maintenant moitié plus. Une capsule gagnée', count: `${plur(PLANTS.filter((_, j) => mastery(S, j) === 3).length, 'plante')} en or sur ${PLANTS.length}` });
     else tell(`${P.name}\u00a0: maîtrise ${M[0].toLowerCase()}, gains x${String(M[2]).replace('.', ',')}${r.up === 3 ? ' et une capsule' : ''}`, 'goal', 3500);
   }
 }
@@ -279,7 +278,7 @@ function goals() {
 /* ---------- Surcharge ---------- */
 function askSurge() {
   const n = mutGain(S); if (!n) return;
-  const d = dialog('Surcharge', `<p>Tu gagnes <strong>${n} graines mutantes</strong> et tu pars pour « ${DISTRICTS[(S.district + 1) % DISTRICTS.length].name} ».</p><p>Lumens, plantes, étages et améliorations de l’Atelier repartent de zéro. Tes espèces et le Labo restent.</p><div class="row"><button class="go" id="yes">Prendre le train</button><button data-close>Pas encore</button></div>`);
+  const d = dialog('Surcharge', `<p>Tu gagnes <strong>${n} graines mutantes</strong> et tu pars pour « ${DISTRICTS[(S.district + 1) % DISTRICTS.length].name} ».</p><p>Lumens, plantes, étages et améliorations de l’Atelier repartent de zéro. Tes espèces et le Labo restent. Là-bas, équiper la serre coûte ${BAL.price} fois plus cher.</p><div class="row"><button class="go" id="yes">Prendre le train</button><button data-close>Pas encore</button></div>`);
   d.querySelector('#yes').onclick = () => { d.close(); depart(); };
 }
 // Le voyage en train : la partie passe au quartier suivant pendant la traversée du tunnel.
@@ -292,7 +291,7 @@ const myPlants = () => { const n = {}; for (const g of S.floors) for (const p of
 let filmWait = 0;
 function cityFilm(again) {
   const g = mutGain(S), nx = Film.where(S.district + 1); S.film = S.district; save(); openPanel(null); chain = null; drones.hold = null; hideCombo();
-  $('fMsg').textContent = `Partir pour ${nx} te donne ${g} graine${g > 1 ? 's' : ''} mutante${g > 1 ? 's' : ''}. Lumens, plantes, étages et améliorations de l’Atelier repartent de zéro ; tes espèces et le Labo restent.`;
+  $('fMsg').textContent = `Partir pour ${nx} te donne ${g} graine${g > 1 ? 's' : ''} mutante${g > 1 ? 's' : ''}. Lumens, plantes, étages et améliorations de l’Atelier repartent de zéro ; tes espèces et le Labo restent. Là-bas, équiper la serre coûte ${BAL.price} fois plus cher.`;
   $('fGo').textContent = 'Prendre le train'; $('fTitle').textContent = `${DISTRICTS[S.district % 6].name} brille à nouveau`;
   Film.city({ district: S.district, plants: myPlants() });
 }
@@ -327,7 +326,7 @@ function touch(i, first) {
 }
 function info(i) {
   const p = S.grid[i], P = PLANTS[p.k], m = mixAt(S, i); R.info = i; R.infoT = 2.5;
-  tell(`${P.name} : ${fmt(valueAt(S, i))} lm toutes les ${(P.time / speedAt(S, i)).toFixed(1).replace('.', ',')} s · lumière x${(speedAt(S, i) / (1 + .12 * lvl(S, 'nutri')) / (1 + .25 * lab(S, 'racine'))).toFixed(1).replace('.', ',')}${m ? ` · mélange +${Math.round(m * 100)} %` : ''}`, '', 3000);
+  tell(`${P.name} : ${fmt(valueAt(S, i))} lm toutes les ${(P.time / speedAt(S, i)).toFixed(1).replace('.', ',')} s · lumière x${(speedAt(S, i) / (1 + BAL.nutri * lvl(S, 'nutri')) / (1 + BAL.racine * lab(S, 'racine'))).toFixed(1).replace('.', ',')}${m ? ` · mélange +${Math.round(m * 100)} %` : ''}`, '', 3000);
 }
 // Circuit : la chaîne suit le doigt, tout est récolté quand on le lève.
 let chain = null, mark = -1;
@@ -371,7 +370,7 @@ const HOW = {
 };
 const prize = o => `${fmt(o.lm)} lumens, ${o.pol} pollens${o.mut ? ', 1 graine mutante' : ''} et 1 capsule`;
 function born(r, far) {
-  if (!r) return; const P = PLANTS[r.k]; if (far) { save(); if (r.fresh) Reveal.show(r.k); else tell(`${FEM(r.k) ? 'Une' : 'Un'} ${P.name} est né${FEM(r.k) ? 'e' : ''} à l’étage ${FNAME[far.f]}`, 'goal', 2500); return; }
+  if (!r) return; const P = PLANTS[r.k]; if (far) { save(); if (r.fresh) Reveal.show(r.k); else tell(`${FEM(r.k) ? 'Une' : 'Un'} ${P.name} est né${FEM(r.k) ? 'e' : ''} ${['sur le toit', 'au 1er étage', 'au rez-de-chaussée'][far.f]}`, 'goal', 2500); return; }
   arc(r.i, r.at); arc(r.j, r.at); burst(r.at, P.col, 60); wave(r.at, P.col); wave(r.i, P.col); if (!r.fresh) Snd.gold(); R.pulse = r.fresh ? .7 : .25; save();
   if (r.fresh) { chain = null; drones.hold = null; hideCombo(); Reveal.show(r.k); } else tell(`${FEM(r.k) ? 'Une' : 'Un'} ${P.name} est né${FEM(r.k) ? 'e' : ''}`, 'goal', 2500);
 }
@@ -389,7 +388,7 @@ function orders(dt) {
 function catchFly() {
   R.fly = null; Snd.gold();
   if (Math.random() < .5) { S.frenzy = tech(S, 'luciole') ? 25 : 15; tell(`Frénésie : tout pousse trois fois plus vite pendant ${S.frenzy} s`, 'goal'); }
-  else { const g = Math.max(25, S.lm * .1, ratePerSec(S) * 60); earn(S, g); tell(`Luciole dorée : +${fmt(g)} lumens`, 'goal'); }
+  else { const g = flyPrize(S); tell(`Luciole dorée : +${fmt(g)} lumens`, 'goal'); }
 }
 function bind() {
   const v = $('view'), pos = e => { const b = v.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }, low = p => p.map(a => a * R.dpr / R.sc);

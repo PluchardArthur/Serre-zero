@@ -1,10 +1,26 @@
 // Toutes les valeurs d'équilibrage sont ici.
+// Curseurs d'équilibre. node test/sim.js mesure leur effet sur la durée de chaque ville.
+const BAL = {
+  goals: [1e9, 3e10, 3e11, 5e12, 4e13, 2e14], goalMul: 4, // lumens pour rallumer chaque ville, puis multiplicateur au-delà
+  price: 12,                    // les améliorations coûtent tant de fois plus cher à chaque ville
+  engrais: .12, nutri: .07, reflet: .1, rotor: .15, // gain par niveau
+  mix: .08, mixUp: .02,         // valeur par espèce voisine différente, puis par niveau de Prisme
+  fern: .15,                    // fougère fibre
+  steep: .1,                    // rendement décroissant des espèces chères
+  soft: 2, softK: .4,           // la lumière accélère à fond jusqu'à x2, puis à 40 %
+  same: .03, diff: .12, prisme: .25, // maillons d'un circuit, bonus du prisme muté
+  seed: 1.2,                    // une même graine coûte 20 % de plus à chaque exemplaire
+  coll: .02, vari: .005,        // par espèce créée, par variante trouvée
+  seve: 1.25, racine: .12, halo: .12, eclair: 5, // Labo
+  fly: 15, flyLm: .02, caps: 40, capsLm: .03, order: .8, orderVal: 1.2, // lucioles, capsules, quêtes
+  off: .25, offTech: .4,        // hors ligne
+};
 const N = 6; // la terrasse fait 6 x 6 cases au maximum
 
 const PLANTS = [
   { name: 'Lumiherbe', col: '#3df5ff', cost: 10, time: 6, val: 4, light: .12, reach: 1, info: 'Pousse très vite' },
   { name: 'Champi-néon', col: '#ff3fa4', cost: 60, time: 14, val: 14, light: .35, reach: 1, info: 'Éclaire fort ses voisines' },
-  { name: 'Fougère fibre', col: '#9dff4a', cost: 500, time: 30, val: 70, light: .15, reach: 1, info: 'Ses voisines valent +25 %' },
+  { name: 'Fougère fibre', col: '#9dff4a', cost: 500, time: 30, val: 70, light: .15, reach: 1, info: 'Ses voisines valent +15 %' },
   { name: 'Cactus Tesla', col: '#ffd23f', cost: 7e3, time: 40, val: 480, light: .2, reach: 1, info: 'Récolté, il fait bondir ses voisines' },
   { name: 'Lotus plasma', col: '#9a7bff', cost: 1.2e5, time: 90, val: 5e3, light: .4, reach: 2, info: 'Éclaire à deux cases' },
   { name: 'Arbre-étoile', col: '#ff8a4a', cost: 2.5e6, time: 240, val: 9e4, light: .5, reach: 2, info: 'La lumière compte double pour lui' },
@@ -108,6 +124,9 @@ const PLANTS = [
 const fxOf = k => PLANTS[k].fx || NOFX, NOFX = {};
 const genOf = k => PLANTS[k].from ? 1 + Math.max(...PLANTS[k].from.map(genOf)) : 0;
 const FEM = k => /^(Lumiherbe|Fougère|Mousse|Morille|Liane|Orchidée|Courge|Fleur|Pivoine|Glycine|Méduse|Anémone|Tulipe|Rose|Passiflore|Citrouille|Vigne|Lanterne|Treille|Belladone|Lune|Forêt|Forge|Ombre)/.test(PLANTS[k].name);
+// Les espèces chères rapportent un peu moins que leur prix ne le laisserait croire : c'est ce qui donne sa longueur au jeu.
+const round2 = v => { const p = Math.pow(10, Math.floor(Math.log10(v)) - 1); return Math.round(v / p) * p; };
+function tunePlants() { for (const P of PLANTS) { P.raw = P.raw || P.val; P.val = P.cost > 1000 ? round2(P.raw * Math.pow(P.cost / 1000, -BAL.steep)) : P.raw; } }
 const isBase = k => !PLANTS[k].from;
 const BASE = PLANTS.map((_, k) => k).filter(isBase).sort((a, b) => PLANTS[a].cost - PLANTS[b].cost); // ordre de déblocage
 const HYB = PLANTS.map((_, k) => k).filter(k => !isBase(k)).sort((a, b) => PLANTS[a].cost - PLANTS[b].cost);
@@ -117,23 +136,23 @@ const TECH = {
   engrais: [5, 'Bio-réacteur', 'une récolte sur douze donne du pollen'],
   nutri: [5, 'Racines nano', 'les plantes repartent à 12 % après récolte'],
   reflet: [4, 'Miroirs actifs', 'la lumière porte une case plus loin'],
-  prisme: [4, 'Spectre complet', 'circuits de 4 espèces ou plus : +40 %'],
+  prisme: [4, 'Spectre complet', 'circuits de 4 espèces ou plus : +25 %'],
   bobine: [4, 'Supraconducteur', 'les circuits sautent par-dessus une case'],
   main: [4, 'Main de foudre', 'toucher une pousse réveille aussi ses voisines'],
-  drone: [3, 'Ruche', 'les drones récoltent 10 % de plus par drone'],
+  drone: [3, 'Ruche', 'les drones récoltent 5 % de plus par drone'],
   combo: [5, 'Esprit d’essaim', 'les combos des drones donnent aussi du pollen'],
   rotor: [4, 'Drones soigneurs', 'ils réparent les glitchs'],
   luciole: [2, 'Essaim', 'la frénésie dure 25 s'],
-  batterie: [2, 'Pile à fusion', 'hors ligne, les drones tournent à 75 %'],
+  batterie: [2, 'Pile à fusion', 'hors ligne, les drones tournent à 40 %'],
 };
 
 // Maîtrise : [nom, couleur, gain]. Les seuils sont en récoltes, plus bas pour les plantes lentes.
-const MASTERY = [['Bronze', '#e0955a', 1.2], ['Argent', '#e3eef7', 1.5], ['Or', '#ffd23f', 2]];
+const MASTERY = [['Bronze', '#e0955a', 1.1], ['Argent', '#e3eef7', 1.25], ['Or', '#ffd23f', 1.5]];
 const mastNeed = (k, l) => Math.max(3, Math.round([25, 120, 400][l] * Math.min(1, Math.sqrt(10 / PLANTS[k].time))));
 // Variantes rares : [nom, couleur, gain, une chance sur]
-const VARIANTS = [['dorée', '#ffd84a', 5, 60], ['holographique', '#7ff0ff', 15, 180], ['noire', '#9a4dff', 50, 600]];
+const VARIANTS = [['dorée', '#ffd84a', 3, 60], ['holographique', '#7ff0ff', 8, 180], ['noire', '#9a4dff', 25, 600]];
 const DECOS = ['Maneki-neko', 'Lanterne', 'Daruma', 'Carillon', 'Bocal', 'Borne d’arcade', 'Bol de ramen', 'Torii'];
-const MILES = [[5, 1.25], [10, 1.6], [14, 2.5], [20, 3.2], [27, 4.2], [34, 6], [45, 8.5], [60, 12]]; // paliers de collection
+const MILES = [[5, 1.1], [10, 1.2], [14, 1.35], [20, 1.5], [27, 1.7], [34, 1.9], [45, 2.2], [60, 3]]; // paliers de collection
 
 const WEATHER = {
   petales: { name: 'Pluie de pétales', info: 'tout pousse 50 % plus vite', time: 70, col: '#ffb0dc' },
@@ -145,27 +164,27 @@ const WEATHER = {
 
 const UPGRADES = {
   terrasse: { name: 'Terrasse', info: 'Agrandit la serre', costs: [250, 8e3, 4e5], max: 3 },
-  etage: { name: 'Étage inférieur', info: 'Une serre de plus sous la première, avec sa propre équipe de drones', costs: [2e6, 1.2e9], max: 2 },
+  etage: { name: 'Étage inférieur', info: 'D’abord le 1er étage (pousse +15 %), puis la boutique au rez-de-chaussée (valeur +20 %). Chacun a ses drones', costs: [2e6, 1.2e9], max: 2 },
   drone: { name: 'Drone', info: 'Récolte tout seul', base: 400, mul: 9, max: 5 },
   bobine: { name: 'Bobine', info: 'Circuits plus longs d’une plante', base: 200, mul: 3.2, max: 12 },
-  engrais: { name: 'Engrais quantique', info: 'Récoltes +25 %', base: 40, mul: 2.3 },
-  nutri: { name: 'Nutriments', info: 'Pousse +12 %', base: 100, mul: 2.6 },
-  reflet: { name: 'Réflecteurs', info: 'Effet de la lumière +20 %', base: 300, mul: 3 },
-  prisme: { name: 'Prisme', info: 'Bonus de mélange +5 pts', base: 1200, mul: 3.4, max: 12 },
+  engrais: { name: 'Engrais quantique', info: 'Récoltes +12 %', base: 60, mul: 2.3 },
+  nutri: { name: 'Nutriments', info: 'Pousse +7 %', base: 150, mul: 2.5 },
+  reflet: { name: 'Réflecteurs', info: 'Effet de la lumière +10 %', base: 400, mul: 2.9 },
+  prisme: { name: 'Prisme', info: 'Bonus de mélange +2 pts', base: 1200, mul: 3.4, max: 12 },
   main: { name: 'Main chaude', info: 'Toucher une pousse : +0,5 s', base: 60, mul: 2.5, max: 15 },
   combo: { name: 'Pilote de combos', info: 'Les drones récoltent en circuit, une plante de plus par niveau', base: 6e3, mul: 3.5, max: 10 },
-  rotor: { name: 'Rotors', info: 'Drones 25 % plus rapides', base: 900, mul: 3, max: 10 },
+  rotor: { name: 'Rotors', info: 'Drones 15 % plus rapides', base: 900, mul: 3, max: 10 },
   luciole: { name: 'Appât à lucioles', info: 'Lucioles dorées plus fréquentes', base: 3e3, mul: 6, max: 5 },
   batterie: { name: 'Batteries', info: '+2 h de récolte hors ligne', base: 2e3, mul: 6, max: 5 },
 };
 
 const LAB = {
-  seve: { name: 'Sève ancestrale', info: 'Récoltes x1,5' },
-  racine: { name: 'Racines vives', info: 'Pousse +25 %' },
-  halo: { name: 'Halo mutant', info: 'Effet de la lumière +25 %' },
-  mutation: { name: 'Mutation', info: '+3 % de chance de récolte x8', max: 8 },
+  seve: { name: 'Sève ancestrale', info: 'Récoltes +25 %' },
+  racine: { name: 'Racines vives', info: 'Pousse +12 %' },
+  halo: { name: 'Halo mutant', info: 'Effet de la lumière +12 %' },
+  mutation: { name: 'Mutation', info: '+1 % de chance de récolte x8', max: 8 },
   memoire: { name: 'Mémoire de vol', info: 'Un drone dès le départ', max: 3 },
-  eclair: { name: 'Départ éclair', info: 'Commence avec bien plus de lumens', max: 6 },
+  eclair: { name: 'Départ éclair', info: 'Commence avec cinq fois plus de lumens', max: 6 },
 };
 
 // sky : haut, milieu, horizon et rue ; bld : tours lointaines -> proches ; neon : enseignes ; win : fenêtres
@@ -201,3 +220,4 @@ const GOALS = [
   { t: 'Plante un arbre-étoile', ok: s => s.grid.some(p => p && p.k === 5), r: 5e5 },
   { t: 'Atteins Tokyo Zéro, le sixième quartier', ok: s => s.district >= 5, r: 0 },
 ];
+tunePlants();

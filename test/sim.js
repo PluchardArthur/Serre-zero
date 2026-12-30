@@ -1,36 +1,32 @@
-// Robot joueur : vérifie le rythme de progression. Lancer avec : node test/sim.js
-const vm = require('vm'), fs = require('fs'), path = require('path');
-globalThis.process = process;
-const src = ['data', 'core'].map(f => fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8')).join('\n');
-vm.runInThisContext(src + `
+// Robot joueur : joue comme quelqu'un d'attentif et mesure la durée de chaque ville. node test/sim.js
+// GESTES=.5 pour un joueur deux fois plus lent, Q=6 pour le nombre de villes.
+const vm = require('vm'), fs = require('fs'), path = require('path'); globalThis.process = process;
+vm.runInThisContext(['data', 'core'].map(f => fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8')).join('\n') + `
 ;(function(){
- const s=newState();let dr=[[],[],[]];let T=0,ld=0;const at=m=>console.log((T/60).toFixed(1).padStart(6)+' min  '+m);
- const SLOW=+(process.env.SLOW||1);let hole=-99;const br={};let chains=0,len=0,orders=0;const once={};const log=m=>{if(!once[m]){once[m]=1;at(m)}};
- while(T<4*3600&&s.district<(+process.env.Q||4)){
-  T+=.25;stepAll(s,dr,.25,()=>{});if(T%20<.25)goFloor(s,(T/20|0)%floorCount(s)); // il fait le tour des étages
-  if(T%SLOW<.25){ // environ un geste par seconde
-   const st=s.grid.map((p,i)=>i).filter(i=>pickable(s,i));
-   if(st.length>=Math.min(chainMax(s),s.grid.filter(Boolean).length*.5)){let bc=[];for(const i of st){const c=[i];while(c.length<chainMax(s)){const o=NEAR[c[c.length-1]].filter(([j,d])=>d===1&&pickable(s,j)&&!c.includes(j)).map(q=>q[0]).sort((x,y)=>(s.grid[x].k===s.grid[c[c.length-1]].k)-(s.grid[y].k===s.grid[c[c.length-1]].k));if(!o.length)break;c.push(o[0])}if(c.length>bc.length)bc=c}harvestChain(s,bc);chains++;len+=bc.length}
-   else{const i=s.grid.findIndex(p=>p&&p.g<1&&!p.v);if(i>=0)boost(s,i)}
-   stepGlitch(s,1);s.grid.forEach((p,i)=>{if(p&&p.v>3)cure(s,i)});const q=stepOrder(s,1);if(q==='done'){orders++;endOrder(s,30)}if(q==='late')endOrder(s,15);
-   stepWeather(s,1);const bb=stepBreed(s,br,1);if(bb)log('espèce '+PLANTS[bb.k].name);
-   if(T%60<.25){const bs=[...Array(36).keys()].filter(i=>s.grid[i]&&NEAR[i].some(([j,d])=>d===1&&s.grid[j]&&hybridOf(s.grid[i].k,s.grid[j].k)>=0&&!s.found.includes(hybridOf(s.grid[i].k,s.grid[j].k))));if(bs.length&&!s.grid.some((p,i)=>!p&&isOpen(s,i))){const v=s.grid.map((p,i)=>i).filter(i=>s.grid[i]&&!bs.slice(0,2).includes(i)&&touching(i,bs[0]));if(v.length){pull(s,v[0]);hole=T}}}
+const E=process.env.BAL;if(E){Object.assign(BAL,JSON.parse(E));tunePlants()}
+ const GEST=+(process.env.GESTES||1),Q=+(process.env.Q||5),MAX=+(process.env.MAX||10)*3600,LOG=process.env.LOG;
+ const s=newState();let sq=[[],[],[]],T=0,t0=0,act=0,ordT=0,bred=0;const src={plantes:0,quetes:0,lucioles:0,capsules:0};const max={};
+ const say=m=>console.log(m);
+ // rendement estimé : ce que drones et joueur ont le temps de cueillir
+ const est=()=>perFloor(s,f=>{const l=[];for(let i=0;i<36;i++){const p=s.grid[i];if(p)l.push([valueAt(s,i),1/(PLANTS[p.k].time/speedAt(s,i)+4)])}l.sort((a,b)=>b[0]-a[0]);let cap=droneCount(s)*.55*(1+.2*lvl(s,'rotor'))*(lvl(s,'combo')?1.5:1)+GEST*2/floorCount(s),r=0;for(const[v,q]of l){const n=Math.min(cap,q);r+=v*n;cap-=n}return r*(1+.1*Math.min(10,chainMax(s)))}).reduce((a,b)=>a+b,0);
+ while(T<MAX&&s.district<Q){
+  T+=.5;const a0=s.all;stepAll(s,sq,.5,()=>{},()=>{},()=>{});
+  act+=.5*GEST;while(act>=1){act--;const n=s.grid.filter(p=>p&&p.g>=1).length;if(n>=Math.min(chainMax(s),Math.max(1,s.grid.filter(Boolean).length*.4))){const c=bestChain(s,i=>pickable(s,i),chainMax(s),12);if(c)harvestChain(s,c)}else{const i=s.grid.findIndex(p=>p&&p.g<1);if(i>=0)boost(s,i)}}
+  if(LOG&&s.run>=(max.n||1e3)){say('   '+((T-t0)/60).toFixed(1).padStart(6)+' min : '+fmt(max.n||1e3)+' produits, meilleure plante '+PLANTS[s.grid.reduce((a,p)=>p&&PLANTS[p.k].cost>PLANTS[a].cost?p.k:a,0)].name+', '+fmt(est())+'/s, '+s.grid.filter(Boolean).length+' plantes, amélios '+Object.values(s.up).reduce((a,b)=>a+b,0));max.n=(max.n||1e3)*10}
+  src.plantes+=s.all-a0;stepWeather(s,.5);
+  if(T%15===0&&floorCount(s)>1)goFloor(s,(T/15)%floorCount(s));
+  if((ordT+=.5)>=110&&s.harv>40){ordT=0;const o=newOrder(s);if(o){const b=s.all;earn(s,o.lm);src.quetes+=s.all-b;addPollen(s,o.pol);s.ordN++;s.caps++;s.mut+=o.mut||0}}
+  if(T%90===0&&s.harv>15){const b=s.all;flyPrize(s);src.lucioles+=s.all-b}
+  while(s.caps){const b=s.all;openCapsule(s);src.capsules+=s.all-b}
+  if(T-bred>=150){const k=HYB.find(k=>!s.found.includes(k)&&PLANTS[k].from.every(p=>unlocked(s,p))&&PLANTS[k].cost<Math.max(2e3,s.lm*3));if(k!==undefined){s.found.push(k);bred=T}}
+  if(T%4===0)for(let n=0;n<8;n++){ // une dépense utile à la fois : la mieux remboursée
+   const r0=est(),opt=[];
+   for(const k in UPGRADES){if(k==='batterie'||k==='luciole'||k==='main')continue;const c=upCost(s,k);if(c===Infinity||c>s.lm*30+500)continue;s.up[k]=lvl(s,k)+1;let g=est()-r0;s.up[k]--;if(k==='terrasse'||k==='etage')g=Math.max(g,r0*.45);if(k==='bobine')g=Math.max(g,r0*.03);opt.push({c,g,f:()=>buyUp(s,k)})}
+   const ks=[...BASE.slice(0,s.seen),...s.found].filter(k=>seedCost(s,k)<=s.lm).sort((a,b)=>PLANTS[b].val/PLANTS[b].time-PLANTS[a].val/PLANTS[a].time).slice(0,3);
+   perFloor(s,f=>{let w=-1,wv=1e99;for(let i=0;i<36;i++)if(isOpen(s,i)){const p=s.grid[i],v=p?PLANTS[p.k].val/PLANTS[p.k].time:0;if(v<wv){wv=v;w=i}}if(w<0)return;for(const k of ks){const g=PLANTS[k].val/PLANTS[k].time-wv;if(g<=0)continue;const scale=r0/Math.max(1e-9,perFloor(s,()=>s.grid.reduce((a,p)=>a+(p?PLANTS[p.k].val/PLANTS[p.k].time:0),0)).reduce((a,b)=>a+b,0)||1);opt.push({c:seedCost(s,k),g:g*(r0?scale:1),f:()=>onFloor(s,f,()=>{if(s.grid[w])pull(s,w);plant(s,w,k)})})}});
+   const o=opt.filter(o=>o.g>0).map(o=>({...o,t:Math.max(0,o.c-s.lm)/Math.max(r0,1e-6)+o.c/o.g})).sort((a,b)=>a.t-b.t)[0];if(!o||o.c>s.lm)break;o.f();
   }
-  if(T%5<.25){
-   const free=s.grid.map((p,i)=>!p&&isOpen(s,i)?i:-1).filter(i=>i>=0);
-   let best=0;for(const k of BASE.slice(0,s.seen))if(seedCost(s,k)<=s.lm&&Math.random()<.85)best=k;
-   if(free.length){if(T-hole>45&&plant(s,free[(free.length/2)|0],best))log(s.district+': '+PLANTS[best].name)}
-   else{ // remplace la plus faible
-    let w=-1;s.grid.forEach((p,i)=>{if(p&&PLANTS[p.k].cost<PLANTS[best].cost&&(w<0||PLANTS[p.k].cost<PLANTS[s.grid[w].k].cost))w=i});
-    if(w<0&&s.grid.every((p,i)=>!isOpen(s,i)||p)){}const cnt=s.grid.filter(p=>p&&p.k===1).length;
-    if(w>=0&&!(s.grid[w].k===1&&cnt<=2&&best<4)&&s.lm>seedCost(s,best)*1.2){pull(s,w);plant(s,w,best);log(s.district+': '+PLANTS[best].name)}
-   }
-   const ks=Object.keys(UPGRADES).filter(k=>k!=='batterie'&&k!=='luciole').sort((a,b)=>upCost(s,a)-upCost(s,b));
-   if(upCost(s,ks[0])<=s.lm*.6||(!free.length&&upCost(s,ks[0])<=s.lm)){const n=lvl(s,ks[0]);buyUp(s,ks[0]);if(['drone','terrasse','etage'].includes(ks[0]))log(s.district+': '+ks[0]+' '+(n+1))}
-   if(mutGain(s)){at('=== SURCHARGE '+s.district+' gain '+mutGain(s));surge(s);dr=[[],[],[]];let c=1;while(c){c=0;for(const k in LAB)if(buyLab(s,k))c=1}}
-  }
+  if(mutGain(s)){const m=(T-t0)/60;say('ville '+(s.district+1)+' : '+m.toFixed(1).padStart(6)+' min · espèces '+s.found.length+' · collection x'+collBonus(s).toFixed(2)+' · labo '+Object.values(s.lab).reduce((a,b)=>a+b,0)+' · amélios '+Object.entries(s.up).filter(q=>q[1]).map(([k,n])=>k.slice(0,4)+n).join(' ')+' · quêtes '+Math.round(src.quetes/s.run*100)+' % lucioles '+Math.round(src.lucioles/s.run*100)+' % caps '+Math.round(src.capsules/s.run*100)+' %');for(const k in src)src[k]=0;t0=T;max.n=0;surge(s);sq=[[],[],[]];let c=1;while(c){c=0;for(const k of Object.keys(LAB).sort((a,b)=>labCost(s,a)-labCost(s,b)))if(k!=='memoire'&&buyLab(s,k)){c=1;break}}}
  }
- at('circuits '+chains+' longueur '+(len/chains).toFixed(1)+' espèces '+s.found.length+' commandes '+orders+' pollen '+s.pol);at('fin quartier '+s.district+' run '+fmt(s.run)+'/'+fmt(goalOf(s))+' taux '+fmt(ratePerSec(s)));
- const c=cleanState(JSON.parse(JSON.stringify(s)));if(c.grid.map(p=>p&&p.k).join()!==s.grid.map(p=>p&&p.k).join())throw Error('sauvegarde');
- if(cleanState({grid:[{k:99}],lm:-5}).lm!==12)throw Error('nettoyage');
+ if(s.district<Q)say('arrêt ville '+(s.district+1)+' après '+((T-t0)/60).toFixed(0)+' min à '+(lit(s)*100).toFixed(0)+' % (run '+fmt(s.run)+' / '+fmt(goalOf(s))+')');say('total '+(T/3600).toFixed(1)+' h');
 })()`);

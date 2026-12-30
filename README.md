@@ -9,7 +9,7 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 - Touche une cuve vide pour planter, une plante mûre pour récolter, une jeune pousse pour l'accélérer. Tu peux aussi glisser le doigt.
 - **Circuit** : glisse d'une plante mûre à ses voisines puis lâche. Plus la chaîne est longue et variée, plus elle rapporte, et elle donne du pollen.
 - **Nouvelles espèces** : deux plantes voisines se croisent toutes seules en 25 s quand leurs conditions sont réunies (lumière, météo, équipement, cuve vide…). Il y a 30 graines et 60 espèces à créer, sur quatre générations : à partir de la deuxième, les parents sont eux-mêmes des espèces créées. Les recettes sont dans l'herbier. L'outil Croiser dit ce qui manque, ou force la naissance avec du pollen.
-- **Étages** : deux serres de plus sous le toit, à acheter à l'Atelier. Chacune a sa grille, ses drones et ses croisements, et toutes produisent en même temps.
+- **Étages** : deux serres de plus sous le toit, à acheter à l'Atelier : la salle des eaux au 1er (pousse +15 %) et la boutique de fleurs au rez-de-chaussée (valeur +20 %). La caméra descend le long de l'immeuble, jusqu'à la rue. Chacune a sa grille, ses drones et ses croisements, et toutes produisent en même temps.
 - **Glitch** : une plante qui grésille est bloquée et contamine ses voisines de même espèce. Touche-la pour la soigner.
 - **Quêtes** : récoltes, espèces à créer, circuits, glitchs à soigner.
 - **Météo** : pluie de pétales, orage, brume, pleine lune, nuée de lucioles.
@@ -17,7 +17,7 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 - **Pilote de combos** : cette amélioration fait récolter les drones en circuit.
 - **Maîtrise** : chaque espèce passe bronze, argent puis or à force de récoltes.
 - **Variantes** : une plante peut repousser dorée, holographique ou noire. Les longs circuits augmentent les chances.
-- **Collection** : +4 % par espèce créée, paliers à 5, 10, 14, 20, 27, 34, 45 et 60, +1 % par variante trouvée.
+- **Collection** : +2 % par espèce créée, paliers à 5, 10, 14, 20, 27, 34, 45 et 60, +0,5 % par variante trouvée.
 - **Défi du jour et capsules** : tout se gagne en jouant, il n'y a aucun achat.
 - Toutes les plantes éclairent leurs voisines, de plus en plus fort en poussant.
 - Chaque espèce différente à côté augmente la valeur de la récolte.
@@ -46,7 +46,7 @@ Ouvre https://serre-zero.pages.dev puis « Installer l'application » ou « Ajou
 | `js/main.js` | Interface, gestes, sauvegarde, boucle |
 | `functions/api/save.js` | Sauvegarde par code court (Cloudflare Pages + D1) |
 
-`node test/sim.js` lance un robot joueur qui mesure le rythme de progression.
+Tous les curseurs d'équilibre sont dans `BAL`, en haut de `js/data.js`. `node test/sim.js` lance un robot joueur attentif qui mesure la durée de chaque ville ; `GESTES=.35` simule un joueur plus lent. Repère : 10 à 15 min pour la première ville, une heure environ pour la cinquième.
 
 ## Sauvegarde
 
