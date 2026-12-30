@@ -427,14 +427,14 @@ function bestPair(s, k) {
 /* ---------- Guide : où poser quoi pour faire naître l'espèce k ---------- */
 // Rend { cells: [{ i, k }], spot, clear } : plantes à poser (cases encore fausses), cuve de la naissance, plante à retirer. null si hors de portée.
 const GUIDE = { key: '', v: null };
-const FIXED = ['light', 'dark', 'near', 'ring', 'place', 'trio', 'free', 'spot', 'mid']; // conditions qui dépendent du placement
+const FIXED = ['light', 'dark', 'near', 'ring', 'place', 'trio', 'free', 'spot', 'mid', 'mirror', 'kinds']; // conditions qui dépendent du placement
 function guide(s, k) {
   const P = PLANTS[k]; if (!P || !P.from || !P.from.every(p => unlocked(s, p))) return null;
   const key = [k, s.fl, lvl(s, 'terrasse'), lvl(s, 'nutri'), s.seen, s.tal, s.wx && s.wx.k, s.district, Math.floor(Math.log2(1 + s.lm)), s.grid.map(p => p ? p.k : '').join()].join('|'); if (GUIDE.key === key) return GUIDE.v;
   const G0 = s.grid, need = recipe(k).filter(c => FIXED.includes(c[0])), kOf = i => G0[i] ? G0[i].k : -1; let best = [];
   // essai : la serre telle qu'elle serait, toutes plantes mûres
   const test = (set, i, j, want) => {
-    const g = G0.map(p => p && { ...p, g: 1, v: 0 }); let c = 0; for (const [q, w] of set) { if (!isOpen(s, q)) return null; if (kOf(q) === w) continue; c += G0[q] ? 3 : 1; g[q] = { ...sprout(w), g: 1 }; }
+    const g = G0.map(p => p && { ...p, g: 1, v: 0 }); let c = 0; for (const [q, w] of set) { if (!isOpen(s, q)) return null; if (kOf(q) === w) continue; if (w < 0) { c += 2; g[q] = null; continue; } c += G0[q] ? 3 : 1; g[q] = { ...sprout(w), g: 1 }; }
     s.floors[s.fl] = g; let r; try { const miss = need.filter(q => !condOk(s, q, i, j)); r = { set, i, j, c, miss, z: c + 5 * miss.length + (growOk(s, i) ? 0 : 2) + (growOk(s, j) ? 0 : 2), lum: Math.min(lightX(s, i), lightX(s, j)) }; if (want) r.free = freeSpot(s, i, j); } finally { s.floors[s.fl] = G0; } return r;
   };
   const near = need.find(c => c[0] === 'near'), trio = need.find(c => c[0] === 'trio'), ring = need.find(c => c[0] === 'ring');
@@ -445,19 +445,73 @@ function guide(s, k) {
     for (const e of more) { const r = test([...base, ...e], i, j); if (r) best.push(r); }
   } }
   best.sort((a, b) => a.z - b.z); best = best.slice(0, 10);
+  // chaque passe complète les meilleurs plans pour une condition de plus ; -1 : cuve à vider
+  const fix = (c, fn) => { const q = need.find(x => x[0] === c); if (q) best = best.map(r => r.miss.some(x => x[0] === c) ? fn(r, q) || r : r).sort((a, b) => a.z - b.z); }, by = q => PLANTS[kOf(q)].cost, all = G0.map((_, q) => q).filter(q => isOpen(s, q));
+  const mi = need.find(c => c[0] === 'mirror'); if (mi) { const l = mirrorPlans(s, P.from, mi[1], kOf, all, test); if (l.length) best = l; }
+  fix('free', (r, c) => { const m = P.from[0] === (c[2] || 17) ? r.i : r.j, own = new Set(r.set.map(q => q[0])); for (const q of NEAR[m].filter(([q, d]) => d === 1 && G0[q] && !own.has(q)).map(q => q[0]).sort((a, b) => by(a) - by(b))) { r = test([...r.set, [q, -1]], r.i, r.j); if (!r.miss.some(x => x[0] === 'free')) break; } return r; });
+  fix('dark', r => { for (let n = 0; n < 8 && r.miss.some(x => x[0] === 'dark'); n++) { const own = new Set(r.set.map(q => q[0])); let top = null, tv = 0; for (const [q, d] of [...NEAR[r.i], ...NEAR[r.j]]) if (G0[q] && !own.has(q)) { const v = PLANTS[kOf(q)].light / d; if (v > tv) { tv = v; top = q; } } if (top === null) break; r = test([...r.set, [top, -1]], r.i, r.j); } return r; });
+  fix('kinds', (r, c) => { // espèces manquantes : dans les cuves vides d'abord, puis à la place des doublons
+    const own = new Set(r.set.map(q => q[0])), f = test(r.set, r.i, r.j, true).free, now = new Set(all.filter(q => !own.has(q) && G0[q]).map(kOf)); r.set.forEach(q => q[1] >= 0 && now.add(q[1])); const nb = {}; all.forEach(q => { if (G0[q]) nb[kOf(q)] = (nb[kOf(q)] || 0) + 1; });
+    const cells = [...all.filter(q => !own.has(q) && !G0[q] && q !== f), ...all.filter(q => !own.has(q) && G0[q] && nb[kOf(q)]-- > 1)], ks = [...BASE.slice(0, s.seen), ...s.found].filter(q => !now.has(q)).sort((a, b) => seedCost(s, a) - seedCost(s, b)), add = []; for (let n = now.size; n < c[1] && cells.length && ks.length; n++) add.push([cells.shift(), ks.shift(), 1]); return test([...r.set, ...add], r.i, r.j); });
   if (need.some(c => c[0] === 'light')) { // trop sombre : on ajoute des plantes lumineuses autour, à portée de bourse
-    const max = Math.max(s.lm, ...P.from.map(p => seedCost(s, p))), lamps = [...BASE.slice(0, s.seen), ...s.found].filter(q => seedCost(s, q) <= max).sort((a, b) => PLANTS[b].light - PLANTS[a].light).slice(0, 2);
-    best = best.map(r => { for (let n = 0; n < 5 && r.miss.some(c => c[0] === 'light'); n++) { let top = null; const used = new Set(r.set.map(q => q[0])); for (const [q, d] of [...NEAR[r.i], ...NEAR[r.j]]) if (d === 1 && !used.has(q) && isOpen(s, q) && !G0[q]) { used.add(q); for (const w of lamps) { const t = test([...r.set, [q, w]], r.i, r.j, true); if (t && t.free >= 0 && (!top || t.z < top.z - 1e-9 || t.miss.length === top.miss.length && t.lum > top.lum + 1e-9)) top = t; } } if (!top || top.lum <= r.lum + 1e-9) break; r = top; } return r; }).sort((a, b) => a.z - b.z);
+    const max = Math.max(s.lm, ...P.from.map(p => seedCost(s, p))), pay = [...BASE.slice(0, s.seen), ...s.found].filter(q => seedCost(s, q) <= max), lamps = [...new Set([...pay.filter(q => PLANTS[q].light >= .3).sort((a, b) => seedCost(s, a) - seedCost(s, b)).slice(0, 2), ...pay.sort((a, b) => PLANTS[b].light - PLANTS[a].light).slice(0, 2)])], bon = r => !r.miss.some(c => c[0] === 'light'), prix = r => r.set.reduce((n, q) => n + (q[1] >= 0 && kOf(q[0]) !== q[1] ? seedCost(s, q[1]) : 0), 0); // la moins chère qui suffit, sinon la plus lumineuse
+    best = best.map(r => { for (let n = 0; n < 5 && r.miss.some(c => c[0] === 'light'); n++) { let top = null; const used = new Set(r.set.map(q => q[0])); for (const [q, d] of [...NEAR[r.i], ...NEAR[r.j]]) if (d === 1 && !used.has(q) && isOpen(s, q) && !G0[q]) { used.add(q); for (const w of lamps) { const t = test([...r.set, [q, w]], r.i, r.j, true); if (t && t.free >= 0 && (!top || bon(t) > bon(top) || bon(t) === bon(top) && (bon(t) ? prix(t) < prix(top) : t.z < top.z - 1e-9 || t.miss.length === top.miss.length && t.lum > top.lum + 1e-9))) top = t; } } if (!top || top.lum <= r.lum + 1e-9) break; r = top; } return r; }).sort((a, b) => a.z - b.z);
   }
   const b = best[0]; let v = null; if (b) {
-    const cells = b.set.filter(([q, w]) => kOf(q) !== w).map(([i, k]) => ({ i, k })), t = test(b.set, b.i, b.j, true); v = { k, i: b.i, j: b.j, cells, spot: t.free, clear: -1, ok: !t.miss.length };
-    if (t.free < 0) { const own = new Set(b.set.map(q => q[0])), m = midOf(b.i, b.j), l = (m >= 0 ? [m] : [...NEAR[b.i], ...NEAR[b.j]].filter(([q, d]) => d === 1 && isOpen(s, q)).map(q => q[0])).filter(q => !own.has(q) && G0[q]).sort((x, y) => PLANTS[kOf(x)].cost - PLANTS[kOf(y)].cost); if (l.length) v.spot = v.clear = l[0]; }
+    const cells = b.set.filter(([q, w]) => w >= 0 && kOf(q) !== w).map(([i, k]) => ({ i, k })), clears = b.set.filter(([q, w]) => w < 0 && G0[q]).map(q => q[0]), t = test(b.set, b.i, b.j, true); v = { k, i: b.i, j: b.j, cells, clears, set: b.set.filter(q => q[1] >= 0), spot: t.free, clear: -1, ok: !t.miss.length, miss: t.miss };
+    if (t.free < 0) { const own = new Set(b.set.map(q => q[0])), m = midOf(b.i, b.j), l = (m >= 0 ? [m] : [...NEAR[b.i], ...NEAR[b.j]].filter(([q, d]) => d === 1 && isOpen(s, q)).map(q => q[0])).filter(q => !own.has(q) && G0[q]).sort((x, y) => PLANTS[kOf(x)].cost - PLANTS[kOf(y)].cost); if (l.length) { v.spot = l[0]; clears.push(l[0]); } } if (clears.length) v.clear = clears[0];
   }
   GUIDE.key = key; GUIDE.v = v; return v;
 }
 const guideCost = (s, g) => { let c = 0; const n = {}; for (const q of g.cells) { n[q.k] = (n[q.k] || 0) + 1; c += Math.ceil(seedCost(s, q.k) * Math.pow(tal(s, 6) ? 1.1 : BAL.seed, n[q.k] - 1)); } return c; };
 // Suit le guide : retire ce qui gêne, puis plante ce qui est payable. Rend le nombre de plantes posées.
-function followGuide(s, g) { let n = 0; if (g.clear >= 0) pull(s, g.clear); for (const { i, k } of g.cells) { if (s.lm < seedCost(s, k)) continue; if (s.grid[i]) pull(s, i); if (plant(s, i, k)) n++; } return n; }
+function followGuide(s, g) { let n = 0; for (const q of g.clears) if (s.grid[q]) pull(s, q); for (const { i, k } of g.cells) { if (s.lm < seedCost(s, k)) continue; if (s.grid[i]) pull(s, i); if (plant(s, i, k)) n++; } return n; }
+// Plans pour une serre en miroir : on pose les parents et leur reflet, puis on rend le reste symétrique.
+function mirrorPlans(s, [a, b], min, kOf, all, test) {
+  const [o, z] = AREA[lvl(s, 'terrasse')], m = q => q - q % N + o + z - q % N, out = [], cheap = k => seedCost(s, k) <= s.lm * .05;
+  for (const [x, y] of PAIRS) { if (!isOpen(s, x) || !isOpen(s, y) || NEAR[x].some(([q, d]) => q === y && d > 1) || m(x) === y) continue; for (const [i, j] of [[x, y], [y, x]]) {
+    const T = new Map([[i, a], [m(i), a], [j, b], [m(j), b]]); if (T.get(i) !== a || T.get(j) !== b) continue;
+    for (const p of all) { const q = m(p); if (p >= q || T.has(p) || T.has(q)) continue; const A = kOf(p), B = kOf(q); if (A === B) continue; if (A >= 0 && cheap(A)) T.set(q, A); else if (B >= 0 && cheap(B)) T.set(p, B); else { T.set(p, -1); T.set(q, -1); } }
+    const at = q => T.has(q) ? T.get(q) : kOf(q), touch = q => NEAR[i].concat(NEAR[j]).some(([e, d]) => d === 1 && e === q), own = new Set([i, j, m(i), m(j)]);
+    let hole = all.find(q => at(q) < 0 && touch(q)); if (hole === undefined) { hole = all.find(q => !own.has(q) && touch(q)); if (hole === undefined) continue; T.set(hole, -1); T.set(m(hole), -1); }
+    let n = all.filter(q => at(q) >= 0).length; for (const q of all) { if (n >= min) break; if (at(q) >= 0 || q === hole || q === m(hole) || q > m(q)) continue; const w = seedCost(s, a) <= seedCost(s, b) ? a : b; T.set(q, w); T.set(m(q), w); n += q === m(q) ? 1 : 2; }
+    const r = test([...T], i, j); if (r && !r.miss.length) out.push(r);
+  } }
+  return out.sort((p, q) => p.z - q.z).slice(0, 3);
+}
+/* Marche à suivre complète vers une espèce : quoi faire, dans quel ordre, et où.
+   Chaque étape : t (consigne), d (précision), ok, act (ce que fait un appui), cells (cuves concernées). */
+function plan(s, k, br = {}) {
+  const P = PLANTS[k], out = [], add = (t, ok, d = '', act = null, cells = []) => out.push({ t, ok, d, act, cells }), nm = q => PLANTS[q].name, need = P.need, of = c => need.find(x => x[0] === c), dur = t => t < 60 ? `${Math.ceil(t)} s` : `${Math.floor(t / 60)} min${Math.ceil(t % 60) ? ' ' + Math.ceil(t % 60) + ' s' : ''}`;
+  for (const p of P.from) if (!unlocked(s, p)) { if (!isBase(p)) add(`Crée d’abord ${nm(p)}`, false, 'C’est un de ses parents. Touche ici pour la suivre', { aim: p }); else { const n = BASE.indexOf(p) - s.seen; add(`Débloque la graine ${nm(p)}`, false, n ? `Encore ${n} graine${n > 1 ? 's' : ''} à trouver avant elle` : `Produis encore ${fmt(Math.max(1, PLANTS[p].cost * BAL.unlock - s.run))} lumens`); } }
+  if (out.length) return { steps: out, g: null };
+  const fl = of('floor'), ct = of('city');
+  if (ct && !inTown(s, ct[1])) { if (!leftTown(s, ct[1])) { add(`Voyage jusqu’à ${DISTRICTS[townOf(ct[1])].name}`, false, 'Elle ne naît que dans cette ville'); return { steps: out, g: null }; } }
+  if (fl && s.fl !== fl[1]) { if (floorCount(s) <= fl[1]) add(`Achète l’étage ${fl[1] === 1 ? 'du 1er' : 'du rez-de-chaussée'}`, false, 'Dans l’Atelier. Elle ne naît que là', { shop: 1 }); else add(fl[1] === 1 ? 'Va au 1er étage' : 'Va au rez-de-chaussée', false, 'Elle ne naît que là. Touche ici pour y aller', { floor: fl[1] }); return { steps: out, g: null }; }
+  for (const c of need) if (c[0] === 'gear') { const [u, n] = needLvl(c[1], c[2]), now = lvl(s, u); add(`Monte ${UPGRADES[u].name} au niveau ${n}`, condOk(s, c, 0, 0), `Tu es au niveau ${now}. Touche ici pour ouvrir l’Atelier`, { shop: 1 }); }
+  { const c = of('mast'); if (c) for (const p of P.from) { const n = mastNeed(p, c[1] - 1); add(`Récolte ${n} ${nm(p)}`, mastery(s, p) >= c[1], `${Math.min(n, s.xp[p] || 0)} sur ${n}, pour sa maîtrise ${MASTERY[c[1] - 1][0].toLowerCase()}`, { tool: p }); } }
+  const g = guide(s, k), at = i => { const [o] = AREA[lvl(s, 'terrasse')]; return `rangée ${(i / N | 0) - o + 1}, cuve ${i % N - o + 1}`; };
+  if (!g) { add('Agrandis la serre', false, 'Il n’y a pas la place pour ce croisement', { shop: 1 }); return { steps: out, g }; }
+  const red = [...new Set([...g.clears, ...g.cells.filter(q => s.grid[q.i]).map(q => q.i)])]; if (red.length) add(`Arrache ${red.length > 1 ? `ces ${red.length} plantes` : nm(s.grid[red[0]].k)}`, false, red.length > 1 ? 'Celles marquées d’une croix rouge' : `Croix rouge : ${at(red[0])}`, { tool: 'arrache' }, red);
+  for (const w of [...new Set([...P.from, ...g.set.filter(q => !q[2]).map(q => q[1])])]) { const l = g.set.filter(q => q[1] === w && !q[2]).map(q => q[0]), left = l.filter(i => !s.grid[i] || s.grid[i].k !== w); if (!l.length) continue; const miss = seedCost(s, w) - s.lm; add(`Plante ${l.length > 1 ? l.length + ' ' : ''}${nm(w)}`, !left.length, left.length ? `${l.length > 1 && left.length < l.length ? `${l.length - left.length} sur ${l.length}. ` : ''}${left.length > 1 ? 'Cuves vertes avec ce numéro' : `Cuve verte : ${at(left[0])}`}${miss > 0 ? `. Il manque ${fmt(Math.ceil(miss))} lumens` : ''}` : '', { tool: w }, left); }
+  { const l = g.set.filter(q => q[2]), left = l.filter(q => !s.grid[q[0]] || s.grid[q[0]].k !== q[1]); if (left.length) add(left.length > 1 ? `Ajoute ${left.length} espèces différentes` : `Ajoute ${nm(left[0][1])}`, false, left.length > 1 ? 'Celles dessinées en transparence. Touche une cuve pour planter la bonne' : `Cuve verte : ${at(left[0][0])}`, { tool: null }, left.map(q => q[0])); }
+  const placed = !g.cells.length && !g.clears.length, q = placed ? { i: g.i, j: g.j } : null, a = q && s.grid[q.i], b = q && s.grid[q.j], grown = placed && g.set.every(([i]) => s.grid[i] && s.grid[i].g >= 1), ok = c => !!(EXTRA[c[0]] && EXTRA[c[0]].free ? EXTRA[c[0]].ok(s, c[1], c[2]) : c[0] === 'wx' ? wxIs(s, c[1]) : q && condOk(s, c, q.i, q.j));
+  for (const c of g.miss) if (c[0] === 'free' || c[0] === 'kinds') add(c[0] === 'free' ? `Garde ${c[1]} cuves vides autour de ${nm(c[2] || 17)}` : `Réunis ${c[1]} espèces dans la serre`, false, 'Il te faut une serre plus grande', { shop: 1 });
+  for (const c of need) { const [n, x, y] = c;
+    if (n === 'light') { const v = q ? Math.min(lightX(s, q.i), lightX(s, q.j)) : 0; add(`Atteins la lumière ${xs(x)}`, ok(c), !q ? 'Elle monte quand les plantes grandissent' : `Ici ${xs((Math.floor(v * 10) / 10).toFixed(1))}. ${grown ? 'Entoure-les de plantes qui éclairent fort, ou monte Nutriments' : 'Elle monte quand les plantes grandissent'}`); }
+    if (n === 'dark') add(`Garde-les dans l’ombre : ${xs(x)} au plus`, ok(c), q ? `Ici ${xs((Math.ceil(Math.max(shadeX(s, q.i), shadeX(s, q.j)) * 10) / 10).toFixed(1))}. Éloigne les plantes lumineuses` : 'Pas de plantes lumineuses autour');
+    if (n === 'ripe') add('Laisse mûrir les deux parents', ok(c), a && b ? `${Math.floor(Math.min(a.g, b.g) * 100)} %. Ne les récolte pas` : 'Ne les récolte pas');
+    if (n === 'aged') add(`Laisse-les mûrs pendant ${x} s`, ok(c), a && b && a.g >= 1 && b.g >= 1 ? `${Math.floor(Math.min(a.r || 0, b.r || 0))} s sur ${x}. Ne les récolte pas` : 'Ne les récolte pas');
+    if (n === 'sync') { let d = 'Ils doivent finir de pousser en même temps'; if (a && b) { const t = [q.i, q.j].map(i => (1 - s.grid[i].g) * PLANTS[s.grid[i].k].time / Math.max(.01, speedAt(s, i))), sl = t[0] > t[1] ? 0 : 1; d = a.g >= 1 && b.g >= 1 ? 'Trop d’écart : récolte les deux, puis recommence' : Math.abs(t[0] - t[1]) <= x ? 'Bon rythme, continue' : `Touche ${nm(P.from[sl])} pour l’accélérer : ${sl === 0 ? 'il lui' : 'il lui'} reste ${dur(t[sl])}, contre ${dur(t[1 - sl])}`; } add(`Fais mûrir les deux à moins de ${x} s d’écart`, ok(c), d); }
+    if (n === 'rare') add('Obtiens un parent en variante rare', ok(c), 'Récolte-les en longs circuits : l’un finira par repousser doré, holographique ou noir');
+    if (n === 'bug') add('Attends qu’un des parents grésille', ok(c), 'C’est un glitch. Surtout, ne le soigne pas');
+    if (n === 'wx') add(`Attends la météo : ${WEATHER[x].name.toLowerCase()}`, ok(c), s.wx ? `En ce moment : ${WEATHER[s.wx.k].name.toLowerCase()}, encore ${dur(s.wx.t)}` : `Prochain changement dans ${dur(Math.max(1, s.wxIn))}, au hasard`);
+    if (n === 'season' || (n === 'city' && !inTown(s, x))) { const e = n === 'season' ? x : y, w = ((e - s.sea.i + 4) % 4); add(`Attends la saison : ${SEASONS[e][0].toLowerCase()}`, ok(c), w ? `Dans ${dur(s.sea.t + (w - 1) * SEASON_T)}` : `Encore ${dur(s.sea.t)}`); }
+    if (n === 'riddle') add(`Résous l’énigme : « ${RIDDLES[x][0]} »`, ok(c), RIDDLES[x][2], { riddle: x });
+  }
+  const gr = track(s, k, br).grow; add(gr > 0 ? 'Naissance en cours' : 'Attends la naissance', false, gr > 0 ? `${Math.ceil(BREED * (1 - gr))} s. Ne touche plus aux parents` : `${BREED} s. Laisse la cuve «\u00a0?\u00a0» vide`, null, []); out[out.length - 1].p = gr;
+  return { steps: out, g, red };
+}
 // Liste des étapes vers une espèce, avec l'état en direct.
 function track(s, k, br = {}) {
   const P = PLANTS[k], q = bestPair(s, k), out = P.from.map(p => ({ t: unlocked(s, p) ? PLANTS[p].name : `Débloquer ${PLANTS[p].name}`, ok: s.grid.some(o => o && o.k === p), k: p }));

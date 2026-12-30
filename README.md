@@ -20,6 +20,7 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 - **Une seule carte** : l'écran montre un objectif à la fois (`nowGoal` dans `js/main.js`) : tutoriel (`TUTO`), croisement possible, quête ou prochaine graine. La flèche déplie le reste.
 - **Mécaniques par ville** : saisons, plantes exigeantes et combinaisons arrivent à la 2e ville ; météo, glitchs et clients à la 3e (`GATE` dans `js/data.js`, `BAL.gates` pour tout ouvrir).
 - **Guide** : quand un croisement est possible, les cuves à remplir s'allument et le bouton Placer plante les parents (`guide`, `followGuide`).
+- **Espèce suivie** : la carte donne la marche à suivre, étape par étape (`plan` dans `js/core.js`). Les numéros des étapes sont dessinés sur les cuves ; toucher une étape prend le bon outil ; « Tout faire pour moi » applique le plan.
 - **Replanter** : remet dans chaque cuve vide la dernière plante qui y poussait.
 - **Fiche d'une plante** : sur ordinateur, les graines sont en barre au bas de l'écran ; un clic montre ce que la plante sert à créer (`drawFiche`), et « Me guider » suit l'espèce. Sur téléphone : appui long sur la graine.
 - **Cadeaux** : un tous les 5 % de lumière (`GIFTS`, `stepGift`).

@@ -178,10 +178,10 @@ function drawFiche() {
   const k = fiche; if (k < 0) return; const P = PLANTS[k], got = h => S.found.includes(h), rank = h => got(h) ? 2 : unlocked(S, mateOf(h, k)) ? 0 : 1, l = usesOf(k).sort((a, b) => rank(a) - rank(b)), done = l.filter(got).length, key = [k, S.aim, S.district, fmt(seedCost(S, k)), l.map(rank).join('')].join('|');
   if (key === ficheKey) return; ficheKey = key; const el = $('fiche'), cv = (q, c = '') => `<canvas width="30" height="30" data-k="${q}" class="${c}"></canvas>`; el.style.setProperty('--c', P.col);
   el.innerHTML = `<div class="fh">${cv(k)}<div><h2>${P.name}</h2><p><b>${fmt(seedCost(S, k))}</b> lumens · pousse en ${clock(P.time)}</p></div><button id="fX" aria-label="Fermer la fiche">${icon('arrache')}</button></div><p>${P.info}${needy(k) ? `. ${FEM(k) ? 'Elle' : 'Il'} ${onlyIf(k)}` : ''}</p>${isBase(k) ? '' : `<p class="ne">Née de ${P.from.map(p => PLANTS[p].name).join(' + ')}</p>`}`
-    + (l.length ? `<h3>Sert à créer <span>${done}/${l.length}</span></h3>${l.map(h => { const m = mateOf(h, k), r = rank(h), need = recipe(h).map(condText), n = need.length ? 'Il faut : ' + need.join(', ') : 'Côte à côte, sans autre condition'; return `<button class="use r${r}" data-h="${h}" ${r ? 'aria-disabled="true"' : `aria-pressed="${S.aim === h}"`}><span class="duo">${cv(m, r === 1 ? 'nuit' : '')}<i>${r === 2 ? '✓' : '→'}</i>${cv(h, r === 2 ? '' : 'nuit')}</span><span class="tx"><strong>${r === 2 ? PLANTS[h].name : r === 1 ? '+ plante à découvrir' : '+ ' + PLANTS[m].name}</strong><small>${r === 2 ? `Déjà créée avec ${PLANTS[m].name}` : r === 1 ? (isBase(m) ? 'Une graine que tu n’as pas encore' : 'Une espèce à créer d’abord') : n}</small>${r ? '' : `<em>${S.aim === h ? 'Suivie : regarde les cuves vertes' : 'Me guider'}</em>`}</span></button>`; }).join('')}` : '<h3>Ne sert à aucun croisement</h3>');
+    + (l.length ? `<h3>Sert à créer <span>${done}/${l.length}</span></h3>${l.map(h => { const m = mateOf(h, k), r = rank(h), need = recipe(h).map(condText), n = need.length ? 'Il faut : ' + need.join(', ') : 'Côte à côte, sans autre condition'; return `<button class="use r${r}" data-h="${h}" ${r ? 'aria-disabled="true"' : `aria-pressed="${S.aim === h}"`}><span class="duo">${cv(m, r === 1 ? 'nuit' : '')}<i>${r === 2 ? '✓' : '→'}</i>${cv(h, r === 2 ? '' : 'nuit')}</span><span class="tx"><strong>${r === 2 ? PLANTS[h].name : r === 1 ? '+ plante à découvrir' : '+ ' + PLANTS[m].name}</strong><small>${r === 2 ? `Déjà créée avec ${PLANTS[m].name}` : r === 1 ? (isBase(m) ? 'Une graine que tu n’as pas encore' : 'Une espèce à créer d’abord') : n}</small>${r ? '' : `<em>${S.aim === h ? 'Suivie. Touche pour arrêter' : 'Me guider'}</em>`}</span></button>`; }).join('')}` : '<h3>Ne sert à aucun croisement</h3>');
   el.querySelectorAll('canvas').forEach(c => { const x = c.getContext('2d'); x.drawImage(SPR[c.dataset.k][STAGES - 1][2].A, 0, 30 - OY - 1); if (c.className) { x.globalCompositeOperation = 'source-in'; x.fillStyle = '#3f7486'; x.fillRect(0, 0, 30, 30); } });
   $('fX').onclick = () => { openFiche(-1); Snd.tick(); };
-  el.querySelectorAll('.use.r0').forEach(b => b.onclick = () => { const h = +b.dataset.h; S.aim = S.aim === h ? -1 : h; Snd.tick(); save(); goals(); refresh(true); });
+  el.querySelectorAll('.use.r0').forEach(b => b.onclick = () => { const h = +b.dataset.h; S.aim = S.aim === h ? -1 : h; Snd.tick(); save(); if (S.aim === h) openFiche(-1); goals(); refresh(true); });
 }
 function openPanel(k) {
   if (k === 'carnet') tuto('carnet');
@@ -336,10 +336,34 @@ function tutoWin(e) { const r = e.r > 100 ? Math.round(ladderAt(e.r) * .3) : e.r
 // Carte unique : une seule chose à faire, la plus utile maintenant. Le reste se déplie avec la flèche.
 let more = false;
 const names = l => { const n = {}; l.forEach(q => { n[q.k] = (n[q.k] || 0) + 1; }); return Object.entries(n).map(([k, c]) => `${c > 1 ? c + ' ' : ''}${PLANTS[k].name}`).join(' et '); };
+// Espèce suivie : la marche à suivre, étape par étape, et le bouton qui fait tout.
+let solved = -1; // énigme dont on a demandé la réponse
+function follow(k) {
+  const { steps, g, red } = plan(S, k, BR), n = steps.findIndex(q => !q.ok), P = PLANTS[k], todo = g && (g.cells.length || g.clears.length), c = todo ? guideCost(S, g) : 0, out = red ? red.length : 0, last = steps[steps.length - 1];
+  steps.forEach(q => { if (q.act && 'riddle' in q.act && solved !== k) q.d = 'Touche ici pour voir la réponse'; });
+  if (g) { const marks = new Map(); steps.forEach((q, i) => q.cells.forEach(e => { if (!marks.has(e)) marks.set(e, i + 1); })); g.marks = marks; g.red = red; }
+  return { id: 'suivi' + k, lab: 'Espèce suivie', t: P.from.map(p => PLANTS[p].name.split(/[- ]/)[0]).join(' + '), d: '', steps, n, guide: g && (todo || !(last.p > 0)) ? g : null, p: last.p > 0 ? last.p : undefined, stop: 1,
+    b: todo && c <= S.lm ? `Tout faire pour moi${c ? ' · ' + fmt(c) : ''}${out ? `, en retire ${out}` : ''}` : '', f: () => autoPose(g) };
+}
+function autoPose(g) { const q = followGuide(S, g); q ? Snd.plant() : Snd.tick(); g.cells.forEach(({ i }) => { if (S.grid[i]) { wave(i, PLANTS[S.grid[i].k].col); burst(i, PLANTS[S.grid[i].k].col, 8); } }); save(); goals(); }
+// Un appui sur une étape prend le bon outil et fait briller les cuves concernées.
+function doStep(q) {
+  const a = q.act; if (!a) return; Snd.tick();
+  if ('tool' in a) { if (typeof a.tool === 'number') seedTab = isBase(a.tool) ? 0 : 1; if (tool !== a.tool) { tool = a.tool; mark = -1; } refresh(true); if (typeof a.tool === 'number') toSeed(); q.cells.forEach(i => { wave(i, a.tool === 'arrache' ? '#ff5a78' : '#7dff8a'); burst(i, a.tool === 'arrache' ? '#ff5a78' : '#7dff8a', 6); }); }
+  if (a.shop) openPanel('atelier'); if ('floor' in a) lift(a.floor); if ('aim' in a) { S.aim = a.aim; save(); } if ('riddle' in a) solved = S.aim; goals();
+}
+let stepKey = '';
+function drawSteps(g) {
+  const el = $('tS'), l = g.steps; el.hidden = !l; $('tD').hidden = !g.d; $('tStop').hidden = !g.stop; $('tuto').classList.toggle('suivi', !!l); if (!l) { stepKey = ''; return; }
+  const key = JSON.stringify([l.map(q => [q.t, q.d, q.ok]), g.n]); if (key === stepKey) return; const same = stepKey && el.children.length === l.length; stepKey = key;
+  if (!same) el.innerHTML = l.map(() => '<li><button><b></b><span><strong></strong><small></small></span></button></li>').join('');
+  l.forEach((q, i) => { const li = el.children[i], b = li.firstChild; li.className = (q.ok ? 'ok' : i === g.n ? 'now' : '') + (q.act && !q.ok ? ' tap' : ''); set(b.querySelector('b'), q.ok ? '✓' : String(i + 1)); set(b.querySelector('strong'), q.t); set(b.querySelector('small'), q.ok ? '' : q.d); b.onclick = () => { if (!q.ok) doStep(q); }; });
+}
 function nowGoal(now) {
   const T = !S.tutOff && now, step = e => ({ id: 't-' + e.id, lab: `Tutoriel ${S.tut.length + 1}/${TUTO.length}`, t: e.t, d: e.d, el: e.el, b: e.lu ? 'Compris' : e.id === 'capsule' ? 'Ouvrir' : e.id === 'atelier' ? 'Ouvrir l’Atelier' : '', f: () => e.id === 'capsule' ? gifts() : e.id === 'atelier' ? openPanel('atelier') : tuto(e.id) });
   if (T && T.vite && !stepOld[T.id]) return step(T);
   const n = mutGain(S); if (n && S.film === S.district) return { id: 'train', lab: 'Ville rallumée', t: 'Prends le train', d: `Pars pour ${Film.where(S.district + 1)} : +${plur(n, 'graine')} mutante${n > 1 ? 's' : ''}`, b: 'Partir', f: askSurge, p: 1 };
+  if (S.aim >= 0 && !S.found.includes(S.aim)) return follow(S.aim);
   if (S.cli) return { id: 'client', lab: 'Client', t: bouquet(S.cli), d: S.fl === 2 ? 'Relie ces fleurs dans un même circuit' : 'Il attend au rez-de-chaussée', b: S.fl === 2 ? '' : 'Descendre', f: () => lift(2), p: S.cli.t / S.cli.max };
   if (T && !T.long && !stepOld[T.id]) return step(T);
   let live = null; for (const q in BR) if (!live || BR[q] > live[1]) live = [q, BR[q]];
@@ -347,7 +371,7 @@ function nowGoal(now) {
   const o = S.ord; if (o && o.type !== 'espece') return { id: 'quete', lab: `Quête · ${clock(Math.ceil(o.end))}`, t: { recolte: 'Commande', circuit: 'Longs circuits', glitch: 'Nettoyage' }[o.type], d: HOW[o.type](o), p: o.need.reduce((a, q) => a + q.d / q.n, 0) / o.need.length };
   const k = aimOf(S), pin = k >= 0 && (S.aim === k || o); if (k >= 0 && PLANTS[k].from.every(p => unlocked(S, p)) && (pin || soon(S, k))) {
     const g = guide(S, k), lab = S.aim === k ? 'Espèce suivie' : o ? `Quête · ${clock(Math.ceil(o.end))}` : 'Nouvelle espèce';
-    if (g && (g.cells.length || g.clear >= 0)) { const c = guideCost(S, g), out = g.cells.filter(q => S.grid[q.i]).length + (g.clear >= 0); if (pin || c <= S.lm * 8 + 50) return { id: 'pose' + k, lab, guide: g, t: c <= S.lm ? 'Un croisement possible' : 'Prépare un croisement', d: `${g.cells.length ? `Pose ${names(g.cells)} sur les cuves vertes` : 'Libère la cuve rouge'}${c > S.lm ? `. Il te faut ${fmt(c)} lumens` : ''}`, b: c <= S.lm ? `Placer${c ? ' · ' + fmt(c) : ''}${out ? `, en retire ${out}` : ''}` : '', f: () => { const q = followGuide(S, g); q ? Snd.plant() : Snd.tick(); g.cells.forEach(({ i }) => { if (S.grid[i]) { wave(i, PLANTS[S.grid[i].k].col); burst(i, PLANTS[S.grid[i].k].col, 8); } }); save(); goals(); }, p: Math.min(1, c ? S.lm / c : 1) }; }
+    if (g && (g.cells.length || g.clear >= 0)) { const c = guideCost(S, g), out = g.cells.filter(q => S.grid[q.i]).length + g.clears.length; if (pin || c <= S.lm * 8 + 50) return { id: 'pose' + k, lab, guide: g, t: c <= S.lm ? 'Un croisement possible' : 'Prépare un croisement', d: `${g.cells.length ? `Pose ${names(g.cells)} sur les cuves vertes` : 'Libère la cuve rouge'}${c > S.lm ? `. Il te faut ${fmt(c)} lumens` : ''}`, b: c <= S.lm ? `Placer${c ? ' · ' + fmt(c) : ''}${out ? `, en retire ${out}` : ''}` : '', f: () => autoPose(g), p: Math.min(1, c ? S.lm / c : 1) }; }
     else { const t = track(S, k, BR), w = t.steps.find(q => !q.ok); if (w) return { id: 'cond' + k, lab, t: PLANTS[k].from.map(p => PLANTS[p].name.split(/[- ]/)[0]).join(' + '), d: g && g.ok && /^Lumière|mûres$/.test(w.t) ? 'Tout est en place : laisse-les pousser' : `Il manque : ${w.t[0].toLowerCase() + w.t.slice(1)}`, p: t.done / t.steps.length }; }
   }
   if (T) return step(T);
@@ -361,7 +385,7 @@ function goals() {
   const g = nowG = nowGoal(now), el = $('tuto'), busy = warn && performance.now() < warn.t; $('msg').hidden = !busy; R.guide = g.guide || null;
   const key = g.id + S.tutOff + S.tut.length; if (key !== tutKey) { tutKey = key; if (!calm) { el.classList.remove('neuve'); void el.offsetWidth; el.classList.add('neuve'); } }
   set($('tN'), g.lab); set($('tT'), g.t); set($('tD'), g.d); set($('tOk'), g.b || ''); $('tOk').hidden = !g.b; el.querySelector('i').hidden = g.p === undefined; $('tP').style.width = (g.p || 0) * 100 + '%';
-  $('more').hidden = !more; $('tX').setAttribute('aria-expanded', more);
+  drawSteps(g); $('more').hidden = !more; $('tX').setAttribute('aria-expanded', more);
   const t = g.el ? document.querySelector(g.el) : null; for (const q of document.querySelectorAll('.look')) if (q !== t) q.classList.remove('look'); if (t) t.classList.add('look');
 }
 
@@ -407,7 +431,7 @@ function touch(i, first) {
   if (tool === 'croix') { if (first) crossTap(i); return; }
   if (tool === 'arrache') { if (p) { const b = pull(S, i); tuto('arracher'); floatText(i, '+' + fmt(b).replace(' ', ''), '#ff9fce'); burst(i, '#ff7a9a', 8); Snd.tone(300, .15, .06, 'triangle', 120); } return; }
   if (!p) {
-    const gh = R.guide && R.guide.cells.find(q => q.i === i); if (gh && (tool === null || tool === gh.k) && plant(S, i, gh.k)) { Snd.plant(); wave(i, PLANTS[gh.k].col); burst(i, PLANTS[gh.k].col, 8); return goals(); }
+    const gh = R.guide && R.guide.cells.find(q => q.i === i); if (gh && (tool === null || tool === gh.k || R.guide.marks && typeof tool === 'number') && plant(S, i, gh.k)) { Snd.plant(); wave(i, PLANTS[gh.k].col); burst(i, PLANTS[gh.k].col, 8); return goals(); }
     if (typeof tool !== 'number') { if (first) tell('Choisis une graine pour planter ici', '', 1800); return; }
     if (plant(S, i, tool)) { Snd.plant(); wave(i, PLANTS[tool].col); burst(i, PLANTS[tool].col, 5); }
     else if (first) { tell(`Il manque ${fmt(Math.ceil(seedCost(S, tool) - S.lm))} lumens pour ${PLANTS[tool].name}`, 'warn', 1800); Snd.no(); }

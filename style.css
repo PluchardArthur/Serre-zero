@@ -246,3 +246,15 @@ header{position:absolute;top:var(--t);left:var(--l)}#now{position:absolute;left:
 #left{max-height:calc(100% - var(--t) - var(--b) - 116px)}
 #fiche{left:var(--l);top:auto;bottom:calc(var(--b) + 116px);width:320px;max-height:max(250px,min(460px,calc(100% - var(--t) - var(--b) - 352px)))}
 }
+
+/* espèce suivie : les étapes numérotées, comme dans la serre */
+#tS{grid-column:1/-1;list-style:none;margin:6px 4px 0 0;padding:0;display:grid;gap:3px}
+#tS button{display:grid;grid-template-columns:22px 1fr;gap:8px;width:100%;text-align:left;padding:4px 6px 4px 4px;align-items:start;cursor:default}
+#tS b{height:22px;display:grid;place-items:center;font:400 17px/1 var(--px);background:#1b3a49;color:#cfe6ea}
+#tS strong{display:block;font-weight:600;font-size:14px;line-height:1.2;color:#dcecef;padding-top:2px}#tS small{display:block;font-size:12.5px;line-height:1.25;color:#a3c0c7;margin-top:1px}#tS small:empty{display:none}
+#tS .now button{background:#1a4456}#tS .now b{background:var(--ye);color:#2a1a00}#tS .now strong{color:#fff}#tS .now small{color:#d9ecee}
+#tS .ok b{background:#1f5a34;color:#9dffb0}#tS .ok strong{color:#8fb0b8;font-weight:500}#tS .tap button{cursor:pointer}#tS .tap button:hover{background:#235468}
+#tStop{grid-column:1/-1;justify-self:start;min-height:30px;font-size:13px;color:#9fc0c8;text-decoration:underline;text-underline-offset:3px}
+.suivi{max-height:100%;overflow-y:auto;scrollbar-width:none}#now{max-height:100%}
+@media(max-height:430px){#tS{gap:1px;margin-top:3px}#tS button{padding:2px 4px;gap:6px}#tStop{min-height:24px}}
+@media(orientation:portrait),(max-height:430px){#now:has(#more[hidden]) #tS li:not(.now),#now:has(#more[hidden]) #tStop{display:none}}@media(orientation:portrait){.suivi{max-height:46vh}}

@@ -195,9 +195,9 @@ const NEEDS = {
 };
 // Énigmes : la fiche ne donne que l'indice.
 const RIDDLES = [
-  ['Elle n’aime que le silence des moteurs', s => s.pause && droneCount(s) > 0],
-  ['Elle attend la toute dernière place', s => s.grid.filter((p, i) => !p && isOpen(s, i)).length === 1],
-  ['Elle a peur des lumières de la ville', s => lit(s) < .3],
+  ['Elle n’aime que le silence des moteurs', s => s.pause && droneCount(s) > 0, 'Mets tes drones en pause'],
+  ['Elle attend la toute dernière place', s => s.grid.filter((p, i) => !p && isOpen(s, i)).length === 1, 'Remplis toute la serre, sauf une seule cuve'],
+  ['Elle a peur des lumières de la ville', s => lit(s) < .3, 'Fais-la naître avant que la ville soit éclairée à 30 %'],
 ];
 const isBase = k => !PLANTS[k].from;
 const BASE = PLANTS.map((_, k) => k).filter(isBase).sort((a, b) => PLANTS[a].cost - PLANTS[b].cost); // ordre de déblocage
