@@ -296,9 +296,10 @@ const UPGRADES = {
   chat: { name: 'Chat mécanique', info: 'Il s’assoit près d’une plante : récolte-la avant qu’il parte, elle vaut x4, puis x6 et x8', costs: [900, 8e3, 6e4], max: 3 },
   brume: { name: 'Jungle', info: 'Fougères et brumisateurs : pousse +10 % et bonus de mélange +3 pts par niveau', costs: [1e3, 1e4, 8e4], max: 3 },
   robot: { name: 'Robot jardinier', info: 'Il longe les rangées et récolte ce qui est mûr, sans rien garder. Chaque plante de la rangée vaut 12 % de plus que la précédente', costs: [2e3, 1.5e4, 1e5], max: 3 },
+  bras: { name: 'Robot : bras électrique', info: 'Le robot récolte en circuit, comme les drones : 3 plantes, puis une de plus par niveau, dans la limite de ta Bobine', costs: [4e3, 2e4, 1e5, 5e5, 2.5e6], max: 5, req: 'robot' },
   foudre: { name: 'Condensateur', info: 'Tes circuits le chargent. Plein, un bouton éclair fait mûrir toute la serre d’un coup', costs: [5e3, 3e4, 2e5], max: 3 },
 };
-const MACH = ['arros', 'ruche', 'chat', 'brume', 'robot', 'foudre'];
+const MACH = ['arros', 'ruche', 'chat', 'brume', 'robot', 'bras', 'foudre'];
 
 // L'Atelier est rangé par thème.
 const SHELVES = [['Serre', ['engrais', 'nutri', 'bobine', 'terrasse', 'etage'], 'terrasse'], ['Machines', MACH, 'robot'], ['Drones', ['drone', 'rotor'], 'drone']];

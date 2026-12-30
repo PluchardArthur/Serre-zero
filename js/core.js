@@ -210,7 +210,7 @@ const seedCost = (s, k) => Math.ceil(costOf(s, k) * (tal(s, 15) ? .5 : 1) * (per
 const rawUp = (u, n) => u.costs ? ladderAt(u.costs[n]) : priceAt(u.r + u.d * n);
 function upCost(s, k) {
   const u = UPGRADES[k], n = lvl(s, k);
-  if (u.max && n >= u.max) return Infinity;
+  if (u.max && n >= u.max || u.req && !lvl(s, u.req)) return Infinity; // req : il faut d'abord cet appareil
   return Math.ceil(rawUp(u, n) * priceK(s) * (tal(s, 7) && u.costs ? .25 : 1) * (tal(s, 15) ? 1.5 : 1));
 }
 const labCost = (s, k) => LAB[k].max && lab(s, k) >= LAB[k].max ? Infinity : (LAB[k].from || 1) * (1 + lab(s, k) * (lab(s, k) + 1) / 2);
@@ -662,7 +662,7 @@ function stepOrder(s, dt) {
 }
 function endOrder(s, wait) { s.ord = null; s.ordIn = wait; }
 
-function buyUp(s, k) { const c = upCost(s, k); if (s.lm < c) return false; s.lm -= c; s.up[k] = lvl(s, k) + 1; orderHit(s, 'amelio', q => q.u === k); return true; }
+function buyUp(s, k) { const c = upCost(s, k); if (c === Infinity || s.lm < c) return false; s.lm -= c; s.up[k] = lvl(s, k) + 1; orderHit(s, 'amelio', q => q.u === k); return true; }
 function buyLab(s, k) { const c = labCost(s, k); if (s.mut < c) return false; s.mut -= c; s.lab[k] = lab(s, k) + 1; return true; }
 
 const mutGain = s => s.run < goalOf(s) ? 0 : 5 + 3 * s.district; // gain fixe : rester après 100 % n'en donne pas plus
@@ -784,11 +784,21 @@ function stepPerk(s, dt) {
 function tend(s, drones, dt, onHarvest, onCombo) {
   const f = s.frenzy > 0 ? 3 : 1;
   for (let i = 0; i < N * N; i++) { const p = s.grid[i]; if (!p || p.v) continue; if (p.g < 1) p.g = Math.min(1, p.g + dt * f * speedAt(s, i) / PLANTS[p.k].time); else p.r = (p.r || 0) + dt; }
-  stepDrones(s, drones, dt, onHarvest, onCombo); machines(s, drones, dt, onHarvest);
+  stepDrones(s, drones, dt, onHarvest, onCombo); machines(s, drones, dt, onHarvest, Math.random, onCombo);
 }
 /* ---------- Machines ---------- Leur état vit avec l'équipe de l'étage (st), il n'est pas enregistré. */
 const CATX = [0, 4, 6, 8];
-function machines(s, st, dt, onHarvest, rnd = Math.random) {
+// Circuit du robot : la meilleure chaîne qui part de la case i, parmi les cases ok.
+const robotLen = s => lvl(s, 'bras') ? Math.min(chainMax(s), 2 + lvl(s, 'bras')) : 1;
+function chainFrom(s, i, ok, max) {
+  const far = tech(s, 'bobine') ? 2 : 1, val = {}, v = j => val[j] ?? (val[j] = valueAt(s, j)); let front = [{ c: [i], v: v(i) }], best = front[0], top = v(i);
+  for (let n = 1; n < max; n++) {
+    const next = []; for (const f of front) for (const [j, d] of NEAR[f.c[n - 1]]) if (d <= far && !f.c.includes(j) && ok(j)) { const c = [...f.c, j], w = f.v + v(j); next.push({ c, v: w, r: w * chainMult(s, c) }); }
+    if (!next.length) break; front = next.sort((a, b) => b.r - a.r).slice(0, 24); if (front[0].r > top) { top = front[0].r; best = front[0]; }
+  }
+  return best.c;
+}
+function machines(s, st, dt, onHarvest, rnd = Math.random, onCombo) {
   const [o, z] = AREA[lvl(s, 'terrasse')], here = [...Array(z - o + 1)].map((_, i) => o + i), cells = q => here.map(x => q * N + x); let L;
   if (L = lvl(s, 'arros')) { const j = st.jet = st.jet || { t: 6, q: -1, on: 0 }; j.on = Math.max(0, j.on - dt); if ((j.t -= dt) <= 0) { j.t = 12; const need = q => cells(q).reduce((n, i) => n + (s.grid[i] && s.grid[i].g < 1 ? 1 - s.grid[i].g : 0), 0), q = here.slice().sort((a, b) => need(b) - need(a))[0]; if (need(q) > 0) { const qs = mod(s, 'averse') ? here.slice().sort((a, b) => need(b) - need(a)).slice(0, 2) : [q]; j.q = q; j.qs = qs; j.on = 1.6; for (const i of qs.flatMap(cells)) { const p = s.grid[i]; if (p && p.g < 1 && !p.v && growOk(s, i)) p.g = Math.min(1, p.g + .12 * L); } } } } else st.jet = null;
   if (L = lvl(s, 'ruche')) { st.bee = (st.bee || 0) + dt; if (st.bee > 50 - 10 * L && s.grid.some(Boolean)) { st.bee = 0; giveEl(s, mod(s, 'miel') ? 2 : 1); if (mod(s, 'miel') && rnd() < .16) { const l = s.grid.filter(p => p && rareOf(p.k) > 7); if (l.length) gainEl(s, rareOf(l[rnd() * l.length | 0].k)); } } }
@@ -800,7 +810,11 @@ function machines(s, st, dt, onHarvest, rnd = Math.random) {
     const good = i => { const p = s.grid[i]; return p && p.g >= 1 && !p.v && !p.m && (p.r || 0) > 1.5 && !(st.lock && st.lock.has(i)) && !(st.hold && st.hold.includes(i)); };
     if (b.x < o - .9 || b.x > z + .9) { const sow = i => mod(s, 'semoir') && !s.grid[i] && i !== s.spot && s.plan[s.fl][i] >= 0 && seedCost(s, s.plan[s.fl][i]) <= s.lm * .5; b.sow = sow; const r = here.map(q => [q, cells(q).filter(i => good(i) || sow(i)).length]).sort((a, c) => c[1] - a[1])[0]; if (!r[1]) return; b.q = r[0]; b.dir = b.x < o ? 1 : -1; b.n = 0; }
     const was = b.x; b.x += b.dir * dt * (1.1 + .5 * L); const x = b.dir > 0 ? Math.floor(b.x) : Math.ceil(b.x), i = b.q * N + x;
-    if ((b.dir > 0 ? was < x && x <= b.x : was > x && x >= b.x) && x >= o && x <= z && good(i)) { const r = harvest(s, i, rnd, (1 + .12 * b.n++) * (1 + .1 * (L - 1))); if (r) { b.arm = .35; onHarvest(i, r, true); } } else if (x >= o && x <= z && (b.dir > 0 ? was < x && x <= b.x : was > x && x >= b.x) && b.sow && b.sow(i) && plant(s, i, s.plan[s.fl][i])) b.arm = .35; b.arm = Math.max(0, (b.arm || 0) - dt); } else st.rob = null;
+    if ((b.dir > 0 ? was < x && x <= b.x : was > x && x >= b.x) && x >= o && x <= z && good(i)) {
+      const free = j => good(j) && !(Array.isArray(st) && st.some(d => d.path && d.path.includes(j))), c = robotLen(s) > 1 ? chainFrom(s, i, free, robotLen(s)) : [i], m = c.length > 1 ? chainMult(s, c) : 1; let total = 0;
+      for (const j of c.length > 1 ? chainList(s, c).filter(j => c.includes(j) || free(j)) : c) { const kind = s.grid[j].k, r = harvest(s, j, rnd, (m + .12 * Math.min(6, b.n++)) * (1 + .1 * (L - 1))); if (r) { total += r.v; b.arm = .35; onHarvest(j, r, true, kind); } }
+      if (c.length > 1) { b.zap = .6; if (onCombo) onCombo(c, m, total, 0); }
+    } else if (x >= o && x <= z && (b.dir > 0 ? was < x && x <= b.x : was > x && x >= b.x) && b.sow && b.sow(i) && plant(s, i, s.plan[s.fl][i])) b.arm = .35; b.zap = Math.max(0, (b.zap || 0) - dt); b.arm = Math.max(0, (b.arm || 0) - dt); } else st.rob = null;
 }
 // Condensateur : les circuits le chargent, la décharge fait tout mûrir à l'étage affiché.
 const charge = (s, n) => { const L = lvl(s, 'foudre'); if (L) s.ch = Math.min(1, (s.ch || 0) + n * (.008 + .004 * L)); };
