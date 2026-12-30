@@ -1,6 +1,6 @@
 // Affichage : tout est dessiné en basse résolution, puis agrandi.
 // Lumière = nuit + halos colorés, multipliée sur la matière ; le bloom est ajouté à la fin en pleine résolution.
-const CW = 25, CH = 21;
+const CW = 30, CH = 27; // une case, vue de face et d'en haut
 const BR = {}; // croisements en cours
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const R = { lv: 0, n: 3, W: 0, H: 0, sc: 1, gx: 0, gy: 0, hz: 0, key: '', time: 0, parts: [], floats: [], arcs: [], waves: [], ptr: null, info: -1, infoT: 0, fly: null, flash: 0, dark: 0, pulse: 0 };
@@ -17,7 +17,7 @@ function resize() {
   if (key === R.size) return;
   R.size = key; const [o, z] = AREA[R.lv], n = R.n = z - o + 1;
   if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
-  R.sc = Math.max(1, Math.floor(Math.min(w / (CW * n + 26), h / (CH * n + (w > h ? 84 : 66)), (dpr < 1.5 ? 76 : w > h ? 58 : 70) * dpr / CW)));
+  R.sc = Math.max(1, Math.floor(Math.min(w / (CW * n + 26), h / (CH * n + (w > h ? 70 : 66)), (dpr < 1.5 ? 96 : w > h ? 66 : 72) * dpr / CW)));
   R.dpr = dpr; R.W = Math.ceil(w / R.sc); R.H = Math.ceil(h / R.sc);
   for (const k of LAYERS) { const d = k === 'b1' ? 2 : k === 'b2' ? 4 : k === 'b3' ? 8 : 1; const c = mk(Math.ceil(R.W / d), Math.ceil(R.H / d)); buf[k] = c.getContext('2d'); }
   R.bx = Math.floor((R.W - CW * n) / 2);
@@ -27,7 +27,7 @@ function resize() {
   R.hz = R.by - 14; R.key = ''; R.parts = []; R.floats = []; R.arcs = []; R.waves = []; R.ptr = null;
 }
 const roofX = () => [R.bx - R.edge, R.bx + CW * R.n + R.edge - 1]; // bords du toit
-const cellXY = i => [R.gx + (i % N) * CW + 12, R.gy + ((i / N) | 0) * CH + 14]; // pied de la plante
+const cellXY = i => [R.gx + (i % N) * CW + 15, R.gy + ((i / N) | 0) * CH + 20]; // pied de la plante
 function cellAt(px, py) {
   const x = Math.floor((px * R.dpr / R.sc - R.gx) / CW), y = Math.floor((py * R.dpr / R.sc - R.gy) / CH);
   return x >= 0 && y >= 0 && x < N && y < N ? y * N + x : -1;
@@ -82,7 +82,7 @@ function drawRoof(s) {
 
 /* ---------- Particules ---------- */
 function burst(i, col, n) { const [x, y] = cellXY(i); for (let a = 0; a < n; a++) R.parts.push({ x: x + Math.random() * 14 - 7, y: y - 4 - Math.random() * 14, vx: (Math.random() - .5) * 34, vy: -14 - Math.random() * 30, l: .5 + Math.random() * .6, col, g: 40 }); }
-function floatText(i, str, col) { const [x, y] = cellXY(i); if (R.floats.length > 24) R.floats.shift(); R.floats.push({ x: x - str.length * 2, y: y - 34, str, col, l: 1.1 }); }
+function floatText(i, str, col) { const [x, y] = cellXY(i); if (R.floats.length > 24) R.floats.shift(); R.floats.push({ x: x - str.length * 2, y: y - 28, str, col, l: 1.1 }); }
 function arc(i, j) { R.arcs.push({ i, j, l: .3 }); }
 function wave(i, col) { const [x, y] = cellXY(i); R.waves.push({ x, y: y - 4, col, l: .5 }); }
 
@@ -94,7 +94,7 @@ function draw(s, drones, dt) {
   const key = [W, H, s.district, Math.round(L * 30), ...Object.keys(UPGRADES).map(k => Math.min(20, lvl(s, k))), droneCount(s)].join();
   if (key !== R.key) { buildCity(s, L); drawRoof(s); R.key = key; }
   moveCam(T, dt); composeCity(); wxTick(s, dt);
-  const D = DISTRICTS[s.district % DISTRICTS.length], sum = s.grid.reduce((a, p) => a + (p ? glowOf(p) * (.5 + PLANTS[p.k].light) : 0), 0), expo = Math.min(1, Math.sqrt(8 / (sum + .01))), // exposition : une serre pleine n'éblouit pas
+  const D = DISTRICTS[s.district % DISTRICTS.length], sum = s.grid.reduce((a, p) => a + (p ? glowOf(p) * (.5 + PLANTS[p.k].light) : 0), 0), expo = Math.min(1, Math.sqrt(4.5 / (sum + .01))), // exposition : une serre pleine n'éblouit pas
     glow = (1 + (s.frenzy > 0 ? .3 : 0)) * expo + R.flash * 2.5;
 
   // 1. lumières ponctuelles
@@ -102,9 +102,9 @@ function draw(s, drones, dt) {
   const lamp = (x, y, r, a, col) => { pl.globalAlpha = Math.max(0, Math.min(1, a)); pl.drawImage(lightSpr(col), x - r, y - r * .8, r * 2, r * 1.6); };
   for (let i = 0; i < N * N; i++) {
     const p = s.grid[i]; if (!p) continue; const P = PLANTS[p.k], [x, y] = cellXY(i), q = glowOf(p);
-    lamp(x, y - 6 - 8 * p.g, (32 + P.light * 78) * (P.reach > 1 ? 1.35 : 1) * (.55 + .45 * q), q * (.42 + P.light * .75) * glow * (1 + .07 * Math.sin(T * 1.7 + i * 1.9)), P.col);
+    lamp(x, y - 6 - 8 * p.g, (36 + P.light * 88) * (P.reach > 1 ? 1.35 : 1) * (.55 + .45 * q), q * (.42 + P.light * .75) * glow * (1 + .07 * Math.sin(T * 1.7 + i * 1.9)), P.col);
   }
-  for (const d of drones) lamp(gx + d.x * CW + 12, gy + d.y * CH + 6, 34, .75, '#c8f6ff');
+  for (const d of drones) lamp(gx + d.x * CW + 15, gy + d.y * CH + 8, 34, .75, '#c8f6ff');
   gearLights(lamp, s); if (WX.bolt) lamp(WX.bolt.p[0][0], WX.bolt.p[0][1], 90, WX.bolt.l * 2, '#dfe8ff');
   for (const q in BR) { const [i, j] = q.split('-'), [x, y] = cellXY(+i), [X, Y] = cellXY(+j); lamp((x + X) / 2, (y + Y) / 2 - 6, 30, .25 + .5 * BR[q] / BREED, '#ffffff'); }
   if (R.ptr) lamp(R.ptr[0], R.ptr[1], 34 + 3 * Math.min(10, lvl(s, 'main')), .4 + (lvl(s, 'main') ? .15 : 0), lvl(s, 'main') ? '#ffcf9a' : '#cfeaff');
@@ -146,7 +146,7 @@ function draw(s, drones, dt) {
     else if (p.g < 1) { fg.fillStyle = '#0a1a26'; fg.fillRect(x - 7, y + 4, 15, 1); em.fillStyle = P.col; em.globalAlpha = .75; em.fillRect(x - 7, y + 4, Math.round(15 * p.g), 1); em.globalAlpha = 1; }
     if (p.g >= 1 && Math.random() < dt * 1.1 && R.parts.length < 260) R.parts.push({ x: x + Math.random() * 16 - 8, y: y - 8 - Math.random() * 12, vx: (Math.random() - .5) * 4, vy: -5 - Math.random() * 6, l: 1.2 + Math.random(), col: P.col, g: 0 });
   }
-  for (const d of drones) { const x = gx + d.x * CW + 5, y = gy + d.y * CH - 13 + Math.sin(T * 3 + d.x) * 1.5; fg.fillStyle = 'rgba(0,8,16,.4)'; fg.fillRect(Math.round(x + 3), Math.round(y + 28), 9, 1); put(DRONE[(T * 20 | 0) % 2], x, y); if (lvl(s, 'rotor')) { em.fillStyle = tech(s, 'rotor') ? '#7dff8a' : '#3df5ff'; for (let q = 0; q < Math.min(5, 1 + lvl(s, 'rotor')); q++) { em.globalAlpha = .7 - q * .13; em.fillRect(Math.round(x + 1 - q), Math.round(y + 1), 1, 1); em.fillRect(Math.round(x + 13 + q), Math.round(y + 1), 1, 1); } em.globalAlpha = 1; } if (tech(s, 'rotor')) { em.fillStyle = '#ffffff'; em.fillRect(Math.round(x + 6), Math.round(y + 4), 3, 1); em.fillRect(Math.round(x + 7), Math.round(y + 3), 1, 3); } }
+  for (const d of drones) { const x = gx + d.x * CW + 8, y = gy + d.y * CH - 9 + Math.sin(T * 3 + d.x) * 1.5; fg.fillStyle = 'rgba(0,8,16,.4)'; fg.fillRect(Math.round(x + 3), Math.round(y + 28), 9, 1); put(DRONE[(T * 20 | 0) % 2], x, y); if (lvl(s, 'rotor')) { em.fillStyle = tech(s, 'rotor') ? '#7dff8a' : '#3df5ff'; for (let q = 0; q < Math.min(5, 1 + lvl(s, 'rotor')); q++) { em.globalAlpha = .7 - q * .13; em.fillRect(Math.round(x + 1 - q), Math.round(y + 1), 1, 1); em.fillRect(Math.round(x + 13 + q), Math.round(y + 1), 1, 1); } em.globalAlpha = 1; } if (tech(s, 'rotor')) { em.fillStyle = '#ffffff'; em.fillRect(Math.round(x + 6), Math.round(y + 4), 3, 1); em.fillRect(Math.round(x + 7), Math.round(y + 3), 1, 3); } }
 
   // naissance en cours : une double hélice relie les parents, la jauge se remplit
   for (const q in BR) {
@@ -159,7 +159,7 @@ function draw(s, drones, dt) {
     for (const [j, d] of NEAR[R.mark]) if (d === 1 && s.grid[j] && hybridOf(s.grid[R.mark].k, s.grid[j].k) >= 0) box(j, '#ffd23f'); box(R.mark, '#ffffff');
   }
   if (R.chain && R.chain.length) { // circuit en cours : un arc électrique relie les plantes
-    const pt = i => { const [x, y] = cellXY(i); return [x, y - 5]; }, seg = (a, b2, z) => { const n = Math.ceil(Math.hypot(b2[0] - a[0], b2[1] - a[1])); for (let j = 0; j <= n; j++) { const t = j / n, w = calm ? 0 : Math.sin(t * 9 + T * 18) * 1.4 * Math.sin(t * 3.14); const X = Math.round(a[0] + (b2[0] - a[0]) * t + w), Y = Math.round(a[1] + (b2[1] - a[1]) * t + w); if (z) { em.fillStyle = z; em.fillRect(X, Y, 2, 2); } else { em.fillStyle = '#06121c'; em.fillRect(X - 1, Y - 1, 4, 4); } } };
+    const pt = i => { const [x, y] = cellXY(i); return [x, y - 8]; }, seg = (a, b2, z) => { const n = Math.ceil(Math.hypot(b2[0] - a[0], b2[1] - a[1])); for (let j = 0; j <= n; j++) { const t = j / n, w = calm ? 0 : Math.sin(t * 9 + T * 18) * 1.4 * Math.sin(t * 3.14); const X = Math.round(a[0] + (b2[0] - a[0]) * t + w), Y = Math.round(a[1] + (b2[1] - a[1]) * t + w); if (z) { em.fillStyle = z; em.fillRect(X, Y, 2, 2); } else { em.fillStyle = '#06121c'; em.fillRect(X - 1, Y - 1, 4, 4); } } };
     for (let n = 1; n < R.chain.length; n++) seg(pt(R.chain[n - 1]), pt(R.chain[n]));
     for (let n = 1; n < R.chain.length; n++) seg(pt(R.chain[n - 1]), pt(R.chain[n]), n % 2 ? '#ffffff' : '#fff4b8');
     if (R.ptr) { em.globalAlpha = .45; seg(pt(R.chain[R.chain.length - 1]), R.ptr, '#ffffff'); em.globalAlpha = 1; }

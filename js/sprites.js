@@ -7,8 +7,10 @@ function rng(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.i
 
 class Spr {
   constructor(w, h) { this.w = w; this.h = h; this.A = mk(w, h); this.E = mk(w, h); this.a = this.A.getContext('2d'); this.e = this.E.getContext('2d'); }
-  p(x, y, c, w = 1, h = 1) { x = Math.round(x); y = Math.round(y); this.a.fillStyle = c; this.a.fillRect(x, y, w, h); this.e.clearRect(x, y, w, h); }
-  g(x, y, c, w = 1, h = 1) { x = Math.round(x); y = Math.round(y); for (const k of [this.a, this.e]) { k.fillStyle = c; k.fillRect(x, y, w, h); } }
+  // tilt < 1 : l'image est vue de plus haut, les hauteurs se tassent vers le pied sans perdre de détail
+  low(y, h) { return this.tilt ? [Math.round(OY - (OY - y) * this.tilt), Math.max(1, Math.round(h * this.tilt))] : [Math.round(y), h]; }
+  p(x, y, c, w = 1, h = 1) { x = Math.round(x); [y, h] = this.low(y, h); this.a.fillStyle = c; this.a.fillRect(x, y, w, h); this.e.clearRect(x, y, w, h); }
+  g(x, y, c, w = 1, h = 1) { x = Math.round(x); [y, h] = this.low(y, h); for (const k of [this.a, this.e]) { k.fillStyle = c; k.fillRect(x, y, w, h); } }
 }
 
 const PW = 30, PH = 40, OX = 15, OY = 37; // le pied de la plante est en (OX, OY)
@@ -176,7 +178,7 @@ DRAW.push(
 );
 const STAGES = 7, SWAY = [-1.5, -.7, 0, .7, 1.5];
 const SPR = PLANTS.map((_, k) => Array.from({ length: STAGES }, (_, st) => SWAY.map(w => {
-  const s = new Spr(PW, PH); DRAW[k](s, st === STAGES - 1 ? 1 : .12 + .8 * st / (STAGES - 1), w, st === STAGES - 1); return s;
+  const s = new Spr(PW, PH); s.tilt = .7; DRAW[k](s, st === STAGES - 1 ? 1 : .12 + .8 * st / (STAGES - 1), w, st === STAGES - 1); return s;
 })));
 const stageOf = g => g >= 1 ? STAGES - 1 : Math.min(STAGES - 2, Math.floor(g * (STAGES - 1)));
 
