@@ -1,10 +1,10 @@
 // Règles du jeu, sans aucun affichage.
-const newState = () => ({ v: 2, lm: 12, run: 0, all: 0, district: 0, mut: 0, up: {}, lab: {}, grid: Array(N * N).fill(null), harv: 0, obj: 0, seen: 1, frenzy: 0, pol: 0, found: [], best: 1, ord: null, ordIn: 20, ordN: 0, vir: 50, aim: -1, xp: {}, vars: {}, caps: 0, lucky: 0, deco: [], day: null, streak: 0, wx: null, wxIn: 150, snd: true, mus: true, pause: false, t: Date.now() });
+const newState = () => ({ v: 3, lm: 12, run: 0, all: 0, district: 0, mut: 0, up: {}, lab: {}, grid: Array(N * N).fill(null), harv: 0, obj: 0, seen: 1, frenzy: 0, pol: 0, found: [], best: 1, ord: null, ordIn: 20, ordN: 0, vir: 50, aim: -1, xp: {}, vars: {}, caps: 0, lucky: 0, deco: [], day: null, streak: 0, wx: null, wxIn: 150, snd: true, mus: true, pause: false, t: Date.now() });
 const lvl = (s, k) => s.up[k] || 0, lab = (s, k) => s.lab[k] || 0;
 const tech = (s, k) => lvl(s, k) >= TECH[k][0], wxIs = (s, k) => !!s.wx && s.wx.k === k;
 const mastery = (s, k) => { const n = s.xp[k] || 0; let l = 0; while (l < 3 && n >= mastNeed(k, l)) l++; return l; };
 const varCount = s => Object.values(s.vars).reduce((n, v) => n + v.filter(Boolean).length, 0);
-// Bonus permanent : 4 % par espèce créée, paliers à 5, 10 et 14, et 1 % par variante trouvée.
+// Bonus permanent : 4 % par espèce créée, paliers de MILES, et 1 % par variante trouvée.
 function collBonus(s) { let m = (1 + .04 * s.found.length) * (1 + .01 * varCount(s)), p = 1; for (const [n, x] of MILES) if (s.found.length >= n) p = x; return m * p; }
 const unlocked = (s, k) => isBase(k) ? BASE.indexOf(k) < s.seen : s.found.includes(k);
 const goalOf = s => 8e6 * Math.pow(60, s.district);
@@ -28,7 +28,7 @@ const NEAR = Array.from({ length: N * N }, (_, i) => {
 });
 
 // Une jeune pousse éclaire déjà, une plante mûre éclaire à fond.
-const glowOf = p => p.v ? .06 : p.k === 8 || p.g >= 1 ? 1 : .4 + .5 * p.g;
+const glowOf = p => p.v ? .06 : p.k === 8 || fxOf(p.k).full || p.g >= 1 ? 1 : .4 + .5 * p.g;
 function lightAt(s, i) {
   let l = 0; const far = tech(s, 'reflet') ? 1 : 0;
   for (const [j, d] of NEAR[i]) {
@@ -43,12 +43,46 @@ const around = (s, i, f) => NEAR[i].reduce((n, [j, d]) => n + (d === 1 && isOpen
 function speedAt(s, i) {
   const p = s.grid[i];
   const lone = p && p.k === 7 && !NEAR[i].some(([j, d]) => d === 1 && s.grid[j] && s.grid[j].k === 7) ? 3 : 1; // fil d'aurore isolé
-  return lone * (1 + .15 * around(s, i, q => q && q.k === 15 && !q.v)) * (wxIs(s, 'petales') ? 1.5 : 1) * (1 + .12 * lvl(s, 'nutri')) * (1 + .25 * lab(s, 'racine')) * (1 + lightAt(s, i) * lightK(s) * (p && p.k === 5 ? 2 : 1));
+  let near = 0, all = 0; for (const [j, d] of NEAR[i]) if (d === 1 && s.grid[j] && !s.grid[j].v) near += s.grid[j].k === 15 ? .15 : fxOf(s.grid[j].k).haste || 0;
+  for (const q of s.grid) if (q && fxOf(q.k).hasteAll) all = Math.max(all, fxOf(q.k).hasteAll); // plusieurs ne s'ajoutent pas
+  return lone * (1 + near) * (1 + all) * (wxIs(s, 'petales') ? 1.5 : 1) * (1 + .12 * lvl(s, 'nutri')) * (1 + .25 * lab(s, 'racine')) * (1 + lightAt(s, i) * lightK(s) * (p && p.k === 5 ? 2 : 1));
 }
 function mixAt(s, i) {
   const k = s.grid[i].k, set = new Set();
   for (const [j, d] of NEAR[i]) if (d === 1 && s.grid[j] && s.grid[j].k !== k) set.add(s.grid[j].k);
   return set.size * (.15 + .05 * lvl(s, 'prisme'));
+}
+// Effets propres aux espèces de la deuxième vague, décrits par fx dans data.js.
+const goldCount = s => PLANTS.reduce((n, _, k) => n + (mastery(s, k) === 3 ? 1 : 0), 0);
+function fxValue(s, i, p) {
+  const f = fxOf(p.k), x = i % N, y = (i / N) | 0; let m = 1;
+  if (p.v) return 1;
+  if (f !== NOFX) {
+    const nb = NEAR[i].filter(([j, d]) => d === 1 && s.grid[j]).map(([j]) => s.grid[j]), n = t => nb.filter(t).length;
+    if (f.kin) m += f.kin * (s.grid.filter(q => q && q.k === p.k).length - 1);
+    if (f.ripe) m += f.ripe * n(q => q.g >= 1 && !q.v);
+    if (f.young) m += f.young * n(q => q.g < 1);
+    if (f.hyb) m += f.hyb * n(q => !isBase(q.k));
+    if (f.base) m += f.base * n(q => isBase(q.k));
+    if (f.col) m += f.col * s.grid.filter((q, j) => q && j !== i && j % N === x).length;
+    if (f.quest) m += Math.min(1, f.quest * s.ordN);
+    if (f.best) m += f.best * s.best;
+    if (f.drone) m += f.drone * droneCount(s);
+    if (f.gold) m += f.gold * goldCount(s);
+    if (f.vars) m += Math.min(2, f.vars * varCount(s));
+    if (f.deco) m += f.deco * s.deco.length;
+    if (f.found) m += f.found * s.found.length;
+    if (f.anyWx && s.wx) m *= f.anyWx;
+    if (f.moon && wxIs(s, 'lune')) m *= f.moon;
+    if (f.sun) m *= Math.min(f.sun, lightX(s, i));
+    if (f.edge) { const [a, b] = AREA[lvl(s, 'terrasse')]; if (x === a || x === b || y === a || y === b) m *= f.edge; }
+    if (f.only && s.grid.filter(q => q && q.k === p.k).length === 1) m *= f.only;
+    if (f.diverse && nb.length >= 4 && new Set(nb.map(q => q.k)).size === nb.length) m *= f.diverse;
+    if (f.drain) m += nb.reduce((a, q) => a + PLANTS[q.k].val, 0) * f.drain / PLANTS[p.k].val;
+  }
+  let line = 1; // plantes qui enrichissent toute leur ligne ou leur colonne
+  for (let j = 0; j < N * N; j++) { const q = s.grid[j]; if (!q || j === i || q.v) continue; const e = fxOf(q.k); if (e.row && ((j / N) | 0) === y) line += e.row; if (e.cross && (((j / N) | 0) === y || j % N === x)) line += e.cross; }
+  return m * line;
 }
 function valueAt(s, i) {
   const p = s.grid[i];
@@ -65,6 +99,7 @@ function valueAt(s, i) {
   if (s.grid.some(q => q && q.k === 23)) base *= 1 + .02 * s.found.length;
   const ml = mastery(s, p.k); if (ml) base *= MASTERY[ml - 1][2];
   if (p.q) base *= VARIANTS[p.q - 1][2];
+  base *= fxValue(s, i, p);
   return base * collBonus(s) * Math.pow(1.25, lvl(s, 'engrais')) * Math.pow(1.5, lab(s, 'seve')) * (1 + mixAt(s, i)) * (1 + .25 * fib);
 }
 
@@ -93,29 +128,32 @@ function pull(s, i) {
   return back;
 }
 // hand : 0 pour un drone, sinon la longueur du circuit. Les longs circuits attirent les variantes.
-function rollVariant(s, hand, rnd) {
+function rollVariant(s, hand, rnd, luck = 1) {
   if (s.lucky > 0) { s.lucky--; return rnd() < .75 ? 1 : 2; }
-  const b = hand ? 1 + .08 * Math.min(12, hand - 1) : .5; let x = rnd();
+  const b = luck * (hand ? 1 + .08 * Math.min(12, hand - 1) : .5); let x = rnd();
   for (let q = 3; q > 0; q--) { x -= b / VARIANTS[q - 1][3]; if (x < 0) return q; }
   return 0;
 }
 function harvest(s, i, rnd = Math.random, mult = 1, hand = 0) {
   const p = s.grid[i];
   if (!p || p.g < 1 || p.v) return null;
-  const mut = rnd() < .03 * lab(s, 'mutation'), v = valueAt(s, i) * (mut ? 8 : 1) * mult;
+  const f = fxOf(p.k), nth = (s.xp[p.k] || 0) + 1, mut = rnd() < .03 * lab(s, 'mutation'), v = valueAt(s, i) * (mut ? 8 : 1) * mult * (f.auto && !hand ? f.auto : 1) * (f.tenth && nth % 10 === 0 ? f.tenth : 1);
   earn(s, v); s.harv++; p.r = 0; p.s = hand ? Math.min(10, (p.s || 0) + 1) : 0;
   const was = mastery(s, p.k), q = p.q || 0; let first = false; s.xp[p.k] = (s.xp[p.k] || 0) + 1; const up = mastery(s, p.k) > was ? was + 1 : 0;
   if (q) { const c = s.vars[p.k] = s.vars[p.k] || [0, 0, 0]; first = !c[q - 1]; c[q - 1]++; if (q === 2) addPollen(s, 3); if (q === 3) s.caps++; dayHit(s, 'variante', 1); }
   if (up === 3) s.caps++;
-  dayHit(s, 'recolte', 1); dayHit(s, 'plante', 1, p.k); p.q = rollVariant(s, hand, rnd);
-  p.g = p.k === 22 && rnd() < .25 ? 1 : tech(s, 'nutri') ? .12 : 0;
+  dayHit(s, 'recolte', 1); dayHit(s, 'plante', 1, p.k); p.q = rollVariant(s, hand, rnd, (f.luck || 1) * NEAR[i].reduce((a, [j, d]) => d === 1 && s.grid[j] ? Math.max(a, fxOf(s.grid[j].k).luckAura || 1) : a, 1));
+  p.g = p.k === 22 && rnd() < .25 ? 1 : Math.max(f.again || 0, tech(s, 'nutri') ? .12 : 0);
+  if (f.pol && nth % f.pol === 0) addPollen(s, 1);
+  if (f.wxMore && hand && s.wx) s.wx.t = Math.min(WEATHER[s.wx.k].time, s.wx.t + f.wxMore);
+  if (f.growCol || f.growRow || f.growAll) for (let j = 0; j < N * N; j++) { const q = s.grid[j]; if (!q || q === p || q.g >= 1 || q.v) continue; q.g = Math.min(1, q.g + (f.growAll || 0) + (j % N === i % N ? f.growCol || 0 : 0) + (((j / N) | 0) === ((i / N) | 0) ? f.growRow || 0 : 0)); }
   if (tech(s, 'engrais') && s.harv % 12 === 0) addPollen(s, 1);
   if (p.k === 21) for (let x = 0; x < N; x++) { const q = s.grid[((i / N) | 0) * N + x]; if (q && q !== p && q.g < 1) q.g = Math.min(1, q.g + .12); }
   if (s.ord && s.ord.type === 'recolte') for (const q of s.ord.need) if (q.k === p.k && q.d < q.n) q.d++;
   const arcs = [];
-  if (p.k === 3) for (const [j, d] of NEAR[i]) {
+  const jolt = p.k === 3 ? .15 : f.jolt; if (jolt) for (const [j, d] of NEAR[i]) {
     const q = s.grid[j];
-    if (d === 1 && q && q.g < 1 && q.k !== 3) { q.g = Math.min(1, q.g + .15); arcs.push(j); }
+    if (d === 1 && q && q.g < 1 && q.k !== p.k) { q.g = Math.min(1, q.g + jolt); arcs.push(j); }
   }
   return { v, mut, arcs, up, q, first };
 }
@@ -132,11 +170,12 @@ const chainMax = s => 4 + lvl(s, 'bobine');
 const pickable = (s, i) => { const p = s.grid[i]; return !!p && p.g >= 1 && !p.v; };
 const touching = (i, j, far = 1) => NEAR[i].some(([a, d]) => a === j && d <= far);
 const linkable = (s, i, j) => touching(i, j, tech(s, 'bobine') ? 2 : 1);
+const linkOf = k => k === 6 ? 2 : fxOf(k).link || 1, endsOf = (a, b) => (a === 6 ? .2 : fxOf(a).first || 0) + (fxOf(b).last || 0); // maillon plus fort, bonus de début et de fin
 function chainMult(s, c) {
   let m = 1;
-  for (let i = 1; i < c.length; i++) { const a = s.grid[c[i - 1]].k, b = s.grid[c[i]].k; m += (a === b ? .05 : .2) * (b === 6 ? 2 : 1); }
+  for (let i = 1; i < c.length; i++) { const a = s.grid[c[i - 1]].k, b = s.grid[c[i]].k; m += (a === b ? .05 : .2) * linkOf(b); }
   if (tech(s, 'prisme') && new Set(c.map(i => s.grid[i].k)).size >= 4) m += .4;
-  return m + (c.length > 1 && s.grid[c[0]].k === 6 ? .2 : 0);
+  return m + (c.length > 1 ? endsOf(s.grid[c[0]].k, s.grid[c[c.length - 1]].k) : 0);
 }
 // Plantes réellement récoltées : la chaîne, plus les voisines mûres des orchidées-orage.
 function chainList(s, chain) {
@@ -160,14 +199,14 @@ const hybridOf = (a, b) => PLANTS.findIndex(P => P.from && a !== b && P.from.inc
 const xs = n => 'x' + String(n).replace('.', ',');
 function condText([c, a, b]) {
   return c === 'light' ? `lumière d’au moins ${xs(a)} sur les deux` : c === 'ripe' ? 'les deux plantes mûres'
-    : c === 'gear' ? `${UPGRADES[a].name} niveau ${b}` : c === 'near' ? `un ${PLANTS[a].name} à côté` : c === 'wx' ? `pendant : ${WEATHER[a].name.toLowerCase()}`
-    : c === 'free' ? `${a} cuves vides autour du ${PLANTS[17].name}` : c === 'kinds' ? `${a} espèces différentes dans la serre` : 'une cuve vide à côté';
+    : c === 'gear' ? `${UPGRADES[a].name} niveau ${b}` : c === 'near' ? `${PLANTS[a].name} à côté` : c === 'dark' ? `lumière de ${xs(a)} au plus sur les deux` : c === 'mast' ? `les deux en maîtrise ${MASTERY[a - 1][0].toLowerCase()}` : c === 'wx' ? `pendant : ${WEATHER[a].name.toLowerCase()}`
+    : c === 'free' ? `${a} cuves vides autour du ${PLANTS[b || 17].name}` : c === 'kinds' ? `${a} espèces différentes dans la serre` : 'une cuve vide à côté';
 }
 function condOk(s, [c, a, b], i, j) {
   const p = s.grid[i], q = s.grid[j];
-  return c === 'light' ? Math.min(lightX(s, i), lightX(s, j)) >= a - 1e-9 : c === 'ripe' ? p.g >= 1 && q.g >= 1
+  return c === 'light' ? Math.min(lightX(s, i), lightX(s, j)) >= a - 1e-9 : c === 'dark' ? Math.max(lightX(s, i), lightX(s, j)) <= a + 1e-9 : c === 'mast' ? Math.min(mastery(s, p.k), mastery(s, q.k)) >= a : c === 'ripe' ? p.g >= 1 && q.g >= 1
     : c === 'gear' ? lvl(s, a) >= b : c === 'near' ? around(s, i, o => o && o.k === a) + around(s, j, o => o && o.k === a) > 0 : c === 'wx' ? wxIs(s, a)
-    : c === 'free' ? around(s, p.k === 17 ? i : j, o => !o) >= a : c === 'kinds' ? species(s) >= a : freeSpot(s, i, j) >= 0;
+    : c === 'free' ? around(s, p.k === (b || 17) ? i : j, o => !o) >= a : c === 'kinds' ? species(s) >= a : freeSpot(s, i, j) >= 0;
 }
 function freeSpot(s, i, j) { for (const c of [i, j]) for (const [a, d] of NEAR[c]) if (d === 1 && isOpen(s, a) && !s.grid[a]) return a; return -1; }
 const recipe = k => [...PLANTS[k].need, ['spot']];
@@ -236,8 +275,8 @@ function track(s, k, br = {}) {
   const P = PLANTS[k], q = bestPair(s, k), out = P.from.map(p => ({ t: unlocked(s, p) ? PLANTS[p].name : `Débloquer ${PLANTS[p].name}`, ok: s.grid.some(o => o && o.k === p), k: p }));
   out.push({ t: 'Côte à côte', ok: !!q });
   for (const c of recipe(k)) {
-    const [n, a, b] = c, free = n === 'gear' || n === 'wx' || n === 'kinds', ok = q ? condOk(s, c, q.i, q.j) : free && condOk(s, c, 0, 0);
-    out.push({ ok, t: n === 'light' ? `Lumière ${xs(a)}${q && !ok ? ` (ici ${xs((Math.floor(Math.min(lightX(s, q.i), lightX(s, q.j)) * 10) / 10).toFixed(1))})` : ''}` : n === 'ripe' ? 'Toutes deux mûres' : n === 'gear' ? `${UPGRADES[a].name} niv. ${b}` : n === 'near' ? `${PLANTS[a].name} à côté` : n === 'wx' ? `Attendre : ${WEATHER[a].name.toLowerCase()}` : n === 'free' ? `${a} cuves vides autour` : n === 'kinds' ? `${a} espèces en serre (${species(s)})` : 'Une cuve vide à côté' });
+    const [n, a, b] = c, free = n === 'gear' || n === 'wx' || n === 'kinds', ok = n === 'mast' ? P.from.every(p => mastery(s, p) >= a) : q ? condOk(s, c, q.i, q.j) : free && condOk(s, c, 0, 0);
+    out.push({ ok, t: n === 'light' ? `Lumière ${xs(a)}${q && !ok ? ` (ici ${xs((Math.floor(Math.min(lightX(s, q.i), lightX(s, q.j)) * 10) / 10).toFixed(1))})` : ''}` : n === 'dark' ? `Lumière ${xs(a)} au plus${q && !ok ? ` (ici ${xs((Math.ceil(Math.max(lightX(s, q.i), lightX(s, q.j)) * 10) / 10).toFixed(1))})` : ''}` : n === 'mast' ? `Maîtrise ${MASTERY[a - 1][0].toLowerCase()} : ${P.from.filter(p => mastery(s, p) >= a).length}/2` : n === 'ripe' ? 'Toutes deux mûres' : n === 'gear' ? `${UPGRADES[a].name} niv. ${b}` : n === 'near' ? `${PLANTS[a].name} à côté` : n === 'wx' ? `Attendre : ${WEATHER[a].name.toLowerCase()}` : n === 'free' ? `${a} cuves vides autour` : n === 'kinds' ? `${a} espèces en serre (${species(s)})` : 'Une cuve vide à côté' });
   }
   return { steps: out, done: out.filter(o => o.ok).length, grow: q ? Math.min(1, (br[Math.min(q.i, q.j) + '-' + Math.max(q.i, q.j)] || 0) / BREED) : 0 };
 }
@@ -286,7 +325,7 @@ function stepWeather(s, dt, rnd = Math.random) {
 /* ---------- Glitchs : bloquent une plante et sautent sur ses voisines de même espèce ---------- */
 function stepGlitch(s, dt, rnd = Math.random) {
   let sick = 0;
-  const heal = tech(s, 'rotor') && droneCount(s) && !s.pause ? 8 : 45, safe = i => around(s, i, q => q && q.k === 20) > 0 || s.grid[i].k === 20;
+  const heal = tech(s, 'rotor') && droneCount(s) && !s.pause ? 8 : 45, grd = q => q && (q.k === 20 || fxOf(q.k).guard), safe = i => around(s, i, grd) > 0 || grd(s.grid[i]);
   for (const p of s.grid) if (p && p.v) { p.v += dt; if (p.v > heal) p.v = 0; else sick++; }
   if (s.harv < 60 || (s.vir -= dt) > 0) return;
   if (!sick) { const c = s.grid.map((p, i) => p && !safe(i) ? i : -1).filter(i => i >= 0); if (c.length > 3) s.grid[c[rnd() * c.length | 0]].v = .1; s.vir = 6; return; }
@@ -346,10 +385,10 @@ function* chainSearch(s, ok, max, width = 220) {
   const val = {}, near = {}, kind = i => s.grid[i].k, far = tech(s, 'bobine') ? 2 : 1, full = tech(s, 'prisme'), storm = cells.some(i => kind(i) === 11);
   for (let i = 0; i < N * N; i++) if (pickable(s, i)) val[i] = valueAt(s, i);
   for (const i of cells) near[i] = NEAR[i].filter(([j, d]) => d <= far && cells.includes(j)).map(q => q[0]);
-  const sum = c => (storm ? chainList(s, c) : c).reduce((a, i) => a + (val[i] || 0), 0), link = (a, b) => (kind(a) === kind(b) ? .05 : .2) * (kind(b) === 6 ? 2 : 1);
+  const sum = c => (storm ? chainList(s, c) : c).reduce((a, i) => a + (val[i] || 0), 0), link = (a, b) => (kind(a) === kind(b) ? .05 : .2) * linkOf(kind(b));
   // m : liens seuls ; r : gain total de la chaîne telle quelle
   // v : somme des valeurs, k : cases occupées codées en binaire (36 bits, exact dans un nombre)
-  const node = (c, m, v, k) => ({ c, m, v, k, r: (storm ? sum(c) : v) * (1 + m + (c.length > 1 && kind(c[0]) === 6 ? .2 : 0) + (full && c.length > 3 && new Set(c.map(kind)).size >= 4 ? .4 : 0)) });
+  const node = (c, m, v, k) => ({ c, m, v, k, r: (storm ? sum(c) : v) * (1 + m + (c.length > 1 ? endsOf(kind(c[0]), kind(c[c.length - 1])) : 0) + (full && c.length > 3 && new Set(c.map(kind)).size >= 4 ? .4 : 0)) });
   let front = cells.map(i => node([i], 0, val[i], 2 ** i)), best = null;
   for (let n = 1; ; n++) {
     for (const f of front) if (!best || f.r > best.r) best = f;
@@ -456,7 +495,8 @@ function cleanState(o) {
   s.t = Math.min(s.t, Date.now());
   s.district = Math.floor(num(o.district, 0)); s.obj = Math.floor(num(o.obj, 0));
   s.seen = Math.max(1, Math.min(BASE.length, Math.floor(num(o.seen, 1)))); s.snd = o.snd !== false; s.mus = o.mus !== false; s.pause = o.pause === true;
-  if (o.v !== 2) { const c = PLANTS[Math.min(6, s.seen) - 1].cost; s.seen = BASE.filter(k => PLANTS[k].cost <= c).length; } // les 4 graines ajoutées s'intercalent
+  if (o.v !== 3) { // des graines se sont intercalées depuis : on retrouve la plus chère déjà débloquée
+    const was = BASE.filter(k => k < (o.v === 2 ? 24 : 6)), c = PLANTS[was[Math.min(was.length, s.seen) - 1]].cost; s.seen = BASE.filter(k => PLANTS[k].cost <= c).length; }
   for (const k in PLANTS) { const n = Math.floor(num(o.xp && o.xp[k], 0)), v = o.vars && o.vars[k]; if (n) s.xp[k] = n; if (Array.isArray(v) && v.some(Boolean)) s.vars[k] = [0, 1, 2].map(i => Math.floor(num(v[i], 0))); }
   for (const k of ['caps', 'lucky', 'streak']) s[k] = Math.floor(num(o[k], 0)); if (Array.isArray(o.deco)) s.deco = [...new Set(o.deco)].filter(k => Number.isInteger(k) && !!DECOS[k]);
   const d = o.day; if (d && typeof d.d === 'string' && d.d.length < 12 && Object.hasOwn(DAY, d.type) && PLANTS[d.k]) s.day = { d: d.d, type: d.type, k: d.k, len: num(d.len, 3), n: Math.max(1, num(d.n, 1)), p: num(d.p, 0), done: !!d.done };

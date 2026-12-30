@@ -30,7 +30,55 @@ const PLANTS = [
   { name: 'Corail-laser', col: '#ff3b3b', cost: 5e6, time: 120, val: 6e4, light: .35, reach: 1, from: [3, 17], pol: 95, need: [['free', 3]], info: 'Récolté, fait pousser toute sa rangée' },
   { name: 'Bonsaï quantique', col: '#8affc1', cost: 2.5e7, time: 200, val: 2.4e5, light: .4, reach: 1, from: [5, 14], pol: 130, need: [['gear', 'main', 3], ['light', 1.8]], info: 'Une fois sur quatre, mûrit de nouveau aussitôt' },
   { name: 'Fleur de Kirin', col: '#fff0a0', cost: 3e8, time: 360, val: 2.2e6, light: .8, reach: 2, from: [5, 17], pol: 220, need: [['kinds', 8]], info: 'Toute la serre gagne 2 % par espèce créée' },
+  // Graines de base, deuxième vague. fx : effets lus par core.js (voir la fin de ce tableau).
+  { name: 'Trèfle-puce', col: '#5dff9d', cost: 30, time: 9, val: 8, light: .12, reach: 1, fx: { luck: 2 }, info: 'Deux fois plus de chances de donner une variante rare' },
+  { name: 'Iris d’encre', col: '#6f7bff', cost: 120, time: 16, val: 21, light: .15, reach: 1, fx: { kin: .08 }, info: '+8 % pour chaque autre iris de la serre' },
+  { name: 'Mimosa-bulle', col: '#ffe97a', cost: 1000, time: 26, val: 90, light: .25, reach: 1, fx: { ripe: .15 }, info: '+15 % par voisine mûre' },
+  { name: 'Pivoine-vapeur', col: '#ff7fae', cost: 14e3, time: 48, val: 780, light: .25, reach: 1, fx: { anyWx: 2 }, info: 'Vaut le double dès qu’il y a de la météo' },
+  { name: 'Tournesol-radar', col: '#ffc21f', cost: 6e4, time: 70, val: 2700, light: .2, reach: 1, fx: { sun: 3 }, info: 'Sa valeur suit la lumière qu’il reçoit, jusqu’à x3' },
+  { name: 'Glycine-câble', col: '#b48cff', cost: 3e5, time: 100, val: 11e3, light: .3, reach: 1, fx: { col: .12 }, info: '+12 % par autre plante dans sa colonne' },
+  { name: 'Dahlia-turbine', col: '#ff5a4d', cost: 1e7, time: 150, val: 1.1e5, light: .35, reach: 1, fx: { growCol: .15 }, info: 'Récolté, fait pousser toute sa colonne' },
+  { name: 'Méduse-ballon', col: '#7fd8ff', cost: 4e7, time: 180, val: 2.8e5, light: .45, reach: 2, fx: { young: .2 }, info: '+20 % par voisine en train de pousser' },
+  { name: 'Érable-braise', col: '#ff6b2e', cost: 1.5e8, time: 200, val: 6.1e5, light: .4, reach: 1, fx: { quest: .05 }, info: '+5 % par quête réussie, jusqu’à x2' },
+  { name: 'Ginkgo d’or', col: '#f7d64a', cost: 6e8, time: 220, val: 1.3e6, light: .35, reach: 1, fx: { pol: 3 }, info: 'Donne un pollen toutes les trois récoltes' },
+  { name: 'Edelweiss-givre', col: '#dff6ff', cost: 2.5e9, time: 240, val: 3.1e6, light: .4, reach: 1, fx: { edge: 2 }, info: 'Vaut le double au bord de la serre' },
+  { name: 'Papyrus-code', col: '#b6ff6a', cost: 1e10, time: 200, val: 5.1e6, light: .25, reach: 1, fx: { best: .06 }, info: '+6 % par plante de ton plus long circuit' },
+  { name: 'Anémone-pulsar', col: '#ff6fd8', cost: 4e10, time: 260, val: 1.3e7, light: .5, reach: 1, fx: { haste: .25 }, info: 'Ses voisines poussent 25 % plus vite' },
+  { name: 'Tulipe-réacteur', col: '#ff8f3a', cost: 1.5e11, time: 280, val: 2.9e7, light: .55, reach: 1, fx: { growAll: .01 }, info: 'Chaque récolte fait avancer toute la serre de 1 %' },
+  { name: 'Aloès-prisme', col: '#4dffd8', cost: 6e11, time: 300, val: 6.2e7, light: .4, reach: 1, fx: { hyb: .2 }, info: '+20 % par voisine issue d’un croisement' },
+  { name: 'Rose noire de Ginza', col: '#ff2f5f', cost: 2.5e12, time: 320, val: 1.4e8, light: .3, reach: 1, fx: { only: 3 }, info: 'Vaut le triple si c’est la seule de la serre' },
+  { name: 'Passiflore-horloge', col: '#c9a2ff', cost: 1e13, time: 340, val: 3e8, light: .4, reach: 1, fx: { tenth: 10 }, info: 'Une récolte sur dix compte dix fois' },
+  { name: 'Lys-satellite', col: '#9fe8ff', cost: 4e13, time: 380, val: 6.7e8, light: .5, reach: 2, fx: { drone: .1 }, info: '+10 % par drone' },
+  { name: 'Magnolia-cathédrale', col: '#ffe3f4', cost: 1.5e14, time: 420, val: 1.4e9, light: .5, reach: 1, fx: { cross: .06 }, info: 'Toute sa ligne et toute sa colonne valent 6 % de plus' },
+  { name: 'Arbre-monde Zéro', col: '#aef7ff', cost: 6e14, time: 480, val: 3.3e9, light: .7, reach: 2, fx: { gold: .05 }, info: '+5 % par plante en maîtrise d’or' },
+  // Deuxième génération : les deux parents sont eux-mêmes des espèces créées. Les six dernières demandent même des parents de deuxième génération.
+  { name: 'Lichen-boréal', col: '#7dffb8', cost: 12e3, time: 22, val: 330, light: .25, reach: 1, from: [6, 7], pol: 30, need: [['ripe'], ['near', 24]], fx: { first: .5 }, info: 'Commence un circuit par lui : multiplicateur +0,5' },
+  { name: 'Mousse-gong', col: '#ffd98a', cost: 25e3, time: 28, val: 650, light: .3, reach: 1, from: [6, 18], pol: 36, need: [['light', 1.5]], fx: { last: .5 }, info: 'Finis un circuit par elle : multiplicateur +0,5' },
+  { name: 'Jonc-solaire', col: '#fff04d', cost: 5e4, time: 34, val: 1150, light: .3, reach: 1, from: [7, 18], pol: 44, need: [['gear', 'engrais', 5]], fx: { base: .15 }, info: '+15 % par voisine issue d’une simple graine' },
+  { name: 'Citrouille-bobine', col: '#ff8a1e', cost: 2.5e5, time: 50, val: 4800, light: .8, reach: 1, from: [8, 20], pol: 60, need: [['near', 26]], fx: { full: 1, guard: 1 }, info: 'Éclaire à fond dès la pousse et protège ses voisines des glitchs' },
+  { name: 'Vigne-filament', col: '#ffc47a', cost: 4e5, time: 60, val: 8100, light: .35, reach: 1, from: [8, 9], pol: 70, need: [['mast', 1]], fx: { row: .1 }, info: 'Toute sa ligne vaut 10 % de plus' },
+  { name: 'Lierre-nocturne', col: '#6a5cff', cost: 2e6, time: 75, val: 24e3, light: .1, reach: 1, from: [9, 19], pol: 90, need: [['dark', 1.5]], fx: { vars: .03 }, info: '+3 % par variante rare déjà trouvée, jusqu’à x3' },
+  { name: 'Lotus-tempête', col: '#5ab4ff', cost: 4e6, time: 90, val: 4.3e4, light: .45, reach: 1, from: [10, 11], pol: 105, need: [['wx', 'orage'], ['light', 2]], fx: { jolt: .25 }, info: 'Récolté, fait bondir ses voisines d’un quart' },
+  { name: 'Corail-spectre', col: '#c8ffe8', cost: 8e6, time: 100, val: 6.8e4, light: .4, reach: 1, from: [20, 21], pol: 120, need: [['free', 2, 21]], fx: { auto: 2 }, info: 'Vaut le double quand un drone le récolte' },
+  { name: 'Orchidée-éclipse', col: '#ff9a3d', cost: 1.5e7, time: 110, val: 1e5, light: .3, reach: 1, from: [11, 19], pol: 140, need: [['wx', 'lune'], ['ripe']], fx: { moon: 4 }, info: 'Vaut quatre fois plus pendant la pleine lune' },
+  { name: 'Saule-miroir', col: '#c4dcff', cost: 4e7, time: 130, val: 2e5, light: .4, reach: 2, from: [10, 12], pol: 160, need: [['light', 2.5]], fx: { drain: .2 }, info: 'Ajoute à sa valeur 20 % de celle de chaque voisine' },
+  { name: 'Bambou-comète', col: '#4de0ff', cost: 8e7, time: 120, val: 2.6e5, light: .3, reach: 1, from: [12, 18], pol: 180, need: [['gear', 'rotor', 3]], fx: { again: .4 }, info: 'Repousse à partir de 40 % après chaque récolte' },
+  { name: 'Bonsaï-nova', col: '#ff9ad0', cost: 5e8, time: 200, val: 1.1e6, light: .5, reach: 1, from: [13, 22], pol: 220, need: [['kinds', 10]], fx: { luckAura: 2 }, info: 'Ses voisines donnent deux fois plus de variantes rares' },
+  { name: 'Baobab-volcan', col: '#ff4a1c', cost: 1.5e9, time: 240, val: 2.4e6, light: .7, reach: 1, from: [13, 21], pol: 250, need: [['near', 3], ['gear', 'nutri', 6]], fx: { growRow: .1, growCol: .1 }, info: 'Récolté, fait pousser sa ligne et sa colonne' },
+  { name: 'Jardin de Kirin', col: '#ffe680', cost: 8e9, time: 260, val: 5.8e6, light: .6, reach: 2, from: [22, 23], pol: 300, need: [['mast', 2]], fx: { hasteAll: .1 }, info: 'Toute la serre pousse 10 % plus vite' },
+  { name: 'Mousse-symphonie', col: '#ff7af0', cost: 5e10, time: 180, val: 1.1e7, light: .4, reach: 1, from: [44, 45], pol: 340, need: [['gear', 'bobine', 6], ['ripe']], fx: { link: 3 }, info: 'Compte triple dans un circuit' },
+  { name: 'Lanterne des abysses', col: '#3f8dff', cost: 3e11, time: 250, val: 3.5e7, light: 1, reach: 2, from: [47, 51], pol: 380, need: [['wx', 'brume'], ['near', 31]], fx: { full: 1 }, info: 'La plus forte lumière du jeu, dès la première pousse' },
+  { name: 'Fleur-ouragan', col: '#8fd0ff', cost: 2e12, time: 280, val: 1.1e8, light: .5, reach: 1, from: [50, 52], pol: 420, need: [['wx', 'orage'], ['light', 3]], fx: { wxMore: 4 }, info: 'Récoltée à la main, fait durer la météo 4 s de plus' },
+  { name: 'Bosquet de verre', col: '#e6faff', cost: 1.5e13, time: 320, val: 3.4e8, light: .6, reach: 1, from: [53, 54], pol: 480, need: [['free', 3, 53], ['gear', 'main', 6]], fx: { diverse: 3 }, info: 'Vaut le triple avec au moins 4 voisines, toutes différentes' },
+  { name: 'Cœur de Tokyo', col: '#ff3f7f', cost: 1.5e14, time: 380, val: 1.3e9, light: .8, reach: 2, from: [55, 56], pol: 550, need: [['kinds', 12], ['mast', 2]], fx: { deco: .15 }, info: '+15 % par décoration sur le rebord de ta serre' },
+  { name: 'Dragon Zéro', col: '#ffd76a', cost: 1.5e15, time: 480, val: 5.4e9, light: 1, reach: 2, from: [57, 62], pol: 700, need: [['kinds', 14], ['wx', 'lune']], fx: { found: .1 }, info: '+10 % par espèce créée' },
 ];
+/* fx, sur la valeur de la plante : kin, ripe, young, hyb, base, col, quest, best, drone, gold, vars, deco, found (bonus par unité) ;
+   anyWx, moon, edge, only, diverse (multiplicateurs) ; sun (plafond) ; drain (part des voisines) ; auto (par un drone), tenth (une récolte sur dix).
+   Sur les autres : haste, hasteAll, row, cross, luckAura, guard. Récolte : growCol, growRow, growAll, jolt, pol, again, wxMore, luck.
+   Circuits : first, last, link. Lumière : full. */
+const fxOf = k => PLANTS[k].fx || NOFX, NOFX = {};
+const FEM = k => /^(Lumiherbe|Fougère|Mousse|Morille|Liane|Orchidée|Courge|Fleur|Pivoine|Glycine|Méduse|Anémone|Tulipe|Rose|Passiflore|Citrouille|Vigne|Lanterne)/.test(PLANTS[k].name);
 const isBase = k => !PLANTS[k].from;
 const BASE = PLANTS.map((_, k) => k).filter(isBase).sort((a, b) => PLANTS[a].cost - PLANTS[b].cost); // ordre de déblocage
 const HYB = PLANTS.map((_, k) => k).filter(k => !isBase(k)).sort((a, b) => PLANTS[a].cost - PLANTS[b].cost);
@@ -56,7 +104,7 @@ const mastNeed = (k, l) => Math.max(3, Math.round([25, 120, 400][l] * Math.min(1
 // Variantes rares : [nom, couleur, gain, une chance sur]
 const VARIANTS = [['dorée', '#ffd84a', 5, 60], ['holographique', '#7ff0ff', 15, 180], ['noire', '#9a4dff', 50, 600]];
 const DECOS = ['Maneki-neko', 'Lanterne', 'Daruma', 'Carillon', 'Bocal', 'Borne d’arcade', 'Bol de ramen', 'Torii'];
-const MILES = [[5, 1.25], [10, 1.6], [14, 2.5]]; // paliers de collection
+const MILES = [[5, 1.25], [10, 1.6], [14, 2.5], [20, 3.2], [27, 4.2], [34, 6]]; // paliers de collection
 
 const WEATHER = {
   petales: { name: 'Pluie de pétales', info: 'tout pousse 50 % plus vite', time: 70, col: '#ffb0dc' },
