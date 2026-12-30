@@ -23,8 +23,8 @@ const NEAR = Array.from({ length: N * N }, (_, i) => {
   return r;
 });
 
-// Une jeune pousse éclaire peu, une plante mûre éclaire à fond.
-const glowOf = p => p.v ? .06 : p.k === 8 || p.g >= 1 ? 1 : .15 + .45 * p.g;
+// Une jeune pousse éclaire déjà, une plante mûre éclaire à fond.
+const glowOf = p => p.v ? .06 : p.k === 8 || p.g >= 1 ? 1 : .4 + .5 * p.g;
 function lightAt(s, i) {
   let l = 0; const far = tech(s, 'reflet') ? 1 : 0;
   for (const [j, d] of NEAR[i]) {
@@ -71,7 +71,7 @@ function upCost(s, k) {
 const labCost = (s, k) => LAB[k].max && lab(s, k) >= LAB[k].max ? Infinity : 1 + lab(s, k);
 
 function earn(s, n) { s.lm += n; s.run += n; s.all += n; }
-const sprout = k => ({ k, g: 0, lamp: false, r: 0, v: 0, s: 0 });
+const sprout = k => ({ k, g: 0, r: 0, v: 0, s: 0 });
 function addPollen(s, n) { if (n) s.pol += wxIs(s, 'lune') ? n * 2 : n; return wxIs(s, 'lune') ? n * 2 : n; }
 function plant(s, i, k) {
   const c = seedCost(s, k);
@@ -112,7 +112,7 @@ function boost(s, i) {
 
 /* ---------- Circuits : récolter d'un geste une chaîne de plantes mûres voisines ---------- */
 const chainMax = s => 4 + lvl(s, 'bobine');
-const pickable = (s, i) => { const p = s.grid[i]; return !!p && p.g >= 1 && !p.lamp && !p.v; };
+const pickable = (s, i) => { const p = s.grid[i]; return !!p && p.g >= 1 && !p.v; };
 const touching = (i, j, far = 1) => NEAR[i].some(([a, d]) => a === j && d <= far);
 const linkable = (s, i, j) => touching(i, j, tech(s, 'bobine') ? 2 : 1);
 function chainMult(s, c) {
@@ -136,13 +136,13 @@ const BREED = 25; // secondes de croisement
 const hybridOf = (a, b) => PLANTS.findIndex(P => P.from && a !== b && P.from.includes(a) && P.from.includes(b));
 const xs = n => 'x' + String(n).replace('.', ',');
 function condText([c, a, b]) {
-  return c === 'light' ? `lumière d’au moins ${xs(a)} sur les deux` : c === 'ripe' ? 'les deux plantes mûres' : c === 'lamp' ? 'une des deux en lampe'
+  return c === 'light' ? `lumière d’au moins ${xs(a)} sur les deux` : c === 'ripe' ? 'les deux plantes mûres'
     : c === 'gear' ? `${UPGRADES[a].name} niveau ${b}` : c === 'near' ? `un ${PLANTS[a].name} à côté` : c === 'wx' ? `pendant : ${WEATHER[a].name.toLowerCase()}`
     : c === 'free' ? `${a} cuves vides autour du ${PLANTS[17].name}` : c === 'kinds' ? `${a} espèces différentes dans la serre` : 'une cuve vide à côté';
 }
 function condOk(s, [c, a, b], i, j) {
   const p = s.grid[i], q = s.grid[j];
-  return c === 'light' ? Math.min(lightX(s, i), lightX(s, j)) >= a - 1e-9 : c === 'ripe' ? p.g >= 1 && q.g >= 1 : c === 'lamp' ? !!(p.lamp || q.lamp)
+  return c === 'light' ? Math.min(lightX(s, i), lightX(s, j)) >= a - 1e-9 : c === 'ripe' ? p.g >= 1 && q.g >= 1
     : c === 'gear' ? lvl(s, a) >= b : c === 'near' ? around(s, i, o => o && o.k === a) + around(s, j, o => o && o.k === a) > 0 : c === 'wx' ? wxIs(s, a)
     : c === 'free' ? around(s, p.k === 17 ? i : j, o => !o) >= a : c === 'kinds' ? species(s) >= a : freeSpot(s, i, j) >= 0;
 }
@@ -286,7 +286,7 @@ function step(s, drones, dt, onHarvest) {
 // Production théorique par seconde, avec la capacité des drones comme plafond.
 function ratePerSec(s) {
   const list = [];
-  for (let i = 0; i < N * N; i++) { const p = s.grid[i]; if (p && !p.lamp) list.push([valueAt(s, i), 1 / (PLANTS[p.k].time / speedAt(s, i) + PATIENCE)]); }
+  for (let i = 0; i < N * N; i++) { const p = s.grid[i]; if (p) list.push([valueAt(s, i), 1 / (PLANTS[p.k].time / speedAt(s, i) + PATIENCE)]); }
   list.sort((a, b) => b[0] - a[0]);
   let cap = droneCount(s) / (.35 + 1.6 / (2.4 * (1 + .25 * lvl(s, 'rotor')))), r = 0;
   for (const [v, f] of list) { const n = Math.min(cap, f); r += v * n; cap -= n; }
@@ -313,7 +313,7 @@ function cleanState(o) {
   if (Array.isArray(o.found)) s.found = [...new Set(o.found)].filter(k => Number.isInteger(k) && !!PLANTS[k] && !isBase(k));
   for (const k in UPGRADES) s.up[k] = Math.min(UPGRADES[k].max || 999, Math.floor(num(o.up && o.up[k], 0)));
   for (const k in LAB) s.lab[k] = Math.min(LAB[k].max || 999, Math.floor(num(o.lab && o.lab[k], 0)));
-  s.grid = s.grid.map((_, i) => { const p = o.grid[i]; return p && PLANTS[p.k] ? { k: p.k, g: Math.min(1, num(p.g, 0)), lamp: !!p.lamp, r: 0, v: 0, s: Math.min(10, num(p.s, 0)) } : null; });
+  s.grid = s.grid.map((_, i) => { const p = o.grid[i]; return p && PLANTS[p.k] ? { k: p.k, g: Math.min(1, num(p.g, 0)), r: 0, v: 0, s: Math.min(10, num(p.s, 0)) } : null; });
   return s;
 }
 

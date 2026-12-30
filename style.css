@@ -49,6 +49,7 @@ header{position:absolute;top:var(--t);left:var(--l);pointer-events:none;padding:
 .seed[aria-pressed=true],.tool[aria-pressed=true]{background:color-mix(in srgb,var(--c) 34%,#081722e0);box-shadow:inset 0 0 0 2px var(--c)}
 .tool{justify-content:center;gap:2px;font-size:13px}.tool svg{width:18px;height:18px;color:var(--c)}
 .up:not(:disabled):hover,.seed:hover,.tool:hover,.menu:hover{background-color:#1b4155}
+[data-tool=livre]{grid-column:1/-1}
 /* panneau Atelier / Labo */
 #panel{position:absolute;z-index:2;background:#0d2230f2;display:flex;flex-direction:column}
 #panel nav{display:grid;grid-template-columns:1fr 1fr 1fr 44px;flex:none;background:#071520e0}

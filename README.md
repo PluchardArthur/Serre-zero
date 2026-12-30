@@ -13,9 +13,9 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 - **Quêtes** : récoltes, espèces à créer, circuits, glitchs à soigner.
 - **Météo** : pluie de pétales, orage, brume, pleine lune, nuée de lucioles.
 - **Équipement** : chaque amélioration se voit dans la serre et mute à partir d'un certain niveau.
-- Une plante mûre laissée en place éclaire à fond : l'outil Lampe empêche les drones de la récolter.
+- Toutes les plantes éclairent leurs voisines, de plus en plus fort en poussant.
 - Chaque espèce différente à côté augmente la valeur de la récolte.
-- Clavier : `1` à `6` pour les graines, `L` pour la lampe, `X` pour arracher, `C` pour croiser.
+- Clavier : `1` à `6` pour les graines, `X` pour arracher, `C` pour croiser.
 
 L'interface est pensée pour le paysage (ville plein écran, commandes à droite) et s'adapte au portrait.
 

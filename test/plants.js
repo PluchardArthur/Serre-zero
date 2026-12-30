@@ -2,12 +2,12 @@
 const vm = require('vm'), fs = require('fs'), path = require('path'), assert = require('assert');
 globalThis.assert = assert;
 vm.runInThisContext(['data', 'core'].map(f => fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8')).join('\n') + `;(function(){
- const no=()=>.99,P=(k,g=1)=>({k,g,lamp:false,r:0,v:0});let s=newState();s.up.terrasse=3;
+ const no=()=>.99,P=(k,g=1)=>({k,g,r:0,v:0});let s=newState();s.up.terrasse=3;
  [0,1,2].forEach((k,i)=>s.grid[i]=P(k));const m=chainMult(s,[0,1,2]);assert(Math.abs(m-1.4)<1e-9);const q=harvestChain(s,[0,1,2],no);assert(q.res.length===3&&q.pol===1&&s.grid[0].g===0);
  // orchidée : emporte ses voisines mûres
  s=newState();s.up.terrasse=3;s.grid[7]=P(11);s.grid[8]=P(0);s.grid[1]=P(0,.5);assert(harvestChain(s,[7],no).res.length===2);
  // naissances : chaque recette naît quand tout est réuni, et chaque condition retirée la bloque
- const set={light:s=>{s.up.reflet=60},ripe:()=>{},lamp:s=>{s.grid[14].lamp=true},gear:(s,c)=>{s.up[c[1]]=c[2]},near:(s,c)=>{s.grid[20]=P(c[1])},wx:(s,c)=>{s.wx={k:c[1],t:99}},free:()=>{},kinds:s=>{[0,1,2,3,14,15].forEach((k,n)=>s.grid[30+n]=P(k))}};
+ const set={light:s=>{s.up.reflet=60},ripe:()=>{},gear:(s,c)=>{s.up[c[1]]=c[2]},near:(s,c)=>{s.grid[20]=P(c[1])},wx:(s,c)=>{s.wx={k:c[1],t:99}},free:()=>{},kinds:s=>{[0,1,2,3,14,15].forEach((k,n)=>s.grid[30+n]=P(k))}};
  for(const k of HYB){const mk=skip=>{const s=newState();s.up.terrasse=3;const[a,b]=PLANTS[k].from;s.grid[14]=P(a);s.grid[15]=P(b);for(const c of PLANTS[k].need)if(c!==skip)set[c[0]](s,c);if(skip&&skip[0]==='ripe')s.grid[14].g=.2;if(skip&&skip[0]==='free')for(const[j,d]of NEAR[14].concat(NEAR[15]))if(d===1&&!s.grid[j]&&j!==16)s.grid[j]=P(0);return s};
   let s=mk(),br={},r=null;for(let t=0;t<60&&!r;t+=.5)r=stepBreed(s,br,.5);assert(r&&r.k===k&&r.fresh&&s.grid[r.at].k===k,'naissance '+PLANTS[k].name);
   for(const c of PLANTS[k].need){s=mk(c);br={};r=null;for(let t=0;t<60&&!r;t+=.5)r=stepBreed(s,br,.5);assert(!r,'condition ignorée '+PLANTS[k].name+' '+c[0]);const q=pollinate(s,{},14);assert(q.why,'pollen sans condition')}
@@ -23,6 +23,6 @@ vm.runInThisContext(['data', 'core'].map(f => fs.readFileSync(path.join(__dirnam
  // commande : comptée par toute récolte, livrée une fois
  s=newState();s.harv=50;s.ordIn=0;s.grid[14]=P(0);assert(stepOrder(s,1)==='new');s.ord={type:'recolte',need:[{k:0,n:2,d:0}],end:99,max:99,lm:5,pol:5};for(let j=0;j<2;j++){s.grid[14].g=1;harvest(s,14,no)}assert(stepOrder(s,1)==='done'&&s.pol>=5);
  // ancienne sauvegarde sans les nouveaux champs, et sauvegarde abîmée
- const old=cleanState({grid:[{k:2,g:.5,lamp:true}],lm:7});assert(cleanState({grid:[],seen:6}).seen===BASE.length&&cleanState({grid:[],seen:2}).seen===2);assert(old.pol===0&&old.found.length===0&&old.grid[0].v===0);assert(cleanState({grid:[],found:[6,99,'x',6]}).found.length===1);
+ const old=cleanState({grid:[{k:2,g:.5,lamp:true}],lm:7});assert(cleanState({grid:[],seen:6}).seen===BASE.length&&cleanState({grid:[],seen:2}).seen===2);assert(!('lamp' in old.grid[0])&&(old.grid[0].g=1,pickable(old,0)));assert(old.pol===0&&old.found.length===0&&old.grid[0].v===0);assert(cleanState({grid:[],found:[6,99,'x',6]}).found.length===1);
  console.log('plantes : ok');
 })()`);

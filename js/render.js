@@ -101,7 +101,7 @@ function draw(s, drones, dt) {
   const pl = b.pl; pl.globalCompositeOperation = 'source-over'; pl.globalAlpha = 1; pl.fillStyle = '#000'; pl.fillRect(0, 0, W, H); pl.globalCompositeOperation = 'lighter';
   const lamp = (x, y, r, a, col) => { pl.globalAlpha = Math.max(0, Math.min(1, a)); pl.drawImage(lightSpr(col), x - r, y - r * .8, r * 2, r * 1.6); };
   for (let i = 0; i < N * N; i++) {
-    const p = s.grid[i]; if (!p) continue; const P = PLANTS[p.k], [x, y] = cellXY(i), q = glowOf(p) * (p.lamp ? 1.15 : 1);
+    const p = s.grid[i]; if (!p) continue; const P = PLANTS[p.k], [x, y] = cellXY(i), q = glowOf(p);
     lamp(x, y - 6 - 8 * p.g, (32 + P.light * 78) * (P.reach > 1 ? 1.35 : 1) * (.55 + .45 * q), q * (.42 + P.light * .75) * glow * (1 + .07 * Math.sin(T * 1.7 + i * 1.9)), P.col);
   }
   for (const d of drones) lamp(gx + d.x * CW + 12, gy + d.y * CH + 6, 34, .75, '#c8f6ff');
@@ -142,8 +142,7 @@ function draw(s, drones, dt) {
       continue;
     }
     put(sw, x - OX, y - OY);
-    if (p.lamp) { em.fillStyle = '#fff4c9'; em.fillRect(x - 9, y + 4, 19, 1); em.fillRect(x - 9, y + 3, 1, 1); em.fillRect(x + 9, y + 3, 1, 1); }
-    else if (p.g >= 1) { em.fillStyle = Math.sin(T * 4 + i) > 0 || calm ? '#ffffff' : P.col; em.fillRect(x - 3, y + 4, 7, 1); } // prête à récolter
+    if (p.g >= 1) { em.fillStyle = Math.sin(T * 4 + i) > 0 || calm ? '#ffffff' : P.col; em.fillRect(x - 3, y + 4, 7, 1); } // prête à récolter
     else if (p.g < 1) { fg.fillStyle = '#0a1a26'; fg.fillRect(x - 7, y + 4, 15, 1); em.fillStyle = P.col; em.globalAlpha = .75; em.fillRect(x - 7, y + 4, Math.round(15 * p.g), 1); em.globalAlpha = 1; }
     if (p.g >= 1 && Math.random() < dt * 1.1 && R.parts.length < 260) R.parts.push({ x: x + Math.random() * 16 - 8, y: y - 8 - Math.random() * 12, vx: (Math.random() - .5) * 4, vy: -5 - Math.random() * 6, l: 1.2 + Math.random(), col: P.col, g: 0 });
   }
