@@ -94,8 +94,8 @@ function build() {
   for (const t in TOOLS) { const b = document.createElement('button'); b.className = 'tool'; b.dataset.tool = t; b.style.setProperty('--c', TOOLS[t][1]); b.innerHTML = `${icon(t)}<span>${TOOLS[t][0]}</span>`; b.onclick = () => { pick(t); tell(TIP[t]); }; $('tools').append(b); }
   // herbier : une fiche par hybride, avec un seul parent dévoilé tant qu'il n'est pas trouvé
   const icn = (k, w, h) => { const c = mk(w, h); c.getContext('2d').drawImage(SPR[k][STAGES - 1][2].A, (w - PW) / 2, h - OY - 2); return c; };
-  HYB.forEach(k => {
-    const d = document.createElement('button'); d.className = 'hs'; d.style.setProperty('--c', PLANTS[k].col); d.append(icn(k, 30, 30)); d.setAttribute('aria-label', 'Fiche espèce'); d.onclick = () => { card = k; Snd.tick(); refresh(); }; $('hGrid').append(d); ui.herb[k] = d;
+  [...HYB, ...BASE].forEach(k => {
+    const d = document.createElement('button'); d.className = 'hs'; d.style.setProperty('--c', PLANTS[k].col); d.append(icn(k, 30, 30)); d.setAttribute('aria-label', 'Fiche espèce'); d.onclick = () => { card = k; Snd.tick(); refresh(); }; $('hGrid').append(d); ui.herb[k] = d; if (isBase(k)) return;
     const s = icn(k, 26, 26); s.style.setProperty('--c', PLANTS[k].col); $('coll').append(s); ui.coll[k] = s;
   });
   $('aim').onclick = () => { card = aimOf(S); openPanel(panel === 'herbier' ? null : 'herbier'); }; $('born').onclick = () => Reveal.tap();
@@ -117,7 +117,7 @@ function build() {
   };
   addEventListener('pointerdown', () => { Snd.wake(); if (S.snd && S.mus) Mus.start(Snd.c); }, true);
   document.addEventListener('visibilitychange', () => { if (Snd.c) document.hidden ? Snd.c.suspend() : Snd.c.resume(); });
-  $('bSet').onclick = savePanel; $('bSet').innerHTML = icon('disque');
+  $('bSet').onclick = savePanel; $('bSet').innerHTML = icon('disque'); $('bGift').innerHTML = icon('cadeau') + '<b hidden></b>'; $('bGift').onclick = gifts;
 }
 let panel = null;
 function openPanel(k) {
@@ -136,6 +136,7 @@ function refresh() {
   ui.seeds.forEach((b, k) => {
     const lock = !unlocked(S, k), c = seedCost(S, k); b.classList.toggle('lock', lock); b.classList.toggle('poor', c > S.lm); b.setAttribute('aria-pressed', tool === k);
     const nx = BASE.indexOf(k) - S.seen; b.hidden = lock && nx !== 0; if (nx === 0 && isBase(k)) b.style.setProperty('--p', Math.min(100, S.run / PLANTS[k].cost / .35 * 100) + '%');
+    const mv = mastery(S, k); b.style.setProperty('--w', lock ? '0%' : (mv < 3 ? (S.xp[k] || 0) / mastNeed(k, mv) * 100 : 100) + '%'); b.style.setProperty('--m', MASTERY[Math.min(2, mv)][1]);
     set(b.children[1], lock ? 'Bientôt' : PLANTS[k].name); set(b.children[2], lock ? Math.floor(S.run / PLANTS[k].cost / .35 * 100) + ' %' : fmt(c));
   });
   document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', tool === b.dataset.tool));
@@ -167,11 +168,48 @@ function drawAim() {
     for (const q of HYB) ui.coll[q].className = S.found.includes(q) ? 'got' : q === k ? 'now' : '';
   }
   if (panel !== 'herbier') return;
-  if (card < 0) card = k >= 0 ? k : HYB[0]; const ok = S.found.includes(card), P = PLANTS[card], ct = track(S, card, BR), ck = [card, ok, k, stepsHtml(ct)].join();
-  for (const q of HYB) { const e = ui.herb[q]; e.classList.toggle('got', S.found.includes(q)); e.setAttribute('aria-pressed', q === card); e.classList.toggle('now', q === k); }
+  if (card < 0) card = k >= 0 ? k : HYB[0]; const ok = unlocked(S, card), base = isBase(card), P = PLANTS[card], ct = base ? null : track(S, card, BR), ck = [card, ok, k, ct && stepsHtml(ct), S.xp[card], S.vars[card], collBonus(S)].join();
+  for (const q of [...HYB, ...BASE]) { const e = ui.herb[q], l = mastery(S, q); e.classList.toggle('got', unlocked(S, q)); e.style.setProperty('--m', l ? MASTERY[l - 1][1] : 'transparent'); e.setAttribute('aria-pressed', q === card); e.classList.toggle('now', q === k); }
   if (ck === cardKey) return; cardKey = ck;
-  $('hCard').style.setProperty('--c', P.col); $('hCard').innerHTML = `<h3>${ok ? P.name : 'Espèce à créer'}</h3><p class="pw">${P.info}</p><p>${P.from.map(p => unlocked(S, p) ? PLANTS[p].name : 'Graine à débloquer').join(' + ')}</p><div class="st">${stepsHtml(ct)}</div><p class="ti">${ok ? `Déjà créée : tu peux la planter depuis tes graines, ou en refaire naître une pour ${P.pol} pollens.` : `Naît en ${BREED} s quand tout est coché, ou tout de suite contre ${P.pol} pollens avec Croiser.`}</p>`;
-  if (!ok) { const b = document.createElement('button'); b.className = 'fol'; b.textContent = k === card ? 'Objectif suivi' : 'Suivre cette espèce'; b.disabled = k === card; b.onclick = () => { S.aim = card; Snd.buy(); save(); refresh(); }; $('hCard').append(b); }
+  $('hCard').style.setProperty('--c', P.col); const ml = mastery(S, card), xp = S.xp[card] || 0, nx = ml < 3 ? mastNeed(card, ml) : 0, vr = S.vars[card] || [0, 0, 0], step = MILES.find(([n]) => S.found.length < n);
+  $('hCard').innerHTML = `<p class="co">Bonus de collection\u00a0: <b>+${Math.round((collBonus(S) - 1) * 100)} %</b>${step ? `, grand palier à ${step[0]} espèces` : ''}</p><h3>${ok ? P.name : base ? 'Graine à débloquer' : 'Espèce à créer'}</h3><p class="pw">${P.info}</p>`
+    + (ok ? `<p>${ml ? `Maîtrise ${MASTERY[ml - 1][0].toLowerCase()}\u00a0: gains x${String(MASTERY[ml - 1][2]).replace('.', ',')}. ` : ''}${ml < 3 ? `${MASTERY[ml][0]} à ${nx} récoltes (${xp})` : `${xp} récoltes`}</p><i class="mb"><b style="width:${ml < 3 ? xp / nx * 100 : 100}%;background:${MASTERY[Math.min(2, ml)][1]}"></b></i><div class="va">${VARIANTS.map((v, i) => `<span class="${vr[i] ? 'ok' : ''}" style="--v:${v[1]}">${v[0][0].toUpperCase() + v[0].slice(1)}${vr[i] ? ' ' + vr[i] : ''}</span>`).join('')}</div>` : '')
+    + (base ? '' : `<p>${P.from.map(p => unlocked(S, p) ? PLANTS[p].name : 'Graine à débloquer').join(' + ')}</p><div class="st">${stepsHtml(ct)}</div><p class="ti">${ok ? `Pour en refaire naître une\u00a0: ${P.pol} pollens avec Croiser.` : `Naît en ${BREED} s quand tout est coché, ou tout de suite contre ${P.pol} pollens avec Croiser.`}</p>`);
+  if (!ok && !base) { const b = document.createElement('button'); b.className = 'fol'; b.textContent = k === card ? 'Objectif suivi' : 'Suivre cette espèce'; b.disabled = k === card; b.onclick = () => { S.aim = card; Snd.buy(); save(); refresh(); }; $('hCard').append(b); }
+}
+// Défi du jour, capsules et décorations
+const plur = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
+const PRIZE = {
+  deco: p => ({ name: DECOS[p.k], info: 'Nouvelle décoration, posée sur le rebord de ta serre', deco: p.k, col: '#ff8fd0' }), pollen: p => ({ name: `${p.n} pollens`, info: 'De quoi forcer un croisement', icon: 'pollen', col: '#ffd23f' }),
+  lumens: p => ({ name: `${fmt(p.n)} lumens`, info: 'Le courant repart', icon: 'eclair', col: '#3df5ff' }), graine: () => ({ name: 'Trois graines rares', info: 'Tes trois prochaines récoltes repousseront en variante', icon: 'mutation', col: '#ffd84a' }),
+  frenesie: () => ({ name: 'Frénésie', info: 'Tout pousse trois fois plus vite pendant 40 s', icon: 'luciole', col: '#ffb340' }), mutante: () => ({ name: 'Graine mutante', info: 'À dépenser au Labo', icon: 'seve', col: '#ff4fa8' }),
+};
+function gifts() {
+  const D = S.day, g = dayPrize(S);
+  const d = dialog('Défi et capsules', `<div class="day"><strong>${DAY[D.type](D)}</strong><i class="mb"><b style="width:${D.p / D.n * 100}%"></b></i><p>${D.done ? 'Réussi ! Un nouveau défi arrive demain.' : `${fmt(D.p)} sur ${fmt(D.n)}. À gagner\u00a0: ${plur(g.caps, 'capsule')} et ${g.pol} pollens.`}</p><p class="ti">${S.streak ? `${S.streak > 1 ? S.streak + ' défis réussis' : 'Un défi réussi'}. ` : ''}La récompense grandit à chaque réussite, et rater un jour ne retire rien.</p></div>
+    <button class="wide" id="oCap" ${S.caps ? '' : 'disabled'}>${S.caps ? `Ouvrir une capsule (${S.caps})` : 'Aucune capsule'}</button><p class="ti">Les capsules se gagnent avec les quêtes, le défi du jour, la maîtrise d’or et les variantes noires.</p>
+    <p>Décorations\u00a0: ${S.deco.length} sur ${DECOS.length}</p><div class="dc"></div><div class="row"><button data-close>Fermer</button></div>`);
+  DECOS.forEach((n, i) => { const c = mk(9, 10), got = S.deco.includes(i); drawDeco(c.getContext('2d'), null, i, 0, 0); c.className = got ? '' : 'non'; c.title = got ? n : 'À découvrir'; d.querySelector('.dc').append(c); });
+  d.querySelector('#oCap').onclick = () => { const p = openCapsule(S); if (!p) return; d.close(); save(); Reveal.show(undefined, { kind: 'capsule', top: 'Capsule', count: S.caps ? `Encore ${plur(S.caps, 'capsule')}` : 'C’était la dernière', ...PRIZE[p.type](p) }); };
+}
+function daily() {
+  ensureDay(S, today()); const g = claimDay(S); if (g) { Snd.gold(); R.pulse = .5; save(); tell(`Défi du jour réussi\u00a0: ${plur(g.caps, 'capsule')} et ${g.pol} pollens`, 'goal', 5000); }
+  const b = $('bGift').querySelector('b'); b.hidden = !S.caps; set(b, String(S.caps)); $('bGift').classList.toggle('has', S.caps > 0);
+}
+// Montée de maîtrise et variantes : un message, et le grand écran pour les moments rares
+function milestones(i, k, r, auto) {
+  const P = PLANTS[k];
+  if (r.q) {
+    const v = VARIANTS[r.q - 1], n = varCount(S); burst(i, v[1], 50); wave(i, v[1]); Snd.gold();
+    if (r.first && r.q > 1 && !auto) Reveal.show(k, { kind: 'variante', q: r.q, col: v[1], top: `Première variante ${v[0]}`, name: P.name, info: `Elle valait ${v[2]} fois plus. +1 % sur tous tes gains, pour toujours`, count: `${plur(n, 'variante')} sur ${PLANTS.length * 3} au total` });
+    else tell(`${P.name}, variante ${v[0]}\u00a0: gain x${v[2]}${r.first ? ', et +1 % pour toujours' : ''}`, 'goal', 3500);
+  }
+  if (r.up) {
+    const M = MASTERY[r.up - 1]; burst(i, M[1], 36); Snd.gold();
+    if (r.up === 3 && !auto) Reveal.show(k, { kind: 'or', q: 1, col: M[1], top: 'Maîtrise d’or', name: P.name, info: 'Ses récoltes valent maintenant le double. Une capsule gagnée', count: `${plur(PLANTS.filter((_, j) => mastery(S, j) === 3).length, 'plante')} en or sur ${PLANTS.length}` });
+    else tell(`${P.name}\u00a0: maîtrise ${M[0].toLowerCase()}, gains x${String(M[2]).replace('.', ',')}${r.up === 3 ? ' et une capsule' : ''}`, 'goal', 3500);
+  }
 }
 let ordKey = '';
 function drawOrder() {
@@ -216,6 +254,7 @@ function playSurge(dt) { // montée douce, noir, puis le nouveau quartier appara
 function onHarvest(i, r, auto) { popHarvest(i, S.grid[i].k, r, auto); }
 function popHarvest(i, k, r, auto) {
   const col = r.mut ? '#ffffff' : PLANTS[k].col;
+  milestones(i, k, r, auto);
   floatText(i, '+' + fmt(r.v).replace(' ', '') + (r.mut ? ' x8' : ''), col); burst(i, col, r.mut ? 26 : auto ? 6 : 12); wave(i, col); r.arcs.forEach(j => arc(i, j)); Snd.pluck(k, auto);
 }
 let drag = -1;
@@ -277,7 +316,7 @@ const HOW = {
   circuit: o => `Réussis ${o.need[0].n} circuits d’au moins ${o.need[0].len} plantes${o.need[0].kinds > 1 ? ` et ${o.need[0].kinds} espèces` : ''}`,
   glitch: o => `Soigne ${o.need[0].n} glitchs`,
 };
-const prize = o => `${fmt(o.lm)} lumens, ${o.pol} pollens${o.mut ? ' et 1 graine mutante' : ''}`;
+const prize = o => `${fmt(o.lm)} lumens, ${o.pol} pollens${o.mut ? ', 1 graine mutante' : ''} et 1 capsule`;
 function born(r) {
   if (!r) return; const P = PLANTS[r.k]; arc(r.i, r.at); arc(r.j, r.at); burst(r.at, P.col, 60); wave(r.at, P.col); wave(r.i, P.col); if (!r.fresh) Snd.gold(); R.pulse = r.fresh ? .7 : .25; save();
   if (r.fresh) { chain = null; drones.hold = null; hideCombo(); Reveal.show(r.k); } else tell(`Un ${P.name} est né`, 'goal', 2500);
@@ -323,10 +362,10 @@ function frame(now) {
   if (R.fly) { R.fly.t += dt; R.fly.x += dt * R.fly.v; R.fly.y = R.fly.y0 + Math.sin(R.fly.t * 1.6) * 14; if (R.fly.x < -20 || R.fly.x > R.W + 20) R.fly = null; }
   else if (S.harv > 15 && (flyIn -= dt) < 0) { flyIn = (60 + Math.random() * 60) / (1 + .3 * lvl(S, 'luciole')); const l = Math.random() < .5; R.fly = { x: l ? -10 : R.W + 10, y: 0, y0: R.by + 6 + Math.random() * 45, v: (l ? 1 : -1) * (R.W / 11), t: 0 }; }
   if (!Reveal.on || ++skipDraw % 6 === 0) draw(S, drones, dt); // la révélation a priorité
-  if ((uiT += gap) > .2) { uiT = 0; goals(); district(); hist.push([now, S.all]); while (hist.length > 60) hist.shift(); refresh(); }
+  if ((uiT += gap) > .2) { uiT = 0; goals(); district(); daily(); hist.push([now, S.all]); while (hist.length > 60) hist.shift(); refresh(); }
   if ((saveT += gap) > 10) { saveT = 0; save(); } if ((farT += gap) > 60) { farT = 0; save(true); }
 }
 S = load(); Snd.on = S.snd; Mus.on = S.snd && S.mus; build(); bind(); initView($('view')); refresh();
-if (loadedAt) back((Date.now() - loadedAt) / 1000);
+ensureDay(S, today()); if (loadedAt) back((Date.now() - loadedAt) / 1000);
 if (matchMedia('(orientation:portrait) and (pointer:coarse)').matches) tell('Tourne ton téléphone : le jeu est pensé pour le paysage', 'goal', 4500);
 last = performance.now(); requestAnimationFrame(frame); linkCloud();

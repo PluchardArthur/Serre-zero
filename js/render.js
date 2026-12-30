@@ -78,6 +78,7 @@ function drawRoof(s) {
   const rv = rng(77), LV = ['#2c7a45', '#4fb062', '#a5e07c'], leaf = (x, y, w, h, q) => { k.fillStyle = LV[q]; k.fillRect(Math.round(x), Math.round(y), w, h); e.clearRect(Math.round(x), Math.round(y), w, h); };
   for (let x = a0 - 2; x < a1 + 2; x++) { const v = rv(), m = Math.sin(x * .21) + Math.sin(x * .083 + 2); if (m > -.2 && (x < W / 2 - 17 || x > W / 2 + 17)) { leaf(x, end - 3 - v * 2, 1, 3, v > .7 ? 2 : 1); const n = (m + .4) * (3 + v * 11) * (.6 + .4 * L); for (let j = 0; j < n; j++) leaf(x + (j % 5 === 4 ? 1 : 0), end + j, 1, 1, (j + x) % 4 ? 0 : 1); if (v < .05) { e.fillStyle = D.neon[x % D.neon.length]; e.fillRect(x, end + 2, 1, 1); } } if (m > .5) leaf(x, hz - 4 - v * 3, 1, 3 + v * 3, v > .6 ? 2 : 1); }
   for (const [X, d] of [[x0 - 2, -1], [x1, 1]]) for (let y = top + 30, i = 0; y < end - 4; y++, i++) { const v = rv(); if (Math.sin(i * .11 + X) > -.35) { leaf(X + (i % 6 < 3 ? 0 : d), y, 1, 1, 1); if (v > .6) leaf(X + d * (1 + (v > .85 ? 1 : 0)), y, 1, 1, v > .9 ? 2 : 0); } }
+  s.deco.forEach((d, i) => { const n = i >> 1, X = i % 2 ? W / 2 + 18 + n * 10 : W / 2 - 27 - n * 10; drawDeco(k, e, d, Math.round(X), end - 11); }); // décorations sur le rebord
   drawGear(k, e, s, { x0, x1, top, foot, gx, gy, n });
   // guirlande de veilleuses
   for (let x = x0 + 6; x < x1 - 3; x += 12) { e.fillStyle = '#ffdf9e'; e.fillRect(x, arch(x) + 3, 1, 1); k.fillStyle = '#6d8496'; k.fillRect(x, arch(x) + 2, 1, 1); }
@@ -94,7 +95,7 @@ function draw(s, drones, dt) {
   if (R.lv !== lvl(s, 'terrasse')) { R.lv = lvl(s, 'terrasse'); resize(); }
   const { W, H, gx, gy, hz } = R; R.time += dt; const T = R.time, L = Math.pow(lit(s), 1.3), // la ville se rallume d'abord timidement
     b = buf;
-  const cityKey = [W, H, s.district, Math.round(L * 18), R.lv].join(), key = [cityKey, ...Object.keys(UPGRADES).map(k => Math.min(20, lvl(s, k))), droneCount(s)].join();
+  const cityKey = [W, H, s.district, Math.round(L * 18), R.lv].join(), key = [cityKey, ...Object.keys(UPGRADES).map(k => Math.min(20, lvl(s, k))), droneCount(s), s.deco.length].join();
   if (cityKey !== R.cityKey || !R.key) { buildCity(s, L); R.cityKey = cityKey; }
   if (key !== R.key) { drawRoof(s); R.key = key; }
   moveCam(T, dt); composeCity(); wxTick(s, dt);
@@ -106,7 +107,7 @@ function draw(s, drones, dt) {
   const lamp = (x, y, r, a, col) => { pl.globalAlpha = Math.max(0, Math.min(1, a)); pl.drawImage(lightSpr(col), x - r, y - r * .8, r * 2, r * 1.6); };
   for (let i = 0; i < N * N; i++) {
     const p = s.grid[i]; if (!p) continue; const P = PLANTS[p.k], [x, y] = cellXY(i), q = glowOf(p);
-    lamp(x, y - 6 - 8 * p.g, (36 + P.light * 88) * (P.reach > 1 ? 1.35 : 1) * (.55 + .45 * q), q * (.42 + P.light * .75) * glow * (1 + .07 * Math.sin(T * 1.7 + i * 1.9)), P.col);
+    lamp(x, y - 6 - 8 * p.g, (36 + P.light * 88) * (P.reach > 1 ? 1.35 : 1) * (.55 + .45 * q), q * (.42 + P.light * .75) * glow * (1 + .07 * Math.sin(T * 1.7 + i * 1.9)) + (p.q ? .18 : 0), p.q === 2 ? ['#ff8fd0', '#7ff0ff', '#a8ff9a', '#ffe07a'][(T * .8 + i) % 4 | 0] : p.q ? VARIANTS[p.q - 1][1] : P.col);
   }
   for (const d of drones) lamp(gx + d.x * CW + 15, gy + d.y * CH + 8, 34, .75, '#c8f6ff');
   gearLights(lamp, s); if (WX.bolt) lamp(WX.bolt.p[0][0], WX.bolt.p[0][1], 90, WX.bolt.l * 2, '#dfe8ff');
@@ -136,7 +137,7 @@ function draw(s, drones, dt) {
     em.globalAlpha = 1;
   }
   for (let i = 0; i < N * N; i++) {
-    const p = s.grid[i]; if (!p) continue; const [x, y] = cellXY(i), P = PLANTS[p.k], st = stageOf(p.g), sw = SPR[p.k][st][calm ? 2 : Math.round(2 + 1.7 * Math.sin(T * 1.1 + (i % N) * .7 + i * .13))];
+    const p = s.grid[i]; if (!p) continue; const [x, y] = cellXY(i), P = PLANTS[p.k], st = stageOf(p.g), si = calm ? 2 : Math.round(2 + 1.7 * Math.sin(T * 1.1 + (i % N) * .7 + i * .13)), sw = p.q ? varSpr(p.k, st, si, p.q) : SPR[p.k][st][si];
     // reflet dans l'eau
     em.save(); em.beginPath(); em.rect(x - 9, y - 1, 19, 6); em.clip(); em.globalAlpha = .5 * glowOf(p); em.translate(Math.round(Math.sin(T * 2 + i)), 2 * y + 1); em.scale(1, -1); em.drawImage(sw.E, x - OX, y - OY + 14); em.restore(); em.globalAlpha = 1;
     fg.fillStyle = 'rgba(0,10,20,.5)'; fg.fillRect(x - 5, y, 11, 1); fg.fillRect(x - 3, y + 1, 7, 1);
@@ -145,7 +146,12 @@ function draw(s, drones, dt) {
       for (let j = 0; j < 9; j++) { const a = calm ? j : (T * 9 | 0) + j; em.fillStyle = a % 2 ? '#ff2e7e' : '#5dff8f'; em.fillRect(X + 4 + (a * 37 + i * 11) % 20, Y + 14 + (a * 53 + i * 7) % 24, 2 + a % 4, 1); }
       continue;
     }
+    const ml = mastery(s, p.k); if (ml) { // maîtrise : coins de cuve en métal, puis veilleuses, puis étincelles d'or
+      const mc = MASTERY[ml - 1][1], tx = x - 14, ty = y - 19; em.fillStyle = mc; em.globalAlpha = .9; for (const [a, c, u, w] of [[0, 0, 1, 1], [27, 0, -1, 1], [0, 23, 1, -1], [27, 23, -1, -1]]) { em.fillRect(tx + a + (u < 0 ? -3 : 0), ty + c, 4, 1); em.fillRect(tx + a, ty + c + (w < 0 ? -3 : 0), 1, 4); }
+      if (ml > 1) { em.fillRect(tx, ty + 11, 1, 2); em.fillRect(tx + 27, ty + 11, 1, 2); } if (ml > 2) { const u = T * .9 + i; em.fillStyle = '#fffbe0'; em.fillRect(Math.round(tx + 14 + Math.cos(u) * 13), Math.round(ty + 12 + Math.sin(u) * 11), 1, 1); em.fillRect(Math.round(tx + 14 - Math.cos(u) * 13), Math.round(ty + 12 - Math.sin(u) * 11), 1, 1); } em.globalAlpha = 1;
+    }
     put(sw, x - OX, y - OY);
+    if (p.q) for (let j = 0; j < 4; j++) { const u = (T * .7 + j * .25 + i * .3) % 1, a = j * 1.7 + i + Math.floor(T * .7 + j * .25 + i * .3); em.globalAlpha = Math.sin(u * 3.14); em.fillStyle = '#ffffff'; const X = Math.round(x + Math.cos(a) * 11), Y = Math.round(y - 9 + Math.sin(a) * 9); em.fillRect(X, Y, 1, 1); if (u > .3 && u < .7) { em.fillStyle = VARIANTS[p.q - 1][1]; em.fillRect(X - 1, Y, 1, 1); em.fillRect(X + 1, Y, 1, 1); em.fillRect(X, Y - 1, 1, 1); em.fillRect(X, Y + 1, 1, 1); } em.globalAlpha = 1; }
     if (p.g >= 1) { em.fillStyle = Math.sin(T * 4 + i) > 0 || calm ? '#ffffff' : P.col; em.fillRect(x - 3, y + 4, 7, 1); } // prête à récolter
     else if (p.g < 1) { fg.fillStyle = '#0a1a26'; fg.fillRect(x - 7, y + 4, 15, 1); em.fillStyle = P.col; em.globalAlpha = .75; em.fillRect(x - 7, y + 4, Math.round(15 * p.g), 1); em.globalAlpha = 1; }
     if (p.g >= 1 && Math.random() < dt * 1.1 && R.parts.length < 260) R.parts.push({ x: x + Math.random() * 16 - 8, y: y - 8 - Math.random() * 12, vx: (Math.random() - .5) * 4, vy: -5 - Math.random() * 6, l: 1.2 + Math.random(), col: P.col, g: 0 });

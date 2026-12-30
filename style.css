@@ -88,10 +88,18 @@ dialog textarea{width:100%;height:76px;background:var(--bg);color:var(--ink);bor
 #coll{display:flex;justify-content:space-between}#coll canvas{width:100%;max-width:22px;image-rendering:pixelated;filter:brightness(0) invert(.45) opacity(.6)}#coll .got{filter:none}#coll .now{filter:brightness(0) invert(1) drop-shadow(0 0 3px var(--c))}
 #aim.live{animation:pulse .9s infinite alternate}@keyframes pulse{to{box-shadow:0 0 18px var(--c)}}
 /* herbier */
-#hGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.hs{aspect-ratio:1;background:var(--pan2);display:grid;place-items:center}.hs canvas{width:86%;image-rendering:pixelated;filter:brightness(0) invert(.5) opacity(.55)}
+#hGrid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}.hs{aspect-ratio:1;background:var(--pan2);display:grid;place-items:center}.hs canvas{width:86%;image-rendering:pixelated;filter:brightness(0) invert(.5) opacity(.55)}
 .hs.got{background:color-mix(in srgb,var(--c) 22%,var(--pan2))}.hs.got canvas{filter:none}.hs.now{box-shadow:inset 0 -3px var(--ye)}.hs[aria-pressed=true]{outline:2px solid #fff}
 #hCard{background:var(--pan2);padding:10px 12px}#hCard h3{margin:0;font:400 25px/1 var(--px);color:var(--c)}#hCard p{margin:5px 0}#hCard .pw{color:#fff}#hCard .ti{font-size:14px;color:var(--dim)}.st{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
 .fol{height:42px;width:100%;background:var(--c);color:#04202a;font-weight:600}.fol:disabled{background:#1b3b4b;color:var(--dim)}
+#hCard .co{color:#ffe9a8;margin-top:0}#hCard .co b{font-weight:600;color:var(--ye)}.mb{display:block;height:7px;background:#ffffff22;margin:4px 0}.mb b{display:block;height:100%;max-width:100%;background:var(--ye)}
+.va{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}.va span{font-size:13px;padding:3px 7px;background:#1b3b4b;color:#8fb0b8}.va .ok{background:color-mix(in srgb,var(--v) 30%,#0d2230);color:#fff;box-shadow:inset 0 -2px var(--v)}
+.hs{position:relative}.hs::after{content:'';position:absolute;left:3px;right:3px;top:3px;height:3px;background:var(--m,transparent)}
+/* maîtrise sur les graines, défi et capsules */
+.seed::before{content:'';position:absolute;left:0;top:0;height:3px;width:var(--w,0%);max-width:100%;background:var(--m,transparent)}
+#bGift{position:relative}#bGift b{position:absolute;top:-4px;right:-4px;min-width:19px;height:19px;background:var(--pk);color:#26001a;font:400 17px/19px var(--px);text-align:center}#bGift.has{color:var(--pk);animation:pulse .9s infinite alternate;--c:#ff3fa4}
+.day{background:var(--pan2);padding:12px;margin-bottom:12px}.day strong{font:400 23px/1.1 var(--px);color:#fff}.day p{margin:6px 0 0}.day .mb{margin:9px 0}dialog .ti{font-size:14px;color:var(--dim)}dialog .wide{width:100%;margin-bottom:8px;min-height:48px;background:var(--pk);color:#26001a;font:400 22px var(--px)}
+.dc{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}.dc canvas{width:100%;image-rendering:pixelated}.dc .non{filter:brightness(0) invert(.4) opacity(.5)}
 /* prochaine graine */
 .seed.lock{background:linear-gradient(#3df5ff44,#3df5ff44) 0 100%/100% var(--p,0%) no-repeat,var(--glass)}.seed.lock small{color:#fff}.seed.neuf{animation:pulse .5s 8 alternate;--c:#ffd23f}
 /* naissance d'une espèce */
@@ -135,7 +143,7 @@ dialog textarea{width:100%;height:76px;background:var(--bg);color:var(--ink);bor
 .seed{flex:none;width:86px;background:var(--pan2)}.seed canvas{height:calc(100% - 33px)}
 .tool,.menu{background:var(--pan2)}#tools{display:grid;grid-template-columns:1fr 1fr;gap:4px}.tool{gap:0}.tool svg{width:15px;height:15px}
 #menus{order:3;grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-left:var(--l)}
-#sys{top:var(--t);right:var(--r)}.ic{width:40px}.money span{display:none}.money strong{font-size:30px}.money em{font-size:17px}.city i{width:48px}header{padding-right:14px}
+#sys{top:var(--t);right:var(--r)}.ic{width:36px}.city i{display:none!important}.money span{display:none}.money strong{font-size:30px}.money em{font-size:17px}.city i{width:48px}header{padding-right:14px}
 header{position:absolute;top:var(--t);left:var(--l)}#aim{position:absolute;left:var(--l);right:var(--r);bottom:calc(142px + env(safe-area-inset-bottom,0px))}#aCv{width:38px;height:35px}.ah{grid-template-columns:38px 1fr auto}
 #combo{left:0;right:0;top:calc(var(--t) + 82px);justify-items:center}.combo #msg{visibility:hidden}
 #msg{top:calc(var(--t) + 104px);left:16px;right:16px}

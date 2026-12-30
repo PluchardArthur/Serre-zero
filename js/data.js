@@ -49,6 +49,14 @@ const TECH = {
   batterie: [2, 'Pile à fusion', 'hors ligne, les drones tournent à 75 %'],
 };
 
+// Maîtrise : [nom, couleur, gain]. Les seuils sont en récoltes, plus bas pour les plantes lentes.
+const MASTERY = [['Bronze', '#e0955a', 1.2], ['Argent', '#e3eef7', 1.5], ['Or', '#ffd23f', 2]];
+const mastNeed = (k, l) => Math.max(3, Math.round([25, 120, 400][l] * Math.min(1, Math.sqrt(10 / PLANTS[k].time))));
+// Variantes rares : [nom, couleur, gain, une chance sur]
+const VARIANTS = [['dorée', '#ffd84a', 5, 60], ['holographique', '#7ff0ff', 15, 180], ['noire', '#9a4dff', 50, 600]];
+const DECOS = ['Maneki-neko', 'Lanterne', 'Daruma', 'Carillon', 'Bocal', 'Borne d’arcade', 'Bol de ramen', 'Torii'];
+const MILES = [[5, 1.25], [10, 1.6], [14, 2.5]]; // paliers de collection
+
 const WEATHER = {
   petales: { name: 'Pluie de pétales', info: 'tout pousse 50 % plus vite', time: 70, col: '#ffb0dc' },
   orage: { name: 'Orage', info: 'la foudre fait mûrir des plantes', time: 75, col: '#ffe04d' },

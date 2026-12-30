@@ -181,6 +181,18 @@ DRAW.push(
 const STAGES = 7, SWAY = [-1.5, -.7, 0, .7, 1.5];
 function plantSpr(k, st, w, tilt) { const s = new Spr(PW, PH); s.tilt = tilt; DRAW[k](s, st === STAGES - 1 ? 1 : .12 + .8 * st / (STAGES - 1), w, st === STAGES - 1); return s; }
 const SPR = PLANTS.map((_, k) => Array.from({ length: STAGES }, (_, st) => SWAY.map(w => plantSpr(k, st, w, .7))));
+// Variantes rares : même plante, autre matière. Fabriquées à la demande.
+const VSPR = {}, VRAMP = [['#3a2406', '#b8791a', '#ffd84a', '#fffbe0'], null, ['#07030f', '#24103f', '#7a2cff', '#ffffff']];
+const hue = h => { const f = n => { const k = (n + h * 6) % 6; return Math.round(255 * (1 - .62 * Math.max(0, Math.min(k, 4 - k, 1)))); }; return [f(5), f(3), f(1)]; };
+function varSpr(k, st, sw, q, tilt = .7) {
+  const id = [k, st, sw, q, tilt].join(); if (VSPR[id]) return VSPR[id]; const s = plantSpr(k, st, SWAY[sw], tilt);
+  if (q !== 2) repaint(s, VRAMP[q - 1]); else for (const c of [s.a, s.e]) { const d = c.getImageData(0, 0, s.w, s.h), p = d.data; for (let i = 0; i < p.length; i += 4) if (p[i + 3]) { const n = i / 4, l = Math.min(1.25, .35 + (p[i] + p[i + 1] + p[i + 2]) / 480), h = hue((((n / s.w | 0) * .045 + (n % s.w) * .03 + sw * .12) % 1)); for (let j = 0; j < 3; j++) p[i + j] = Math.min(255, h[j] * l); } c.putImageData(d, 0, 0); }
+  return VSPR[id] = s;
+}
+// Décorations 9x10, une lettre par couleur ; les majuscules brillent dans le noir.
+const DPAL = { r: '#c8283c', w: '#f2ece0', k: '#20242e', y: '#d9a020', Y: '#ffd84a', R: '#ff4a5a', b: '#2f6fae', B: '#7fe0ff', o: '#d96a28', O: '#ffb04a', g: '#3f9a52', p: '#e88aa8', P: '#ff7ad0', n: '#7a4a30', G: '#8dff9a', s: '#8ea4b4' };
+const DECO = ['..w...w..|.wpw.wpw.|.wwwwwww.|ywkwwwkw.|wwwwpwww.|w.wwwww..|w.rrYrr..|wwwwwwww.|.wwwwwwww|.www.www.', '...kkk...|....s....|..rRRRr..|.rRYYYRr.|.RRYYYRR.|.RRYYYRR.|.rRYYYRr.|..rRRRr..|...kkk...|....Y....', '.........|...rrr...|..rrrrr..|.rrwwwrr.|.rwkwkwr.|rrwwwwwrr|rrwkkkwrr|rrryyyrrr|.rrrrrrr.|..rrrrr..', 'kkkkkkkkk|k...k...k|....b....|...BBB...|..BwBwB..|..BBBBB..|....k....|....w....|...www...|...wrw...', '.........|..BBBBB..|.B.....B.|B..OO...B|B.OOOOO.B|B..OO...B|Bb.....bB|BbbbbbbbB|.BgbbgbB.|..BBBBB..', '.kkkkkkk.|.kPPPPPk.|.kkkkkkk.|.kBBBBBk.|.kBYBBBk.|.kBBGBBk.|.kkkkkkk.|kkRkkYkkk|.kbbbbbk.|.kbbbbbk.', '..w...w..|...w...w.|..w...w..|.......k.|.wOOoOkw.|rrYwOkOrr|rrrrrrrrr|.rwrwrwr.|..rrrrr..|...rrr...', 'rrrrrrrrr|kRRRRRRRk|..r...r..|.rrrrrrr.|..r.r.r..|..r...r..|..r...r..|..r...r..|..r...r..|.kkk.kkk.'];
+function drawDeco(a, e, i, x, y, z = 1) { DECO[i].split('|').forEach((l, r) => [...l].forEach((ch, c) => { if (ch === '.') return; a.fillStyle = DPAL[ch]; a.fillRect(x + c * z, y + r * z, z, z); if (e) { if (ch < 'a') { e.fillStyle = DPAL[ch]; e.fillRect(x + c * z, y + r * z, z, z); } else e.clearRect(x + c * z, y + r * z, z, z); } })); }
 const stageOf = g => g >= 1 ? STAGES - 1 : Math.min(STAGES - 2, Math.floor(g * (STAGES - 1)));
 
 const DRONE = [0, 1].map(f => {
@@ -209,5 +221,5 @@ function pixText(k, str, x, y, col) {
 }
 
 // Icônes 8x8, une ligne = un octet
-const ICONS = { bobine: '3c4299a1a59a4438', terrasse: 'ff9999ffff9999ff', engrais: '10183c7e7e7e3c00', nutri: '183c7e183c7e1818', reflet: '185a3cffff3c5a18', prisme: '18182424424281ff', drone: 'c3c3187e7e182442', rotor: 'c3e73c18183ce7c3', main: '1818185a7e7e3c3c', batterie: '3c7e427e427e427e', luciole: '4224187edb183c18', seve: '081c3e7f77633e1c', racine: '18183c5a9999a581', eclair: '0c18307e0c183020', mutation: 'c3663c183c66c366', memoire: '5aff42dbdb42ff5a', halo: '3c4299a5a599423c', arrache: 'c3e77e3c3c7ee7c3', son: '08186c6d6d6c1808', muet: '0818686a646a1808', disque: 'febbbb81bda5bdff', croix: '183c7edb18183c66', livre: '7e81bda5bd81bd7e', pollen: '185a3ce7e73c5a18', note: '0f0909090929f060', plein: 'e7818100008181e7', surcharge: '1c38707e0e1c3860' };
+const ICONS = { cadeau: '663cffe77e66667e', capsule: '3c7effff81bd7e3c', bobine: '3c4299a1a59a4438', terrasse: 'ff9999ffff9999ff', engrais: '10183c7e7e7e3c00', nutri: '183c7e183c7e1818', reflet: '185a3cffff3c5a18', prisme: '18182424424281ff', drone: 'c3c3187e7e182442', rotor: 'c3e73c18183ce7c3', main: '1818185a7e7e3c3c', batterie: '3c7e427e427e427e', luciole: '4224187edb183c18', seve: '081c3e7f77633e1c', racine: '18183c5a9999a581', eclair: '0c18307e0c183020', mutation: 'c3663c183c66c366', memoire: '5aff42dbdb42ff5a', halo: '3c4299a5a599423c', arrache: 'c3e77e3c3c7ee7c3', son: '08186c6d6d6c1808', muet: '0818686a646a1808', disque: 'febbbb81bda5bdff', croix: '183c7edb18183c66', livre: '7e81bda5bd81bd7e', pollen: '185a3ce7e73c5a18', note: '0f0909090929f060', plein: 'e7818100008181e7', surcharge: '1c38707e0e1c3860' };
 const icon = n => { let r = ''; for (let y = 0; y < 8; y++) { const b = parseInt(ICONS[n].substr(y * 2, 2), 16); for (let x = 0; x < 8; x++) if (b >> (7 - x) & 1) r += `M${x} ${y}h1v1h-1z`; } return `<svg viewBox="0 0 8 8" aria-hidden="true"><path d="${r}"/></svg>`; };
