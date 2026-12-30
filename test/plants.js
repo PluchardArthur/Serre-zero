@@ -2,7 +2,7 @@
 const vm = require('vm'), fs = require('fs'), path = require('path'), assert = require('assert');
 globalThis.assert = assert;
 vm.runInThisContext(['data', 'core'].map(f => fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8')).join('\n') + `;(function(){
- const neutre={inS:BAL.inS,inV:BAL.inV,offS:BAL.offS,needs:1};Object.assign(BAL,{inS:1,inV:1,offS:1,needs:0}); // les saisons ont leur propre test
+ const neutre={inS:BAL.inS,inV:BAL.inV,offS:BAL.offS,needs:1};Object.assign(BAL,{inS:1,inV:1,offS:1,needs:0,gates:0}); // les saisons ont leur propre test
  const no=()=>.99,P=(k,g=1)=>({k,g,r:0,v:0});let s=newState();s.up.terrasse=3;
  [0,1,2].forEach((k,i)=>s.grid[i]=P(k));const m=chainMult(s,[0,1,2]);assert(Math.abs(m-1-2*BAL.diff)<1e-9);const cv=chainValue(s,[0,1,2]),q=harvestChain(s,[0,1,2],no);assert(Math.abs(cv-q.total)<1e-6,'gain annoncé');assert(q.res.length===3&&q.pol===1&&s.grid[0].g===0);
  // orchidée : emporte ses voisines mûres
@@ -13,6 +13,19 @@ vm.runInThisContext(['data', 'core'].map(f => fs.readFileSync(path.join(__dirnam
   let s=mk(),br={},r=null;for(let t=0;t<60&&!r;t+=.5)r=stepBreed(s,br,.5);assert(r&&r.k===k&&r.fresh&&s.grid[r.at].k===k,'naissance '+PLANTS[k].name);
   for(const c of PLANTS[k].need){s=mk(c);br={};r=null;for(let t=0;t<60&&!r;t+=.5)r=stepBreed(s,br,.5);assert(!r,'condition ignorée '+PLANTS[k].name+' '+c[0]);const q=pollinate(s,{},14);assert(q.why,'pollen sans condition')}
   s=mk();s.found=[k];br={};r=null;for(let t=0;t<60&&!r;t+=.5)r=stepBreed(s,br,.5);assert(!r||r.k!==k);s=mk();s.found=[k];s.pol=PLANTS[k].pol;assert(pollinate(s,{},14).k===k&&s.pol===0)}
+ // améliorations fusionnées : chaque recette d'équipement reste atteignable, avec le bon nom
+ {for(const k of HYB)for(const c of PLANTS[k].need)if(c[0]==='gear'){const[m,n]=needLvl(c[1],c[2]);assert(SHOP.includes(m)&&n<=(UPGRADES[m].max||999),'équipement '+PLANTS[k].name);const s=newState();s.up[m]=n;assert(lvl(s,c[1])>=c[2]);s.up[m]=n-1;assert(lvl(s,c[1])<c[2])}
+  assert(SHOP.length===7);for(const k of SHOP)for(const t of techsOf(k))assert(t.at<=(UPGRADES[k].max||999));}
+ // mécaniques ville après ville
+ {BAL.gates=1;const s=newState();s.harv=999;s.wxIn=s.vir=0;s.sea.t=0;for(let i=0;i<12;i++)s.grid[14+i]=P(0);assert(!stepWeather(s,1)&&!stepSeason(s,1)&&!newPatterns(s).length);stepGlitch(s,1);assert(!s.grid.some(p=>p&&p.v));BAL.needs=1;s.grid[0]=P(3);s.up.terrasse=3;assert(growOk(s,0));s.district=2;s.sea.t=0;assert(stepWeather(s,1)&&stepSeason(s,1)&&newPatterns(s).length);BAL.gates=BAL.needs=0}
+ // fièvre, paliers, replantation
+ {let s=newState();for(let i=0;i<5;i++)s.grid[13+(i>2?i+3:i)]=P(0);s.up.terrasse=3;let n=0,f=false;while(!f&&n<200){for(const p of s.grid)if(p)p.g=1;f=harvestChain(s,[13,14,15,21,20].filter(i=>s.grid[i]),no).fever;n++}assert(f&&s.frenzy===15&&s.fev===0&&n>10,'fièvre '+n);assert(!heat(s,1));
+  s=newState();s.run=goalOf(s);let g,l=[];while(g=stepGift(s))l.push(g.type);assert(l.length===20&&l[9]==='grand'&&l[19]==='grand'&&s.caps===4+l.filter(t=>t==='capsule').length);assert(!stepGift(s));s.lm=1;surge(s);assert(s.pal===0);assert(cleanState(JSON.parse(packState({...newState(),run:goalOf(newState())*.5}))).pal===0);
+  s=newState();s.seen=5;s.lm=1e6;plant(s,14,0);plant(s,15,1);pull(s,14);s.grid[15]=null;assert(replant(s,0).n>=2&&s.grid[14].k===0&&s.grid[15].k===1);s.grid[14]=null;const q=cleanState(JSON.parse(packState(s)));assert(q.plan[0][14]===0&&replant(q,null).n===1);s=newState();s.lm=0;s.plan[0][14]=0;const r=replant(s,null);assert(r.n===0&&r.left===1&&r.need===10)}
+ // cartes
+ {for(let t=0;t<200;t++){const s=newState();rollTalents(s);assert(new Set(s.talP).size===3&&s.talP.some(n=>n>=RARE))}const v=(t,f)=>{const s=newState();s.up.terrasse=3;s.tal=t;s.grid[14]=P(0);s.grid[15]=P(0);s.grid[20]=P(1);return f(s)};const V=t=>v(t,s=>valueAt(s,14));assert(Math.abs(V(11)/V(-1)-1.2/1.08)<1e-9);assert(Math.abs(V(12)/V(-1)-2.5)<1e-9);assert(v(15,s=>seedCost(s,2))*2===v(-1,s=>seedCost(s,2)))}
+ // guide : suivre le plan jusqu'au bout réunit bien les conditions de placement
+ {let ok=0,all=0,slow=0;for(const k of HYB){const s=newState();s.up.terrasse=3;s.seen=30;s.lm=1e40;s.found=HYB.filter(q=>q!==k);if(k%3===0)for(let i=0;i<36;i+=2)s.grid[i]=P(0);if(k%5===0)for(let i=0;i<36;i++)s.grid[i]=P(24);const t=Date.now(),g=guide(s,k);slow=Math.max(slow,Date.now()-t);assert(g,'guide '+PLANTS[k].name);all++;let c=0,h=g;while((h.cells.length||h.clear>=0)&&c++<4){followGuide(s,h);h=guide(s,k)}for(const p of s.grid)if(p)p.g=1;const q=bestPair(s,k);assert(q,'couple '+PLANTS[k].name);const m=missing(s,k,q.i,q.j).filter(c=>FIXED.includes(c[0]));if(!m.length)ok++;else console.log('   guide incomplet : '+PLANTS[k].name+' '+m.map(condText))}console.log('guide : '+ok+'/'+all+' recettes posées, '+slow+' ms au pire');assert(ok>=all*.9)}
  // troisième vague : chaque condition fait naître, et son contraire bloque (y compris avec du pollen)
  {const run=(s,k,T=60)=>{const br={};s.found=HYB.filter(q=>q!==k);for(let t=0;t<T;t+=.5){const r=stepBreed(s,br,.5);if(r)return r.k===k}return false};let n=0;
   for(const k of HYB.filter(k=>k>=90)){const Q=PLANTS[k],[a,b]=Q.from,c=Q.need[0]||['rien'],mk=()=>{const s=newState();s.up.terrasse=3;s.grid[14]=P(a);s.grid[Q.gap?16:15]=P(b);return s},town=q=>DISTRICTS.findIndex(d=>d.id===q);

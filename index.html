@@ -11,27 +11,32 @@
 <link rel="apple-touch-icon" href="icons/apple-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Jersey+15&display=swap">
-<link rel="stylesheet" href="style.css?v=34">
+<link rel="stylesheet" href="style.css?v=35">
 </head>
 <body>
 <main id="app">
   <h1>Serre Zéro</h1>
   <section id="stage"><canvas id="view" aria-label="La serre : une grille de cuves où planter et récolter"></canvas></section>
-  <button id="lum" aria-label="Lumière de la ville"><span id="lIc"></span><span id="dist"></span><i><b id="bar"></b></i><strong id="pct"></strong><em id="next"></em></button>
+  <button id="lum" aria-label="Lumière de la ville"><span id="lIc"></span><span id="dist"></span><i><b id="bar"></b><u id="gift"></u></i><strong id="pct"></strong><em id="next"></em></button>
   <div id="left">
   <header>
     <div class="money"><strong id="lm">0</strong><span>lumens</span><em id="rate"></em></div>
     <div class="city"><button id="sea"></button><span id="pol" hidden></span></div>
-    <div id="ord" hidden><div id="ordN"></div><i><b id="ordT"></b></i><button id="ordX" aria-label="Passer cette quête"></button></div>
+    <div id="fev" hidden role="img" aria-label="Jauge de fièvre"><span></span><i><b></b></i></div>
     <div id="wx" hidden></div>
   </header>
+  <div id="now">
+    <div id="tuto"><small id="tN"></small><strong id="tT"></strong><button id="tX" aria-label="Voir la quête et la prochaine espèce" aria-expanded="false"></button><p id="tD"></p><i><b id="tP"></b></i><button id="tOk"></button></div>
+    <div id="more" hidden>
+    <div id="ord" hidden><div id="ordN"></div><i><b id="ordT"></b></i><button id="ordX" aria-label="Passer cette quête"></button></div>
   <button id="aim">
     <span class="ah"><canvas id="aCv" width="30" height="28"></canvas><span><small id="aLab">Prochaine espèce</small><strong id="aName"></strong></span><b id="aN"></b></span>
     <span id="aSteps"></span><i><b id="aBar"></b></i><span id="coll"></span>
   </button>
+    </div>
+  </div>
   </div>
   <p id="msg" role="status"></p>
-  <div id="tuto" hidden><b id="tN"></b><strong id="tT"></strong><button id="tX" aria-label="Replier ou déplier le tutoriel"></button><p id="tD"></p><button id="tOk">Compris</button></div>
   <div id="client" role="button" aria-label="Client de la boutique" hidden><i><b></b></i></div>
   <div id="combo" hidden><b></b><span></span><em></em></div>
   <div id="sys">
@@ -47,14 +52,14 @@
         <button class="menu" data-tab="atelier" aria-expanded="false"><span>Atelier</span><b class="dot" hidden></b></button>
         <button class="menu" data-tab="herbier" aria-expanded="false"><span>Herbier</span></button>
       </div>
-      <div id="tools"><button id="bPause" hidden></button></div>
+      <div id="tools"><button id="bPlan" hidden></button><button id="bPause" hidden></button></div>
     </div>
   </section>
   <section id="panel" hidden>
     <nav>
       <button data-tab="atelier" aria-pressed="true">Atelier<b class="dot" hidden></b></button>
       <button data-tab="herbier" aria-pressed="false">Herbier</button>
-      <button data-tab="carnet" aria-pressed="false">Carnet</button>
+      <button data-tab="carnet" id="nCar" aria-pressed="false">Carnet</button>
       <button id="bClose" aria-label="Fermer le panneau"></button>
     </nav>
     <div id="atelier" class="tab"></div>
@@ -66,16 +71,16 @@
 <div id="film" hidden><canvas id="fCv"></canvas><div id="fTxt"><small id="fSub"></small><strong id="fName"></strong></div><button id="fSkip">Passer</button>
 <div id="fEnd" hidden><h2 id="fTitle"></h2><p id="fMsg"></p><div><button id="fGo"></button><button id="fStay">Rester encore ici</button></div></div></div>
 <dialog id="dlg"></dialog>
-<script src="js/data.js?v=34"></script>
-<script src="js/core.js?v=34"></script>
-<script src="js/sprites.js?v=34"></script>
-<script src="js/city.js?v=34"></script>
-<script src="js/gear.js?v=34"></script>
-<script src="js/render.js?v=34"></script>
-<script src="js/audio.js?v=34"></script>
-<script src="js/music.js?v=34"></script>
-<script src="js/reveal.js?v=34"></script>
-<script src="js/film.js?v=34"></script>
-<script src="js/main.js?v=34"></script>
+<script src="js/data.js?v=35"></script>
+<script src="js/core.js?v=35"></script>
+<script src="js/sprites.js?v=35"></script>
+<script src="js/city.js?v=35"></script>
+<script src="js/gear.js?v=35"></script>
+<script src="js/render.js?v=35"></script>
+<script src="js/audio.js?v=35"></script>
+<script src="js/music.js?v=35"></script>
+<script src="js/reveal.js?v=35"></script>
+<script src="js/film.js?v=35"></script>
+<script src="js/main.js?v=35"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 const CW = 30, CH = 27; // une case, vue de face et d'en haut
 let BR = {}; // croisements en cours à l'étage affiché
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const R = { lv: 0, n: 3, W: 0, H: 0, sc: 1, gx: 0, gy: 0, hz: 0, key: '', time: 0, parts: [], floats: [], arcs: [], waves: [], ptr: null, info: -1, infoT: 0, fly: null, flash: 0, dark: 0, pulse: 0 };
+const R = { lv: 0, n: 3, W: 0, H: 0, sc: 1, gx: 0, gy: 0, hz: 0, key: '', time: 0, parts: [], floats: [], arcs: [], waves: [], zaps: [], guide: null, ptr: null, info: -1, infoT: 0, fly: null, flash: 0, dark: 0, pulse: 0 };
 let view, vk;
 const buf = {}; // calques basse résolution
 const LAYERS = ['bg', 'bgE', 'st', 'stE', 'fg', 'msk', 'pl', 'lit', 'em', 'far', 'sp', 'city', 'nr', 'nrE', 'cn', 'lb', 'ln', 'bd', 'out', 'b1', 'b2', 'b3', 'mvO', 'mvE'];
@@ -191,7 +191,7 @@ function draw(s, drones, dt) {
   for (const { id, cells } of M.list) { if (id === 6) continue; // contour discret des combinaisons actives
     const on = s.pats.includes(id); if (!on) continue; em.fillStyle = PATTERNS[id].col; em.globalAlpha = calm ? .5 : .38 + .22 * Math.sin(T * 1.8 + id);
     for (const c of cells) { const x = gx + (c % N) * CW, y = gy + ((c / N) | 0) * CH, cx = c % N, has = (dx, dy) => { const a = cx + dx, e = ((c / N) | 0) + dy; return a >= 0 && a < N && cells.includes(e * N + a); }; if (!has(0, -1)) em.fillRect(x, y, CW, 1); if (!has(0, 1)) em.fillRect(x, y + CH - 1, CW, 1); if (!has(-1, 0)) em.fillRect(x, y, 1, CH); if (!has(1, 0)) em.fillRect(x + CW - 1, y, 1, CH); } } em.globalAlpha = 1;
-  if (R.seed >= 0 && NEEDS[R.seed] && !R.chain) { // graine exigeante choisie : les cuves vides où elle pousserait
+  if (R.seed >= 0 && has(s, 'besoin') && NEEDS[R.seed] && !R.chain) { // graine exigeante choisie : les cuves vides où elle pousserait
     for (let i = 0; i < N * N; i++) { if (!isOpen(s, i) || s.grid[i]) continue; const ok = growOk(s, i, R.seed), x = gx + (i % N) * CW, y = gy + ((i / N) | 0) * CH; em.fillStyle = ok ? '#7dff8a' : '#ff5a78'; em.globalAlpha = ok ? (calm ? .8 : .55 + .35 * Math.sin(T * 4)) : .3; if (ok) { for (const [a, c, w, h] of [[2, 2, 7, 1], [2, 2, 1, 7], [CW - 9, 2, 7, 1], [CW - 3, 2, 1, 7], [2, CH - 4, 7, 1], [2, CH - 10, 1, 7], [CW - 9, CH - 4, 7, 1], [CW - 3, CH - 10, 1, 7]]) em.fillRect(x + a, y + c, w, h); em.fillRect(x + 14, y + 9, 2, 6); em.fillRect(x + 12, y + 11, 6, 2); } else em.fillRect(x + 12, y + 12, 6, 1); } em.globalAlpha = 1;
   }
   const stuck = (i, x, y) => { // plante qui attend sa condition : un point d'exclamation
@@ -223,6 +223,12 @@ function draw(s, drones, dt) {
     if (p.g >= 1) { em.fillStyle = Math.sin(T * 4 + i) > 0 || calm ? '#ffffff' : P.col; em.fillRect(x - 3, y + 4, 7, 1); } // prête à récolter
     else if (p.g < 1) { fg.fillStyle = '#0a1a26'; fg.fillRect(x - 7, y + 4, 15, 1); em.fillStyle = P.col; em.globalAlpha = .75; em.fillRect(x - 7, y + 4, Math.round(15 * p.g), 1); em.globalAlpha = 1; if (!growOk(s, i)) stuck(i, x, y); }
     if (p.g >= 1 && Math.random() < dt * 1.1 && R.parts.length < 260) R.parts.push({ x: x + Math.random() * 16 - 8, y: y - 8 - Math.random() * 12, vx: (Math.random() - .5) * 4, vy: -5 - Math.random() * 6, l: 1.2 + Math.random(), col: P.col, g: 0 });
+  }
+  if (R.guide && !R.chain) { // guide : silhouettes des plantes à poser, cuve de la naissance, plante à retirer
+    const u = calm ? .7 : .5 + .3 * Math.sin(T * 4), cor = (i, col, a) => { const x = gx + (i % N) * CW, y = gy + ((i / N) | 0) * CH; em.fillStyle = col; em.globalAlpha = a; for (const [q, w, e, h] of [[1, 1, 9, 2], [1, 1, 2, 9], [CW - 11, 1, 9, 2], [CW - 4, 1, 2, 9], [1, CH - 5, 9, 2], [1, CH - 12, 2, 9], [CW - 11, CH - 5, 9, 2], [CW - 4, CH - 12, 2, 9]]) em.fillRect(x + q, y + w, e, h); };
+    for (const { i, k } of R.guide.cells) { const [x, y] = cellXY(i), sp = SPR[k][STAGES - 1][2]; fg.globalAlpha = s.grid[i] ? .35 : .75; fg.drawImage(sp.A, x - OX, y - OY); fg.globalAlpha = 1; em.globalAlpha = u; em.drawImage(sp.A, x - OX, y - OY); cor(i, '#7dff8a', .5 + u * .6); }
+    if (R.guide.cells.length + (R.guide.clear >= 0) && R.guide.spot >= 0) { const i = R.guide.spot, [x, y] = cellXY(i), bad = R.guide.clear >= 0; cor(i, bad ? '#ff5a78' : '#ffd23f', u); em.globalAlpha = u + .2; if (bad) for (let q = -4; q <= 4; q++) { em.fillRect(x + q, y - 8 + q, 2, 2); em.fillRect(x - q, y - 8 + q, 2, 2); } else for (const [q, w, e, h] of [[-3, -14, 6, 2], [2, -12, 2, 4], [-1, -8, 3, 2], [-1, -6, 2, 2], [-1, -2, 2, 2]]) em.fillRect(x + q, y + w, e, h); }
+    em.globalAlpha = 1;
   }
   for (const d of drones) { const x = gx + d.x * CW + 8, y = gy + d.y * CH - 9 + Math.sin(T * 3 + d.x) * 1.5; fg.fillStyle = 'rgba(0,8,16,.4)'; fg.fillRect(Math.round(x + 3), Math.round(y + 28), 9, 1); put(DRONE[s.pause ? 0 : (T * 20 | 0) % 2], x, y); if (lvl(s, 'rotor')) { em.fillStyle = tech(s, 'rotor') ? '#7dff8a' : '#3df5ff'; for (let q = 0; q < Math.min(5, 1 + lvl(s, 'rotor')); q++) { em.globalAlpha = .7 - q * .13; em.fillRect(Math.round(x + 1 - q), Math.round(y + 1), 1, 1); em.fillRect(Math.round(x + 13 + q), Math.round(y + 1), 1, 1); } em.globalAlpha = 1; } if (tech(s, 'rotor')) { em.fillStyle = '#ffffff'; em.fillRect(Math.round(x + 6), Math.round(y + 4), 3, 1); em.fillRect(Math.round(x + 7), Math.round(y + 3), 1, 3); } }
 
@@ -258,6 +264,9 @@ function draw(s, drones, dt) {
   em.globalAlpha = 1;
   R.arcs = R.arcs.filter(a => (a.l -= dt) > 0); for (const a of R.arcs) { let [x, y] = cellXY(a.i), [X, Y] = cellXY(a.j); y -= 14; Y -= 8; em.fillStyle = '#fff0a0'; for (let t = 0; t <= 1; t += .04) em.fillRect(Math.round(x + (X - x) * t + (Math.random() - .5) * 5 * Math.sin(t * 3.14)), Math.round(y + (Y - y) * t + (Math.random() - .5) * 5), 1, 1); }
   R.waves = R.waves.filter(w => (w.l -= dt) > 0);
+  R.zaps = R.zaps.filter(z => (z.l -= dt) > 0); for (const z of R.zaps) { // gros circuit : l'éclair file rallumer un immeuble
+    const a = 2 - z.l; if (a < z.d) continue; const t = a - z.d; em.fillStyle = z.col; if (t < .3) { em.globalAlpha = 1 - t * 2.6; let [x, y] = [z.x0, z.y0]; const n = Math.ceil(Math.hypot(z.x - x, z.y - y)); for (let q = 0; q <= n; q++) { const w = q / n, o = Math.sin(q * .9 + z.x) * 3 * Math.sin(w * 3.14) + (Math.random() - .5) * 3; em.fillRect(Math.round(x + (z.x - x) * w + o), Math.round(y + (z.y - y) * w + o), 2, 2); } }
+    em.globalAlpha = Math.min(1, z.l * .9); for (let q = 0; q < 5; q++) for (let c = 0; c < 4; c++) if (t > (q + c) * .035) { em.fillStyle = t < .3 ? '#ffffff' : (q * 3 + c * 5 + z.x | 0) % 3 ? '#ffe9b0' : z.col; em.fillRect(z.x - 6 + c * 4, z.y - 8 + q * 4, 2, 2); } } em.globalAlpha = 1;
   if (R.fly) { const f = R.fly, X = Math.round(f.x), Y = Math.round(f.y), o = Math.sin(T * 30) > 0; em.fillStyle = '#ffd23f'; em.fillRect(X - 1, Y - 1, 3, 3); em.fillStyle = '#fff'; em.fillRect(X, Y, 1, 1); em.fillStyle = '#fff4b8'; if (o) { em.fillRect(X - 4, Y - 2, 3, 1); em.fillRect(X + 2, Y - 2, 3, 1); } else { em.fillRect(X - 3, Y - 3, 2, 1); em.fillRect(X + 2, Y - 3, 2, 1); } if (Math.random() < .5) R.parts.push({ x: X, y: Y + 1, vx: 0, vy: 5, l: .8, col: '#ffd23f', g: 0 }); }
 
   wxGlow(em, T);

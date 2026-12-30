@@ -7,7 +7,7 @@ function crews(fresh) { if (fresh) { ui.seen = undefined; squads = [[], [], []];
 function lift(f) { // l'ascenseur : l'ancienne vue s'en va pendant que la nouvelle arrive
   if (f >= floorCount(S)) { if (f > floorCount(S)) return tell(`Achète d’abord le 1er étage`, '', 2500); openPanel('atelier'); const b = ui.ups.etage; b.scrollIntoView({ block: 'center' }); b.classList.add('neuf'); setTimeout(() => b.classList.remove('neuf'), 3000); return; }
   if (R.move || f === S.fl) return; const dir = Math.sign(f - S.fl), next = S.fl + dir; startMove(S.fl); goFloor(S, next); tuto('ascenseur'); // un étage à la fois
-  chain = null; full = false; drones.hold = null; hideCombo(); mark = -1; drag = -1; R.info = -1; R.parts = []; R.floats = []; R.arcs = []; R.waves = []; WX.bolt = null; crews(); drones.lock = breedLock(S, BR);
+  chain = null; full = false; drones.hold = null; hideCombo(); mark = -1; drag = -1; R.info = -1; R.parts = []; R.floats = []; R.arcs = []; R.waves = []; R.zaps = []; WX.bolt = null; crews(); drones.lock = breedLock(S, BR);
   Snd.tone(dir > 0 ? 420 : 210, .4, .05, 'triangle', dir > 0 ? 210 : 420); draw(S, drones, 0); refresh(); save(); tell(FTEXT[next], 'goal', 2600);
   if (next !== f) { const go = () => R.move ? requestAnimationFrame(go) : lift(f); go(); }
 }
@@ -39,15 +39,18 @@ async function linkCloud() {
   } catch (e) { }
 }
 function back(sec) {
-  const g = offline(S, sec); if (g < 1) return;
-  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60);
-  dialog('Bon retour', `<p>En ${h ? h + ' h ' : ''}${m} min, tes drones ont récolté <strong>${fmt(g)} lumens</strong>.</p><p>Hors ligne, ils tournent au ralenti pendant ${offlineHours(S)} h au plus.</p><div class="row"><button class="go" data-close>Reprendre</button></div>`);
+  const g = offline(S, sec), w = sec > 600 ? surprise(S) : null; if (g < 1 && !w) return;
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), v = w && w.q ? VARIANTS[w.q - 1] : null;
+  const d = dialog('Bon retour', `${v ? `<div class="mue" style="--v:${v[1]}"><canvas width="30" height="40"></canvas><p><strong>${PLANTS[w.k].name}</strong>Pendant ton absence, elle a muté : variante <b>${v[0]}</b>. Récolte-la pour x${v[2]}${w.f ? `, ${FNAME[w.f] === 'RdC' ? 'au rez-de-chaussée' : 'au 1er étage'}` : ''}.</p></div>` : w ? '<p>Une capsule t’attendait devant la porte.</p>' : ''}${g >= 1 ? `<p>En ${h ? h + ' h ' : ''}${m} min, tes drones ont récolté <strong>${fmt(g)} lumens</strong>, au ralenti pendant ${offlineHours(S)} h au plus.</p>` : ''}<div class="row"><button class="go" data-close>Reprendre</button></div>`);
+  if (v) d.querySelector('canvas').getContext('2d').drawImage(varSpr(w.k, STAGES - 1, 2, w.q).A, 0, 0);
 }
+const buzz = p => { if (S.vib && navigator.vibrate) try { navigator.vibrate(p); } catch (e) { } };
+const needy = k => has(S, 'besoin') && NEEDS[k];
 
 const sound = () => { Snd.on = S.snd; Mus.set(S.mus); if (S.mus) { Snd.wake(); if (Snd.c) Mus.start(Snd.c); } };
 
 /* ---------- Boîtes de dialogue ---------- */
-function dialog(title, html) { const d = $('dlg'); d.innerHTML = `<h2>${title}</h2>${html}`; d.querySelectorAll('[data-close]').forEach(b => b.onclick = () => d.close()); if (!d.open) d.showModal(); return d; }
+function dialog(title, html) { const d = $('dlg'); d.className = ''; d.innerHTML = `<h2>${title}</h2>${html}`; d.querySelectorAll('[data-close]').forEach(b => b.onclick = () => d.close()); if (!d.open) d.showModal(); return d; }
 // Sauvegarde par code. Sur le site : code court, gardé par le serveur. Ailleurs : code long qui contient toute la partie.
 const CODE = KEY + '-code', SITE = 'serre-zero.pages.dev', online = location.hostname === SITE || location.hostname.endsWith('.' + SITE);
 const mem = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } return null; };
@@ -55,7 +58,7 @@ const pretty = c => c.slice(0, 4) + '-' + c.slice(4), longCode = () => btoa(pack
 async function api(opt, qs = '') { const c = new AbortController(), t = setTimeout(() => c.abort(), 12000); try { const r = await fetch('/api/save' + qs, { ...opt, signal: c.signal }); return { ok: r.ok, status: r.status, ...await r.json() }; } finally { clearTimeout(t); } }
 function savePanel() {
   tuto('code');
-  const sw = [['mus', 'Musique', 'note'], ['snd', 'Effets sonores', 'son'], ['tut', 'Tutoriel', 'livre']], isOn = k => k === 'tut' ? !S.tutOff : S[k];
+  const sw = [['mus', 'Musique', 'note'], ['snd', 'Effets sonores', 'son'], ...(navigator.vibrate ? [['vib', 'Vibrations', 'eclair']] : []), ['tut', 'Tutoriel', 'livre']], isOn = k => k === 'tut' ? !S.tutOff : S[k];
   const d = dialog('Paramètres', `<div class="sw">${sw.map(([k, n, ic]) => `<button role="switch" data-sw="${k}" aria-checked="${isOn(k)}">${icon(ic)}<span>${n}</span><i></i></button>`).join('')}</div><h3>Sauvegarde</h3><p>Ta partie s’enregistre toute seule sur cet appareil. ${online ? 'Crée un code pour la mettre à l’abri et la reprendre ailleurs.' : `Ce code contient toute ta partie. Colle-le ici ou sur ${SITE} pour la reprendre.`}</p>
     ${online ? '<output id="cBig"></output><div class="row"><button class="go" id="cSave"></button><button id="cCopy">Copier le code</button></div>' : '<textarea id="cLong" readonly aria-label="Ton code de sauvegarde"></textarea><div class="row"><button class="go" id="cCopy">Copier le code</button></div>'}
     <p id="cMsg" role="status"></p>
@@ -82,7 +85,7 @@ function savePanel() {
   inp.oninput = () => { ready = null; load.textContent = 'Reprendre'; };
   inp.onkeydown = e => { if (e.key === 'Enter') load.click(); };
   load.onclick = async () => {
-    if (ready) { S = ready.s; S.t = Date.now(); crews(true); hist = []; tool = 0; stepLit = -1; sound(); if (ready.code) { mem(CODE, ready.code); mem(CODE + '-t', String(ready.t)); } save(true); refresh(); d.close(); tell('Partie reprise', 'goal'); if (ready.away) back(ready.away); return; }
+    if (ready) { S = ready.s; S.t = Date.now(); crews(true); hist = []; tool = 0; sound(); if (ready.code) { mem(CODE, ready.code); mem(CODE + '-t', String(ready.t)); } save(true); refresh(); d.close(); tell('Partie reprise', 'goal'); if (ready.away) back(ready.away); return; }
     const raw = inp.value.trim(), short = raw.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!raw) return inp.focus();
     let s = null, code = null, t = 0;
     if (short.length === 8 && raw.length < 14) {
@@ -109,10 +112,11 @@ function build() {
   [...BASE, ...HYB].forEach(k => {
     const P = PLANTS[k], b = document.createElement('button'); b.className = 'seed'; b.style.setProperty('--c', P.col); b.innerHTML = '<canvas width="30" height="33"></canvas><span></span><small></small>';
     const c = b.firstChild.getContext('2d'), s = SPR[k][STAGES - 1][2]; c.drawImage(s.A, 0, -7);
-    b.onclick = () => { if (!unlocked(S, k)) { tell(`Prochaine graine à ${fmt(P.cost * BAL.unlock)} lumens produits dans ce quartier. Tu en es à ${fmt(S.run)}`); return; } tell(pick(k) ? `${P.name} : ${P.info[0].toLowerCase() + P.info.slice(1)} · ${fmt(P.val)} lm toutes les ${clock(P.time)}${NEEDS[k] ? `, et ${onlyIf(k)}` : ''}` : `${P.name} désélectionné${FEM(k) ? 'e' : ''} : tu récoltes sans planter`, '', 2600); };
+    b.onclick = () => { if (!unlocked(S, k)) { tell(`Prochaine graine à ${fmt(P.cost * BAL.unlock)} lumens produits dans ce quartier. Tu en es à ${fmt(S.run)}`); return; } tell(pick(k) ? `${P.name} : ${P.info[0].toLowerCase() + P.info.slice(1)} · ${fmt(P.val)} lm toutes les ${clock(P.time)}${needy(k) ? `, et ${onlyIf(k)}` : ''}` : `${P.name} désélectionné${FEM(k) ? 'e' : ''} : tu récoltes sans planter`, '', 2600); };
     G.append(b); ui.seeds[k] = b;
   });
   for (const t in TOOLS) { const b = document.createElement('button'); b.className = 'tool'; b.dataset.tool = t; b.style.setProperty('--c', TOOLS[t][1]); b.innerHTML = `${icon(t)}<span>${TOOLS[t][0]}</span>`; b.onclick = () => { if (pick(t)) tell(TIP[t] + `. Retouche ${TOOLS[t][0]} pour le désélectionner`, '', 5000); else tell(`${TOOLS[t][0]} désélectionné : tu peux récolter`, '', 2200); }; $('tools').insertBefore(b, $('bPause')); }
+  $('bPlan').innerHTML = `${icon('seve')}<span>Replanter</span>`; $('bPlan').onclick = () => { const q = replant(S, tool, R.guide ? R.guide.spot : -1); tuto('replanter'); q.at.forEach(i => { const c = PLANTS[S.grid[i].k].col; wave(i, c); burst(i, c, 6); }); q.n ? Snd.buy() : Snd.no(); tell(q.n ? `${plur(q.n, 'plante')} en place${q.left ? `. Il en reste ${q.left}, la prochaine coûte ${fmt(q.need)} lumens` : ''}` : `Il te faut ${fmt(q.need)} lumens pour la prochaine plante`, q.n ? 'goal' : 'warn', 3000); save(); };
   $('bPause').onclick = () => { tuto('pause'); S.pause = !S.pause; Snd.tone(S.pause ? 500 : 330, .2, .06, 'triangle', S.pause ? 250 : 660); tell(S.pause ? 'Drones en pause : ils ne récoltent plus, même hors ligne' : 'Les drones reprennent le travail', '', 2800); save(); };
   // herbier : une fiche par hybride, avec un seul parent dévoilé tant qu'il n'est pas trouvé
   const icn = (k, w, h) => { const c = mk(w, h); c.getContext('2d').drawImage(SPR[k][STAGES - 1][2].A, (w - PW) / 2, h - OY - 2); return c; };
@@ -132,7 +136,7 @@ function build() {
   A.insertAdjacentHTML('beforeend', '<button id="ticket" hidden></button>');
   const shelf = (title, ic, note) => { const h = document.createElement('h4'); h.innerHTML = `<span>${title}</span><small>${note}</small>`; A.append(h); const b = document.createElement('button'); b.innerHTML = `${icon(ic)}<span>${title === 'Pour toujours' ? 'À vie' : title}</span><b class="dot" hidden></b>`; b.setAttribute('aria-label', title); b.setAttribute('aria-current', !ui.shelves.length); b.onclick = () => { Snd.tick(); A.scrollTo({ top: h.offsetTop - nav.offsetHeight - 4, behavior: calm ? 'auto' : 'smooth' }); }; nav.append(b); ui.shelves.push({ h, b }); return b; };
   A.addEventListener('scroll', () => { let on = 0; ui.shelves.forEach((q, i) => { if (q.h.offsetTop - nav.offsetHeight - 30 <= A.scrollTop) on = i; }); if (A.scrollTop + A.clientHeight >= A.scrollHeight - 4) on = ui.shelves.length - 1; ui.shelves.forEach((q, i) => q.b.setAttribute('aria-current', i === on)); }, { passive: true });
-  for (const [title, list, ic] of SHELVES) { shelf(title, ic, 'pour cette ville'); for (const k of list) ui.ups[k] = row(A, k, UPGRADES[k], () => { if (!buyUp(S, k)) return Snd.no(); bought(ui.ups[k], k); const big = TECH[k] && lvl(S, k) === TECH[k][0]; refresh(); save(); if (k === 'etage') { openPanel(null); lift(floorCount(S) - 1); Snd.gold(); return; } setTimeout(() => gearPop(k, big), 90); if (big) { Snd.gold(); R.pulse = .8; tell(`Mutation technologique : ${TECH[k][1]}. ${TECH[k][2][0].toUpperCase() + TECH[k][2].slice(1)}`, 'goal', 6000); } else Snd.buy(); }); }
+  for (const [title, list, ic] of SHELVES) { shelf(title, ic, 'pour cette ville'); for (const k of list) ui.ups[k] = row(A, k, UPGRADES[k], () => { if (!buyUp(S, k)) return Snd.no(); const big = techsOf(k).filter(t => t.at === lvl(S, k))[0]; bought(ui.ups[k], k, big); refresh(); save(); if (k === 'etage') { openPanel(null); lift(floorCount(S) - 1); Snd.gold(); return; } setTimeout(() => gearPop(big ? big.k : k, !!big), 90); if (big) { Snd.gold(); R.pulse = .8; tell(`Mutation technologique : ${big.name}. ${big.info[0].toUpperCase() + big.info.slice(1)}`, 'goal', 6000); } else Snd.buy(); }); }
   shelf('Pour toujours', 'seve', 'payé en graines mutantes'); const L = document.createElement('div'); L.id = 'labo'; A.append(L); L.innerHTML = '<div class="surge"><p id="sTxt"></p><button class="big" id="sGo"></button><button id="sFilm" hidden>Revoir la ville illuminée</button></div><p class="mut" id="mTxt"></p>';
   $('sGo').onclick = $('ticket').onclick = askSurge; $('sFilm').onclick = () => cityFilm();
   $('fSkip').onclick = e => { e.stopPropagation(); Film.skip(); }; $('fGo').onclick = () => { Film.stop(); depart(); }; $('fStay').onclick = () => { Film.stop(); tell('Tu restes ici. Le billet de train t’attend en haut de l’Atelier', 'goal', 5000); };
@@ -143,10 +147,10 @@ function build() {
   document.querySelectorAll('.menu').forEach(b => b.onclick = () => openPanel(panel === b.dataset.tab ? null : b.dataset.tab));
   document.querySelectorAll('nav [data-tab]').forEach(b => b.onclick = () => openPanel(panel === b.dataset.tab ? null : b.dataset.tab));
   // toucher à côté du panneau le referme ; sur la serre, ce premier appui ne fait que ça
-  document.addEventListener('pointerdown', e => { if (!panel || e.target.closest('#panel, .menu, #lum, #aim, #floors, #tuto, dialog, #born, #film')) return; if (e.target.id === 'view') { e.stopPropagation(); e.preventDefault(); } openPanel(null); }, true);
+  document.addEventListener('pointerdown', e => { if (!panel || e.target.closest('#panel, .menu, #lum, #now, #floors, dialog, #born, #film')) return; if (e.target.id === 'view') { e.stopPropagation(); e.preventDefault(); } openPanel(null); }, true);
   $('sea').onclick = () => { const q = SEASONS[S.sea.i]; tell(`${q[0]}, encore ${Math.ceil(S.sea.t)} s. Les plantes de saison poussent plus vite et valent plus`, 'goal', 4000); };
   $('client').onclick = () => S.cli && tell(`Bouquet demandé : ${bouquet(S.cli)}, dans un même circuit`, 'goal', 5000);
-  $('tOk').onclick = () => { const { now } = tutoStep(S); if (now) tuto(now.id); goals(); }; $('tX').onclick = () => { S.tutOff = !S.tutOff; tutKey = ''; Snd.tick(); goals(); save(); };
+  $('tOk').onclick = () => { if (nowG && nowG.f) nowG.f(); goals(); }; $('tX').onclick = () => { more = !more; Snd.tick(); goals(); };
   $('bClose').innerHTML = icon('arrache'); $('bClose').onclick = () => openPanel(null);
   if (document.fullscreenEnabled) { const f = $('bFull'); f.hidden = false; f.innerHTML = icon('plein'); f.onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (matchMedia('(pointer:coarse)').matches && screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } } catch (e) { } }; }
   addEventListener('pointerdown', () => { Snd.wake(); if (S.mus && Snd.c) Mus.start(Snd.c); }, true);
@@ -154,10 +158,10 @@ function build() {
   $('bSet').onclick = savePanel; $('bSet').innerHTML = icon('reglage'); $('bGift').innerHTML = icon('cadeau') + '<b hidden></b>'; $('bGift').onclick = gifts;
 }
 // Achat : la ligne s'illumine, l'icône saute, le nouveau niveau claque et des étincelles partent vers le prix.
-const GAIN = { engrais: '+12 % récoltes', nutri: '+7 % pousse', reflet: '+10 % lumière', prisme: '+2 pts mélange', main: '+0,5 s', bobine: '+1 plante', luciole: 'plus de lucioles', rotor: '+15 % vitesse', combo: '+1 plante', batterie: '+2 h', drone: '+1 drone', terrasse: 'serre agrandie', etage: 'nouvel étage', seve: '+25 % récoltes', racine: '+12 % pousse', halo: '+12 % lumière', mutation: '+1 % chance', memoire: '+1 drone', eclair: 'départ x5' };
-function bought(b, k) {
-  const n = lvl(S, k) || lab(S, k), t = TECH[k], big = !!t && lvl(S, k) === t[0]; b.classList.remove('achat', 'mute'); void b.offsetWidth; b.classList.add('achat'); if (big) b.classList.add('mute');
-  const f = document.createElement('span'); f.className = 'plus'; f.textContent = big ? t[1] : GAIN[k] || `niveau ${n}`; b.append(f); setTimeout(() => f.remove(), 1100);
+const GAIN = { engrais: '+12 % récoltes', nutri: '+7 % pousse', bobine: '+1 plante', rotor: '+15 % vitesse, +1 plante',  drone: '+1 drone', terrasse: 'serre agrandie', etage: 'nouvel étage', seve: '+25 % récoltes', racine: '+12 % pousse', halo: '+12 % lumière', mutation: '+1 % chance', memoire: '+1 drone', eclair: 'départ x5' };
+function bought(b, k, big) {
+  const n = lvl(S, k) || lab(S, k); b.classList.remove('achat', 'mute'); void b.offsetWidth; b.classList.add('achat'); if (big) b.classList.add('mute');
+  const f = document.createElement('span'); f.className = 'plus'; f.textContent = big ? big.name : GAIN[k] || `niveau ${n}`; b.append(f); setTimeout(() => f.remove(), 1100);
   const w = $('lm'); w.classList.remove('paye'); void w.offsetWidth; w.classList.add('paye'); if (calm) return;
   for (let i = 0; i < (big ? 26 : 12); i++) { const p = document.createElement('u'), a = Math.random() * 6.28, d = 18 + Math.random() * (big ? 70 : 38); p.style.background = i % 3 ? 'var(--ye)' : '#ffffff'; b.append(p); p.animate([{ transform: 'translate(0,0)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d * .7 + 14}px)`, opacity: 0 }], { duration: 420 + Math.random() * 380, easing: 'steps(9)' }).onfinish = () => p.remove(); }
 }
@@ -173,7 +177,7 @@ function openPanel(k) {
 // Rend vrai si l'élément vient d'être sélectionné.
 function pick(t) { tool = tool === t ? null : t; mark = -1; Snd.tick(); refresh(true); return tool !== null; }
 // Petits crans sous le nom : jusqu'à la mutation, puis jusqu'au maximum.
-function pips(b, n, k) { const t = TECH[k], max = (UPGRADES[k] || LAB[k]).max, to = t && n < t[0] ? t[0] : max || 0, el = b.querySelector('.pips'), key = n + '/' + to; if (el.dataset.k === key) return; el.dataset.k = key; el.innerHTML = to && to <= 15 ? Array.from({ length: to }, (_, i) => `<b class="${i < n ? 'on' : ''}${t && i === t[0] - 1 ? ' star' : ''}"></b>`).join('') : ''; }
+function pips(b, n, k) { const t = UPGRADES[k] && techsOf(k).find(q => q.at > n), max = (UPGRADES[k] || LAB[k]).max, to = t ? t.at : max || 0, el = b.querySelector('.pips'), key = n + '/' + to; if (el.dataset.k === key) return; el.dataset.k = key; el.innerHTML = to && to <= 15 ? Array.from({ length: to }, (_, i) => `<b class="${i < n ? 'on' : ''}${t && i === t.at - 1 ? ' star' : ''}"></b>`).join('') : ''; }
 const set = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 // Amène à l'écran la graine choisie, ou la plus chère que l'on peut s'offrir : la liste devient longue.
 function toSeed() {
@@ -183,16 +187,17 @@ function toSeed() {
 // Une graine découverte est un événement : grand écran, et les croisements qu'elle ouvre.
 function seedFound(k, Q) {
   const ways = HYB.filter(h => PLANTS[h].from.includes(k) && !S.found.includes(h)).map(h => PLANTS[h].from.find(p => p !== k)).filter(p => unlocked(S, p)).map(p => PLANTS[p].name);
-  Reveal.show(k, { kind: 'graine', top: `Nouvelle graine, ${S.seen} sur ${BASE.length}`, name: Q.name, info: Q.info + `. Pousse en ${clock(Q.time)}${NEEDS[k] ? ' et ' + onlyIf(k) : ''}`, count: ways.length ? `À essayer à côté : ${ways.join(', ')}` : `${fmt(Q.cost)} lumens pour en planter une` });
+  Reveal.show(k, { kind: 'graine', top: `Nouvelle graine, ${S.seen} sur ${BASE.length}`, name: Q.name, info: Q.info + `. Pousse en ${clock(Q.time)}${needy(k) ? ' et ' + onlyIf(k) : ''}`, count: ways.length ? `À essayer à côté : ${ways.join(', ')}` : `${fmt(Q.cost)} lumens pour en planter une` });
 }
 function refresh() {
   set($('lm'), fmt(S.lm));
   const r = hist.length > 1 ? (S.all - hist[0][1]) / Math.max(1, (performance.now() - hist[0][0]) / 1000) : 0;
   set($('rate'), r > .05 ? '+' + fmt(r) + '/s' : '');
   const L = lit(S); set($('dist'), DISTRICTS[S.district % DISTRICTS.length].name + (S.district >= DISTRICTS.length ? ' ' + (1 + S.district / DISTRICTS.length | 0) : '')); set($('pct'), Math.floor(L * 100) + ' %'); $('bar').style.width = L * 100 + '%';
-  { const nx = DISTRICTS[(S.district + 1) % DISTRICTS.length].name, B = $('lum'), z = Math.floor(L * 10 + 1e-6); if ($('next').dataset.k !== nx) { $('next').dataset.k = nx; $('next').innerHTML = icon('train') + `<span>${nx}</span>`; } B.classList.toggle('plein', L >= 1);
-    // chaque dizaine rallumée se fête
-    if (ui.dz && ui.dz[0] === S.district && z > ui.dz[1]) { B.classList.remove('cran'); void B.offsetWidth; B.classList.add('cran'); R.pulse = Math.max(R.pulse, .7); if (z < 10 && !(warn && warn.t > performance.now())) tell(`${DISTRICTS[S.district % DISTRICTS.length].name} : ${z * 10} % de la ville rallumée`, 'goal', 2600); } ui.dz = [S.district, z]; }
+  { const nx = DISTRICTS[(S.district + 1) % DISTRICTS.length].name, B = $('lum'); if ($('next').dataset.k !== nx) { $('next').dataset.k = nx; $('next').innerHTML = icon('train') + `<span>${nx}</span>`; } B.classList.toggle('plein', L >= 1); $('gift').hidden = S.pal >= STEPS; $('gift').style.left = Math.min(STEPS, S.pal + 1) / STEPS * 100 + '%'; }
+  { const hot = S.frenzy > 0, F = $('fev'); $('app').classList.toggle('fievre', hot); F.hidden = !hot && S.best < 3 && !S.fevN; F.classList.toggle('on', hot); F.querySelector('b').style.width = (hot ? Math.min(1, S.frenzy / BAL.feverT) : S.fev) * 100 + '%'; set(F.firstChild, hot ? `Fièvre x3 · ${Math.ceil(S.frenzy)} s` : 'Fièvre'); }
+  { // les boutons apparaissent quand ils servent
+    const old = S.district > 0, h = holes(S, tool, R.guide ? R.guide.spot : -1).length; $('sea').hidden = !has(S, 'saison'); $('nCar').hidden = !old && !S.pats.length && S.tal < 0; document.querySelector('.menu[data-tab=herbier]').hidden = !old && S.seen < 3 && !S.found.length; document.querySelector('[data-tool=arrache]').hidden = !old && S.seen < 4; document.querySelector('[data-tool=croix]').hidden = !old && !S.found.length; $('bGift').hidden = !old && !S.caps && S.harv < 40; $('bPlan').hidden = !(S.harv > 10 && h > 1); }
   ui.seeds.forEach((b, k) => {
     const lock = !unlocked(S, k), c = seedCost(S, k); b.classList.toggle('lock', lock); b.classList.toggle('poor', c > S.lm); b.setAttribute('aria-pressed', tool === k); b.classList.toggle('sais', !lock && mood(S, k) > 0 && seasonOf(k) >= 0); b.style.setProperty('--s', SEASONS[S.sea.i][1]);
     const nx = BASE.indexOf(k) - S.seen; b.hidden = (lock && nx !== 0) || isBase(k) !== !seedTab; if (nx === 0 && isBase(k)) b.style.setProperty('--p', Math.min(100, S.run / PLANTS[k].cost / BAL.unlock * 100) + '%');
@@ -203,9 +208,9 @@ function refresh() {
   document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', tool === b.dataset.tool));
   if (ui.seen !== undefined && S.seen > ui.seen) { seedTab = 0; const b = ui.seeds[BASE[S.seen - 1]]; b.hidden = false; $('strip').scrollTo({ left: b.offsetLeft - $('strip').clientWidth + b.offsetWidth + 8, top: b.offsetTop - $('strip').clientHeight + b.offsetHeight + 8, behavior: calm ? 'auto' : 'smooth' }); b.classList.add('neuf'); setTimeout(() => b.classList.remove('neuf'), 4000); const Q = PLANTS[BASE[S.seen - 1]]; seedFound(BASE[S.seen - 1], Q); } ui.seen = S.seen;
   let any = false, anyL = false;
-  for (const k in ui.ups) { const b = ui.ups[k], c = upCost(S, k), n = lvl(S, k); b.disabled = c > S.lm; any = any || c <= S.lm; set(b.querySelector('i'), 'niv. ' + n); set(b.querySelector('em'), c === Infinity ? 'Max' : fmt(c)); pips(b, n, k); const t = TECH[k]; if (t) { set(b.querySelector('small'), UPGRADES[k].info + (n >= t[0] ? ` · ${t[1]} : ${t[2]}` : ` · mutation au niv. ${t[0]}`)); b.classList.toggle('tech', n >= t[0]); } }
+  for (const k in ui.ups) { const b = ui.ups[k], c = upCost(S, k), n = lvl(S, k); b.disabled = c > S.lm; any = any || c <= S.lm; set(b.querySelector('i'), 'niv. ' + n); set(b.querySelector('em'), c === Infinity ? 'Max' : fmt(c)); pips(b, n, k); const T = techsOf(k), t = T.find(q => q.at > n); if (T.length) { set(b.querySelector('small'), UPGRADES[k].info + (t ? ` · niv. ${t.at} : ${t.info}` : '')); b.classList.toggle('tech', T.some(q => q.at <= n)); } }
   for (const k in ui.labs) { const b = ui.labs[k], c = labCost(S, k), n = lab(S, k); b.disabled = c > S.mut; anyL = anyL || c <= S.mut; set(b.querySelector('i'), 'niv. ' + n); set(b.querySelector('em'), c === Infinity ? 'Max' : c + (c > 1 ? ' graines' : ' graine')); pips(b, n, k); }
-  { const can = l => l.some(b => !b.disabled); SHELVES.forEach(([, l], i) => { ui.shelves[i].b.querySelector('.dot').hidden = !can(l.map(k => ui.ups[k])); }); ui.shelves[4].b.querySelector('.dot').hidden = !(anyL || mutGain(S)); }
+  { const can = l => l.some(b => !b.disabled); SHELVES.forEach(([, l], i) => { ui.shelves[i].b.querySelector('.dot').hidden = !can(l.map(k => ui.ups[k])); }); ui.shelves[ui.shelves.length - 1].b.querySelector('.dot').hidden = !(anyL || mutGain(S)); }
   const g = mutGain(S), dots = (k, on) => document.querySelectorAll(`[data-tab=${k}] .dot`).forEach(d => { d.hidden = !on; }); dots('atelier', any || anyL || g); $('ticket').hidden = !g; set($('ticket'), g ? `Ville rallumée : prendre le train, +${g} graine${g > 1 ? 's' : ''} mutante${g > 1 ? 's' : ''}` : '');
   $('sFilm').hidden = lit(S) < 1; $('sGo').disabled = !g; set($('sGo'), g ? `Prendre le train : +${g} graine${g > 1 ? 's' : ''}` : `Ville rallumée à ${Math.floor(L * 100)} %`);
   set($('sTxt'), g ? 'Le quartier est rallumé. Prends le train de nuit et recommence plus loin, plus fort.' : `Produis ${fmt(goalOf(S))} lumens dans ce quartier pour rejoindre la ville suivante et gagner des graines mutantes. Tu en es à ${fmt(S.run)}.`);
@@ -241,8 +246,8 @@ function drawAim() {
   if (ck === cardKey) return; cardKey = ck;
   $('hCard').style.setProperty('--c', P.col); const ml = mastery(S, card), xp = S.xp[card] || 0, nx = ml < 3 ? mastNeed(card, ml) : 0, vr = S.vars[card] || [0, 0, 0], step = MILES.find(([n]) => S.found.length < n);
   $('hCard').innerHTML = `<p class="co">Bonus de collection\u00a0: <b>+${Math.round((collBonus(S) - 1) * 100)} %</b>${step ? `, grand palier à ${step[0]} espèces` : ''}</p><h3>${ok ? P.name : base ? 'Graine à débloquer' : 'Espèce à créer'}</h3><p class="pw">${P.info}</p>`
-    + (seasonOf(card) >= 0 ? `<p>Saison : <span style="color:${SEASONS[seasonOf(card)][1]}">${SEASONS[seasonOf(card)][0].toLowerCase()}</span></p>` : '<p>Pousse toute l’année</p>')
-    + (ok || base ? `<p>Temps de pousse\u00a0: <b>${clock(P.time)}</b></p>` : '') + (NEEDS[card] ? `<p class="nd">${FEM(card) ? 'Elle' : 'Il'} ${onlyIf(card)}</p>` : '')
+    + (!has(S, 'saison') ? '' : seasonOf(card) >= 0 ? `<p>Saison : <span style="color:${SEASONS[seasonOf(card)][1]}">${SEASONS[seasonOf(card)][0].toLowerCase()}</span></p>` : '<p>Pousse toute l’année</p>')
+    + (ok || base ? `<p>Temps de pousse\u00a0: <b>${clock(P.time)}</b></p>` : '') + (needy(card) ? `<p class="nd">${FEM(card) ? 'Elle' : 'Il'} ${onlyIf(card)}</p>` : '')
     + (ok ? `<p>${ml ? `Maîtrise ${MASTERY[ml - 1][0].toLowerCase()}\u00a0: gains x${String(MASTERY[ml - 1][2]).replace('.', ',')}. ` : ''}${ml < 3 ? `${MASTERY[ml][0]} à ${nx} récoltes (${xp})` : `${xp} récoltes`}</p><i class="mb"><b style="width:${ml < 3 ? xp / nx * 100 : 100}%;background:${MASTERY[Math.min(2, ml)][1]}"></b></i><div class="va">${VARIANTS.map((v, i) => `<span class="${vr[i] ? 'ok' : ''}" style="--v:${v[1]}">${v[0][0].toUpperCase() + v[0].slice(1)}${vr[i] ? ' ' + vr[i] : ''}</span>`).join('')}</div>` : '')
     + (base ? '' : `<div class="st">${stepsHtml(ct)}</div><p class="ti">${ok ? `Pour en refaire naître une\u00a0: ${P.pol} pollens avec Croiser.` : `Naît en ${BREED} s quand tout est coché, ou tout de suite contre ${P.pol} pollens avec Croiser.`}</p>`);
   if (!ok && !base) { const b = document.createElement('button'); b.className = 'fol'; const on = S.aim === card; b.textContent = on ? 'Ne plus suivre' : 'Suivre cette espèce'; b.setAttribute('aria-pressed', on); b.onclick = () => { S.aim = on ? -1 : card; tuto('herbier'); Snd.tick(); save(); tell(on ? 'Tu ne suis plus cette espèce' : `Espèce suivie : ${P.from.map(p => unlocked(S, p) ? PLANTS[p].name : '?').join(' + ')}`, 'goal', 2600); }; $('hCard').append(b); }
@@ -255,7 +260,7 @@ const today = () => { const d = new Date(); return [d.getFullYear(), String(d.ge
 const PRIZE = {
   deco: p => ({ name: DECOS[p.k], info: 'Nouvelle décoration, posée sur le rebord de ta serre', deco: p.k, col: '#ff8fd0' }), pollen: p => ({ name: `${p.n} pollens`, info: 'De quoi forcer un croisement', icon: 'pollen', col: '#ffd23f' }),
   lumens: p => ({ name: `${fmt(p.n)} lumens`, info: 'Le courant repart', icon: 'eclair', col: '#3df5ff' }), graine: () => ({ name: 'Trois graines rares', info: 'Tes trois prochaines récoltes repousseront en variante', icon: 'mutation', col: '#ffd84a' }),
-  frenesie: () => ({ name: 'Frénésie', info: 'Tout pousse trois fois plus vite pendant 40 s', icon: 'luciole', col: '#ffb340' }), mutante: () => ({ name: 'Graine mutante', info: 'À dépenser dans l’Atelier, rayon « Pour toujours »', icon: 'seve', col: '#ff4fa8' }),
+  frenesie: () => ({ name: 'Fièvre', info: 'Tout pousse trois fois plus vite pendant 40 s', icon: 'luciole', col: '#ffb340' }), mutante: () => ({ name: 'Graine mutante', info: 'À dépenser dans l’Atelier, rayon « Pour toujours »', icon: 'seve', col: '#ff4fa8' }),
 };
 function gifts() {
   const D = S.day, g = dayPrize(S);
@@ -298,25 +303,48 @@ function drawOrder() {
   $('ordT').style.width = 100 * o.end / o.max + '%'; $('ordT').className = o.end < 30 ? 'hurry' : '';
 }
 function tell(s, c = '', ms = 3200) { warn = { s, c, t: performance.now() + ms }; refresh(); }
-// Tous les 10 %, le quartier reprend du courant d'un coup.
-let stepLit = -1;
+const GIFT = { pollen: s => `+${6 + 2 * s.district} pollens`, capsule: () => 'une capsule', fievre: 'fièvre offerte', graine: () => 'ta prochaine récolte repoussera en variante rare', grand: () => 'deux capsules et 10 pollens' };
+function feverOn(t = 'Fièvre') { Snd.fever(); buzz([30, 40, 30, 40, 90]); R.flash = Math.max(R.flash, calm ? 0 : .3); R.pulse = 1; for (let i = 0; i < N * N; i++) if (S.grid[i]) burst(i, i % 2 ? '#ff8a3a' : '#ffd23f', 4); tell(`${t}. Tout pousse trois fois plus vite pendant ${Math.round(S.frenzy)} s`, 'goal', 3000); }
 function district() {
   if (lit(S) >= 1 && S.film !== S.district && !panel && !Reveal.on && !chain && !$('dlg').open && !document.hidden) { if (++filmWait > 7) { filmWait = 0; return cityFilm(); } } else filmWait = 0;
-  const n = Math.floor(lit(S) * 10 + 1e-9); if (stepLit < 0 || n < stepLit) stepLit = n;
-  if (n > stepLit) { stepLit = n; R.pulse = 1; Snd.gold(); if (!warn || performance.now() > warn.t) tell(n === 10 ? 'Tout le quartier est rallumé' : `Le courant revient : ${n * 10} % du quartier éclairé`, 'goal', 2600); }
+const g = !Film.on && stepGift(S); if (!g) return; // un cadeau tous les 5 %
+  const B = $('lum'); B.classList.remove('cran'); void B.offsetWidth; B.classList.add('cran'); R.pulse = Math.max(R.pulse, g.n % 2 ? .6 : 1); buzz(25); save();
+  if (g.type === 'fievre') feverOn(`${g.n * 5} % rallumés : ${GIFT.fievre}`); else { Snd.gold(); tell(`${g.n === STEPS ? 'Toute la ville est rallumée' : `${g.n * 5} % rallumés`} : ${GIFT[g.type](S)}`, 'goal', 3000); }
 }
 // Tutoriel : une carte à la fois. tuto(id) valide une étape faite d'un geste.
 let tutKey = '', tutQuiet = true;
 function tuto(id) { if (S.tut.includes(id)) return; S.tut.push(id); const e = TUTO.find(q => q.id === id); if (!e.lu) tutoWin(e); tutKey = ''; save(); }
 function tutoWin(e) { const r = e.r > 100 ? Math.round(ladderAt(e.r) * .3) : e.r || 0; S.lm += r; const n = S.tut.length; Snd.gold(); tell(`${e.t} : ${n === TUTO.length ? 'c’était la dernière étape, tu connais tout le jeu' : 'réussi'}${r ? `. +${fmt(r)} lumens` : ''}`, 'goal', 2200); }
-function goals() {
-  const { now, won } = tutoStep(S); if (won.length) { tutKey = ''; if (tutQuiet) save(); else won.forEach(tutoWin); } tutQuiet = false; // au chargement, ce qui est déjà acquis est coché en silence
-  const el = $('tuto'), busy = warn && performance.now() < warn.t, show = !!now && !busy; el.hidden = !show; $('msg').hidden = !busy;
-  const key = now ? now.id + S.tutOff + S.tut.length : ''; if (key !== tutKey) {
-    tutKey = key; if (now) { $('tT').textContent = now.t; $('tN').textContent = `${S.tut.length + 1}/${TUTO.length}`; $('tD').textContent = now.d; $('tOk').hidden = !now.lu; el.classList.toggle('plie', S.tutOff); }
-    if (now && !S.tutOff && !calm) { el.classList.remove('neuve'); void el.offsetWidth; el.classList.add('neuve'); }
+// Carte unique : une seule chose à faire, la plus utile maintenant. Le reste se déplie avec la flèche.
+let more = false;
+const names = l => { const n = {}; l.forEach(q => { n[q.k] = (n[q.k] || 0) + 1; }); return Object.entries(n).map(([k, c]) => `${c > 1 ? c + ' ' : ''}${PLANTS[k].name}`).join(' et '); };
+function nowGoal(now) {
+  const T = !S.tutOff && now, step = e => ({ id: 't-' + e.id, lab: `Tutoriel ${S.tut.length + 1}/${TUTO.length}`, t: e.t, d: e.d, el: e.el, b: e.lu ? 'Compris' : e.id === 'capsule' ? 'Ouvrir' : e.id === 'atelier' ? 'Ouvrir l’Atelier' : '', f: () => e.id === 'capsule' ? gifts() : e.id === 'atelier' ? openPanel('atelier') : tuto(e.id) });
+  if (T && T.vite && !stepOld[T.id]) return step(T);
+  const n = mutGain(S); if (n && S.film === S.district) return { id: 'train', lab: 'Ville rallumée', t: 'Prends le train', d: `Pars pour ${Film.where(S.district + 1)} : +${plur(n, 'graine')} mutante${n > 1 ? 's' : ''}`, b: 'Partir', f: askSurge, p: 1 };
+  if (S.cli) return { id: 'client', lab: 'Client', t: bouquet(S.cli), d: S.fl === 2 ? 'Relie ces fleurs dans un même circuit' : 'Il attend au rez-de-chaussée', b: S.fl === 2 ? '' : 'Descendre', f: () => lift(2), p: S.cli.t / S.cli.max };
+  if (T && !T.long && !stepOld[T.id]) return step(T);
+  let live = null; for (const q in BR) if (!live || BR[q] > live[1]) live = [q, BR[q]];
+  if (live) { const [i, j] = live[0].split('-').map(Number), k = S.grid[i] && S.grid[j] ? pairKind(S, i, j) : -1; return { id: 'nait', lab: 'Naissance', t: k >= 0 && S.found.includes(k) ? PLANTS[k].name : 'Espèce inconnue', d: 'Elle arrive : ne récolte pas ses parents', p: live[1] / BREED }; }
+  const o = S.ord; if (o && o.type !== 'espece') return { id: 'quete', lab: `Quête · ${clock(Math.ceil(o.end))}`, t: { recolte: 'Commande', circuit: 'Longs circuits', glitch: 'Nettoyage' }[o.type], d: HOW[o.type](o), p: o.need.reduce((a, q) => a + q.d / q.n, 0) / o.need.length };
+  const k = aimOf(S), pin = k >= 0 && (S.aim === k || o); if (k >= 0 && PLANTS[k].from.every(p => unlocked(S, p)) && (pin || soon(S, k))) {
+    const g = guide(S, k), lab = S.aim === k ? 'Espèce suivie' : o ? `Quête · ${clock(Math.ceil(o.end))}` : 'Nouvelle espèce';
+    if (g && (g.cells.length || g.clear >= 0)) { const c = guideCost(S, g), out = g.cells.filter(q => S.grid[q.i]).length + (g.clear >= 0); if (pin || c <= S.lm * 8 + 50) return { id: 'pose' + k, lab, guide: g, t: c <= S.lm ? 'Un croisement possible' : 'Prépare un croisement', d: `${g.cells.length ? `Pose ${names(g.cells)} sur les cuves vertes` : 'Libère la cuve rouge'}${c > S.lm ? `. Il te faut ${fmt(c)} lumens` : ''}`, b: c <= S.lm ? `Placer${c ? ' · ' + fmt(c) : ''}${out ? `, en retire ${out}` : ''}` : '', f: () => { const q = followGuide(S, g); q ? Snd.plant() : Snd.tick(); g.cells.forEach(({ i }) => { if (S.grid[i]) { wave(i, PLANTS[S.grid[i].k].col); burst(i, PLANTS[S.grid[i].k].col, 8); } }); save(); goals(); }, p: Math.min(1, c ? S.lm / c : 1) }; }
+    else { const t = track(S, k, BR), w = t.steps.find(q => !q.ok); if (w) return { id: 'cond' + k, lab, t: PLANTS[k].from.map(p => PLANTS[p].name.split(/[- ]/)[0]).join(' + '), d: g && g.ok && /^Lumière|mûres$/.test(w.t) ? 'Tout est en place : laisse-les pousser' : `Il manque : ${w.t[0].toLowerCase() + w.t.slice(1)}`, p: t.done / t.steps.length }; }
   }
-  const t = show && !S.tutOff && now.el ? document.querySelector(now.el) : null; for (const q of document.querySelectorAll('.look')) if (q !== t) q.classList.remove('look'); if (t) t.classList.add('look');
+  if (T) return step(T);
+  if (S.seen < BASE.length) { const c = PLANTS[BASE[S.seen]].cost * BAL.unlock; return { id: 'graine', lab: 'Prochaine graine', t: `Encore ${fmt(Math.max(1, c - S.run))} lumens`, d: 'Récolte en circuits pour aller plus vite', p: Math.min(1, S.run / c) }; }
+  return { id: 'ville', lab: 'La ville', t: `Prochain cadeau à ${Math.min(100, (S.pal + 1) * 5)} %`, d: 'Chaque récolte rallume des immeubles', p: lit(S) * STEPS % 1 };
+}
+let nowG = null;
+const stepAge = {}, stepOld = {};
+function goals() {
+  const { now, won } = tutoStep(S, stepOld); if (now && nowG && nowG.id === 't-' + now.id && !document.hidden && (stepAge[now.id] = (stepAge[now.id] || 0) + 1) > 300) stepOld[now.id] = 1; if (won.length) { if (tutQuiet) save(); else won.forEach(tutoWin); } tutQuiet = false; // au chargement, ce qui est déjà acquis est coché en silence
+  const g = nowG = nowGoal(now), el = $('tuto'), busy = warn && performance.now() < warn.t; $('msg').hidden = !busy; R.guide = g.guide || null;
+  const key = g.id + S.tutOff + S.tut.length; if (key !== tutKey) { tutKey = key; if (!calm) { el.classList.remove('neuve'); void el.offsetWidth; el.classList.add('neuve'); } }
+  set($('tN'), g.lab); set($('tT'), g.t); set($('tD'), g.d); set($('tOk'), g.b || ''); $('tOk').hidden = !g.b; el.querySelector('i').hidden = g.p === undefined; $('tP').style.width = (g.p || 0) * 100 + '%';
+  $('more').hidden = !more; $('tX').setAttribute('aria-expanded', more);
+  const t = g.el ? document.querySelector(g.el) : null; for (const q of document.querySelectorAll('.look')) if (q !== t) q.classList.remove('look'); if (t) t.classList.add('look');
 }
 
 /* ---------- Surcharge ---------- */
@@ -328,7 +356,7 @@ function askSurge() {
 // Le voyage en train : la partie passe au quartier suivant pendant la traversée du tunnel.
 function depart() {
   if (!mutGain(S)) return; openPanel(null);
-  Film.travel({ district: S.district, plants: myPlants(), mid() { surge(S); crews(true); tool = 0; hist = []; stepLit = 0; save(true); }, done() { R.dark = 1; refresh(); openPanel('atelier'); ui.shelves[4].b.click(); tell(`Nouveau quartier : ${DISTRICTS[S.district % DISTRICTS.length].name}. Dépense tes graines mutantes au rayon « Pour toujours »`, 'goal', 6000); chooseTalent(); } });
+  Film.travel({ district: S.district, plants: myPlants(), mid() { surge(S); crews(true); tool = 0; hist = []; save(true); }, done() { R.dark = 1; refresh(); openPanel('atelier'); ui.shelves[ui.shelves.length - 1].b.click(); tell(`Nouveau quartier : ${DISTRICTS[S.district % DISTRICTS.length].name}. Dépense tes graines mutantes au rayon « Pour toujours »`, 'goal', 6000); chooseTalent(); } });
 }
 const myPlants = () => { const n = {}; for (const g of S.floors) for (const p of g) if (p) n[p.k] = 1; return Object.keys(n).map(Number).sort((a, b) => PLANTS[b].cost - PLANTS[a].cost).slice(0, 11); };
 // Quartier entièrement rallumé : le film se lance une fois, dès que le joueur a les mains libres.
@@ -361,6 +389,7 @@ function touch(i, first) {
   if (tool === 'croix') { if (first) crossTap(i); return; }
   if (tool === 'arrache') { if (p) { const b = pull(S, i); tuto('arracher'); floatText(i, '+' + fmt(b).replace(' ', ''), '#ff9fce'); burst(i, '#ff7a9a', 8); Snd.tone(300, .15, .06, 'triangle', 120); } return; }
   if (!p) {
+    const gh = R.guide && R.guide.cells.find(q => q.i === i); if (gh && (tool === null || tool === gh.k) && plant(S, i, gh.k)) { Snd.plant(); wave(i, PLANTS[gh.k].col); burst(i, PLANTS[gh.k].col, 8); return goals(); }
     if (typeof tool !== 'number') { if (first) tell('Choisis une graine pour planter ici', '', 1800); return; }
     if (plant(S, i, tool)) { Snd.plant(); wave(i, PLANTS[tool].col); burst(i, PLANTS[tool].col, 5); }
     else if (first) { tell(`Il manque ${fmt(Math.ceil(seedCost(S, tool) - S.lm))} lumens pour ${PLANTS[tool].name}`, 'warn', 1800); Snd.no(); }
@@ -380,7 +409,7 @@ function linkChain(i) {
   if (n > 1 && i === chain[n - 2]) { chain.pop(); full = false; Snd.link(chain.length - 1); return showChain(); }
   if (chain.includes(i) || !linkable(S, chain[n - 1], i) || !pickable(S, i)) return;
   if (n >= chainMax(S)) { if (!full) { full = true; Snd.no(); showChain(); } return; }
-  chain.push(i); Snd.link(n); wave(i, PLANTS[S.grid[i].k].col); showChain(); floatText(i, mulText(chainMult(S, chain)), '#ffffff');
+  chain.push(i); Snd.link(n); buzz(Math.min(30, 6 + n * 2)); wave(i, PLANTS[S.grid[i].k].col); showChain(); floatText(i, mulText(chainMult(S, chain)), '#ffffff');
 }
 const mulText = m => 'x' + m.toFixed(2).replace(/0$/, '').replace('.', ',');
 // Compteur de combo : multiplicateur, longueur et gain annoncé, mis à jour à chaque plante reliée.
@@ -400,9 +429,16 @@ function fireChain() {
   const cut = c.findIndex((i, n) => n && !linkable(S, c[n - 1], i)), list = cut > 0 ? c.slice(0, cut) : c, q = harvestChain(S, list);
   q.res.forEach(({ i, r }, n) => { const p = S.grid[i], k = p.k; if (n >= list.length) arc(list[list.length - 1], i); setTimeout(() => { if (S.grid[i] === p) { popHarvest(i, k, r, false); Snd.link(n); } }, n * 55); });
   if (q.client) { Snd.gold(); burst(list[list.length - 1], '#ff8fd0', 40); setTimeout(() => tell(`Bouquet livré : +${fmt(q.client.lm)} lumens et ${q.client.pol} pollens${q.client.caps ? ', et une capsule du cinquième client' : ''}`, 'goal', 4500), 60); }
+  if (list.length > 4) { cityZap(list[list.length - 1], list.length); Snd.strike(list.length); buzz([18, 30, 18 + list.length * 5]); }
+  if (q.fever) setTimeout(feverOn, 420);
   if (list.length > 1) combo(q.m, q.pol ? `+${q.pol} pollen${q.pol > 1 ? 's' : ''}` : `${list.length} plantes`, '+' + fmt(q.total), true);
   else if (q.pol) tell(`+${q.pol} pollen`, 'goal', 1500);
   goals();
+}
+// À partir de cinq plantes, le courant du circuit saute jusqu'aux immeubles voisins.
+function cityZap(i, n) {
+  const [x0, y0] = cellXY(i), l = City.near.filter(b => b.sx !== undefined && b.x + b.w > 4 && b.x < R.W - 4); R.pulse = Math.max(R.pulse, Math.min(1, n * .09)); if (calm) return;
+  for (let q = 0; q < Math.min(6, n - 3); q++) { const b = l[Math.random() * l.length | 0], top = b ? Math.max(12, b.sy + UP) : R.hz * .6; R.zaps.push({ x0, y0: y0 - 10, x: Math.round(b ? Math.max(8, Math.min(R.W - 10, b.sx + PAD + 6 + Math.random() * Math.max(1, b.w - 12))) : Math.random() < .5 ? 14 + Math.random() * 40 : R.W - 14 - Math.random() * 40), y: Math.round(top + 10 + Math.random() * Math.max(8, Math.min(90, R.H - top - 24))), col: City.D.neon[Math.random() * 5 | 0], d: q * .09, l: 2 }); }
 }
 function crossTap(i) {
   if (!S.grid[i] || mark === i) { mark = -1; warn = null; return; } // retoucher la plante choisie l'abandonne
@@ -433,14 +469,14 @@ function drawCarnet() {
   const box = $('carnet'), key = [S.pats.length, S.tal, S.talP.join(), S.sea.i, S.district, S.seen, perFloor(S, () => [...new Set(motifs(S).list.map(m => m.id))].join('.')).join('/')].join('|'); if (box.dataset.k === key) return; box.dataset.k = key;
   const on = {}; perFloor(S, f => motifs(S).list.forEach(m => { (on[m.id] = on[m.id] || new Set()).add(FNAME[f]); })), T = TALENTS[S.tal], Q = SEASONS[S.sea.i], kin = [...BASE, ...HYB].filter(k => unlocked(S, k) && seasonOf(k) === S.sea.i);
   box.innerHTML = `<h4>Saison : <span style="color:${Q[1]}">${Q[0].toLowerCase()}</span></h4><p>${kin.length ? `De saison : ${kin.map(k => PLANTS[k].name).join(', ')}.` : 'Aucune de tes espèces n’est de saison.'} Elles poussent 35 % plus vite et valent 15 % de plus.</p>
-    <h4>Talent</h4>${T ? `<div class="tal">${icon(T[2])}<strong>${T[0]}</strong><small>${T[1]}</small></div>` : S.talP.length ? '<button class="wide" id="tPick">Choisir ton talent</button>' : '<p>Tu en choisiras un en arrivant dans la ville suivante.</p>'}
+    <h4>Carte</h4>${T ? `<div class="tal">${icon(T[2])}<strong>${T[0]}</strong><small>${T[1]}</small></div>` : S.talP.length ? '<button class="wide" id="tPick">Choisir ta carte</button>' : '<p>Tu en choisiras un en arrivant dans la ville suivante.</p>'}
     <h4>Combinaisons <b>${S.pats.length}/${PATTERNS.length}</b></h4>` + PATTERNS.map((P, i) => { const got = S.pats.includes(i); return `<div class="pat${got ? ' got' : ''}" style="--c:${P.col}"><canvas width="25" height="25" data-p="${i}"></canvas><strong>${got ? P.name : '???'}</strong><small>${got ? P.info : `« ${P.hint} »`}</small>${on[i] && got ? `<em>Active : ${[...on[i]].join(', ')}</em>` : ''}</div>`; }).join('');
   box.querySelectorAll('canvas').forEach(c => { const i = +c.dataset.p, x = c.getContext('2d'), got = S.pats.includes(i); [...PATTERNS[i].shape].forEach((ch, n) => { x.fillStyle = !got ? '#24505f' : ch === '.' ? '#1b3b4b' : ch === 'A' ? PATTERNS[i].col : ch === 'B' ? '#e6f7f7' : '#7fa0a8'; x.fillRect(n % 5 * 5, (n / 5 | 0) * 5, 4, 4); }); });
   const b = $('tPick'); if (b) b.onclick = chooseTalent;
 }
 function chooseTalent() {
-  if (!S.talP.length) return; const d = dialog('Ton talent pour cette ville', `<p>Il dure jusqu’à la prochaine ville. Choisis-en un.</p>${S.talP.map(n => `<button class="tal" data-n="${n}">${icon(TALENTS[n][2])}<strong>${TALENTS[n][0]}</strong><small>${TALENTS[n][1]}</small></button>`).join('')}`);
-  d.querySelectorAll('.tal').forEach(b => b.onclick = () => { const n = +b.dataset.n; if (!pickTalent(S, n)) return; d.close(); Snd.gold(); save(); refresh(); tell(`Talent : ${TALENTS[n][0]}. ${TALENTS[n][1]}`, 'goal', 4500); });
+  if (!S.talP.length) return; const nw = has(S, 'motif') && NEWS[S.district], d = dialog('Choisis une carte', `<p>Elle change cette ville, jusqu’au prochain train.</p><div class="cards">${S.talP.map((n, i) => `<button class="card${n >= RARE ? ' rare' : ''}" style="--i:${i}" data-n="${n}"><em>${n >= RARE ? 'Rare' : 'Talent'}</em>${icon(TALENTS[n][2])}<strong>${TALENTS[n][0]}</strong><small>${TALENTS[n][1]}</small></button>`).join('')}</div>${nw ? `<h3>Nouveau dans cette ville</h3><ul>${nw.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}`); d.classList.add('large');
+  d.querySelectorAll('.card').forEach(b => b.onclick = () => { const n = +b.dataset.n; if (!pickTalent(S, n)) return; d.close(); Snd.gold(); buzz(40); save(); refresh(); tell(`${TALENTS[n][0]}. ${TALENTS[n][1]}`, 'goal', 4500); });
 }
 let cliKey = '';
 function drawClient() {
@@ -461,7 +497,7 @@ function orders(dt) {
 function catchFly() {
   tuto('luciole');
   R.fly = null; Snd.gold();
-  if (Math.random() < .5) { S.frenzy = tech(S, 'luciole') ? 25 : 15; tell(`Frénésie : tout pousse trois fois plus vite pendant ${S.frenzy} s`, 'goal'); }
+  if (Math.random() < .5) { fever(S); if (tech(S, 'luciole')) S.frenzy = Math.max(S.frenzy, 25); feverOn('Luciole dorée : fièvre'); }
   else { const g = flyPrize(S); tell(`Luciole dorée : +${fmt(g)} lumens`, 'goal'); }
 }
 function bind() {

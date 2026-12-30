@@ -16,14 +16,20 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 - **Clients** : au rez-de-chaussée, un bouquet à récolter dans un seul circuit.
 - **Onze villes** : gratte-ciel, bord de mer, parc, quartiers de nuit, montagne enneigée… La jauge en haut de l'écran montre la lumière de la ville ; à 100 %, le train part pour la suivante.
 - **Musique** : un morceau par ville, joué en direct par `js/music.js` (`SONGS`) : lofi, bossa, koto, valse, groove, synthwave, sonar, cloches, shamisen, chiptune et final.
-- **Talents** : un au choix parmi trois en arrivant dans chaque ville.
-- **Tutoriel** : une carte à la fois (`TUTO` dans `js/data.js`), jusqu'à ce que chaque mécanique ait été vue. On peut la replier.
+- **Cartes** : une au choix parmi trois en arrivant dans chaque ville, dont au moins une rare (`TALENTS`).
+- **Une seule carte** : l'écran montre un objectif à la fois (`nowGoal` dans `js/main.js`) : tutoriel (`TUTO`), croisement possible, quête ou prochaine graine. La flèche déplie le reste.
+- **Mécaniques par ville** : saisons, plantes exigeantes et combinaisons arrivent à la 2e ville ; météo, glitchs et clients à la 3e (`GATE` dans `js/data.js`, `BAL.gates` pour tout ouvrir).
+- **Guide** : quand un croisement est possible, les cuves à remplir s'allument et le bouton Placer plante les parents (`guide`, `followGuide`).
+- **Replanter** : remet dans chaque cuve vide la dernière plante qui y poussait.
+- **Cadeaux** : un tous les 5 % de lumière (`GIFTS`, `stepGift`).
+- **Fièvre** : récolter remplit une jauge ; pleine, tout pousse trois fois plus vite pendant 15 s.
+- **Retour** : après une absence, une plante de la serre a muté.
 - **Temps de pousse** : chaque graine pousse plus lentement que la précédente (`grow0`, `growA`, `growB` dans `BAL`). Certaines sont exigeantes et ne poussent qu'à bonne lumière, bien entourées, au bord, pendant une météo… (`NEEDS`).
 - **Glitch** : une plante qui grésille est bloquée et contamine ses voisines de même espèce. Touche-la pour la soigner.
 - **Quêtes** : récoltes, espèces à créer, circuits, glitchs à soigner.
 - **Météo** : pluie de pétales, orage, brume, pleine lune, nuée de lucioles.
-- **Équipement** : chaque amélioration se voit dans la serre et mute à partir d'un certain niveau.
-- **Pilote de combos** : cette amélioration fait récolter les drones en circuit.
+- **Équipement** : sept améliorations (`SHOP`), chacune visible dans la serre. Certaines en regroupent deux (`MERGED`).
+- **Pilotage** : cette amélioration accélère les drones, puis les fait récolter en circuit.
 - **Maîtrise** : chaque espèce passe bronze, argent puis or à force de récoltes.
 - **Variantes** : une plante peut repousser dorée, holographique ou noire. Les longs circuits augmentent les chances.
 - **Collection** : +0,8 % par espèce créée, paliers à 8, 18, 30, 42, 54, 66, 78 et 90, +0,5 % par variante trouvée.

@@ -10,7 +10,9 @@ const Snd = {
     o.connect(g).connect(this.c.destination); o.start(t); o.stop(t + d + .02);
   },
   pluck(k, soft) { const n = performance.now(); if (n - this.last < 55) return; this.last = n; const f = [659, 523, 440, 392, 330, 262][k % 6] * [1, 1.5, 2][Math.random() * 3 | 0]; this.tone(f, .4, soft ? .025 : .07); this.tone(f * 2, .2, soft ? .008 : .025, 'sine'); },
-  link(n) { this.tone([523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760, 2093][Math.min(10, n)], .16, .05); },
+  link(n) { n = Math.min(14, Math.max(0, n)); const f = 523 * Math.pow(2, [0, 2, 4, 7, 9][n % 5] / 12 + (n / 5 | 0)); this.tone(f, .16, .05); if (n > 3) this.tone(f * 1.5, .14, .012 + n * .002, 'square'); }, // la gamme monte à chaque plante reliée
+  strike(n) { this.tone(70 + n * 6, .5, .1, 'sawtooth', 40); [1, 1.25, 1.5, 2].slice(0, n - 2).forEach((q, i) => this.tone(392 * q, .5, .05, 'triangle', 392 * q, .03 + i * .05)); },
+  fever() { [392, 523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, .28, .06, 'square', f * 1.01, i * .06)); this.tone(98, 1.4, .1, 'sawtooth', 392); },
   zap() { this.tone(1400, .12, .05, 'sawtooth', 200); },
   birth() { [262, 330, 392, 523].forEach((f, i) => this.tone(f, .9 - i * .12, .05, 'triangle', f * 2, i * .16)); [784, 988, 1175, 1568, 1976].forEach((f, i) => { this.tone(f, .5, .06, 'square', f, 1.15 + i * .075); this.tone(f / 2, .8, .05, 'triangle', f / 2, 1.15 + i * .075); }); },
   glass() { [2637, 3520, 4186, 3136, 4699, 2093].forEach((f, i) => this.tone(f, .5 + i * .06, .035, 'triangle', f * .97, i * .028)); this.tone(5200, .07, .04, 'square', 1500); },
