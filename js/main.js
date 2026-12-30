@@ -157,7 +157,7 @@ function build() {
   document.addEventListener('pointerdown', e => { if (!panel || e.target.closest('#panel, .menu, #pol, #lum, #now, #floors, dialog, #born, #film')) return; if (e.target.id === 'view') { e.stopPropagation(); e.preventDefault(); } openPanel(null); }, true);
   $('sea').onclick = () => { const q = SEASONS[S.sea.i]; tell(`${q[0]}, encore ${Math.ceil(S.sea.t)} s. Les plantes de saison poussent plus vite et valent plus`, 'goal', 4000); };
   $('client').onclick = () => S.cli && tell(`Bouquet demandé : ${bouquet(S.cli)}, dans un même circuit`, 'goal', 5000);
-  $('tOk').onclick = () => { if (nowG && nowG.f) nowG.f(); goals(); }; $('tX').onclick = () => { more = !more; Snd.tick(); goals(); };
+  $('tOk').onclick = () => { if (nowG && nowG.f) nowG.f(); goals(); }; $('tX').onclick = () => { more = !more; Snd.tick(); goals(); fitCard(); };
   $('bClose').innerHTML = icon('arrache'); $('bClose').onclick = () => openPanel(null);
   if (document.fullscreenEnabled) { const f = $('bFull'); f.hidden = false; f.innerHTML = icon('plein'); f.onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (matchMedia('(pointer:coarse)').matches && screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } } catch (e) { } }; }
   addEventListener('pointerdown', () => { Snd.wake(); if (S.mus && Snd.c) Mus.start(Snd.c); }, true);
@@ -354,6 +354,17 @@ function tuto(id) { if (S.tut.includes(id)) return; S.tut.push(id); const e = TU
 function tutoWin(e) { const r = e.r > 100 ? Math.round(ladderAt(e.r) * .3) : e.r || 0; S.lm += r; const n = coreDone(S); Snd.gold(); tell(`${e.t} : ${n === CORE.length ? 'c’était la dernière étape. Le reste s’expliquera en chemin' : 'réussi'}${r ? `. +${fmt(r)} lumens` : ''}`, 'goal', 2200); }
 // Carte unique : une seule chose à faire, la plus utile maintenant. Le reste se déplie avec la flèche.
 let more = false;
+// Téléphone debout : la carte dépliée réserve sa hauteur, et la serre se range au-dessus.
+function fitCard() {
+  let c = 0; if (more && innerHeight > innerWidth) { const a = $('stage').getBoundingClientRect(), b = $('now').getBoundingClientRect(); c = Math.max(more && R.card || 0, Math.ceil((a.bottom - b.top + 26) / 16) * 16); }
+  if (c !== (R.card || 0)) { R.card = c; resize(); }
+}
+// Marges du téléphone. Installé sur iPhone, le jeu peut passer sous l'horloge sans que le système l'annonce : on la réserve nous-mêmes.
+function safeArea() {
+  const d = document.documentElement.style, p = document.createElement('div'); d.removeProperty('--sat'); d.removeProperty('--sab'); p.style.cssText = 'position:fixed;visibility:hidden;height:var(--sat)'; document.body.append(p); let top = p.offsetHeight; p.remove();
+  if (navigator.standalone === true && innerHeight > innerWidth && top < 8) { const gap = Math.max(screen.height, screen.width) - innerHeight; top = screen.height < 700 ? 20 : 50; d.setProperty('--sat', top + 'px'); if (gap > 19 && gap < 90) d.setProperty('--sab', '0px'); }
+  top = innerHeight > innerWidth ? Math.max(0, top - 7) : 0; if (top !== (R.top || 0)) { R.top = top; if (view) resize(); }
+}
 const names = l => { const n = {}; l.forEach(q => { n[q.k] = (n[q.k] || 0) + 1; }); return Object.entries(n).map(([k, c]) => `${c > 1 ? c + ' ' : ''}${PLANTS[k].name}`).join(' et '); };
 // Espèce suivie : la marche à suivre, étape par étape, et le bouton qui fait tout.
 let solved = -1; // énigme dont on a demandé la réponse
@@ -418,7 +429,7 @@ function goals() {
   const g = nowG = nowGoal(now), el = $('tuto'), busy = warn && performance.now() < warn.t; $('msg').hidden = !busy; R.guide = g.guide || null;
   const key = g.id + S.tutOff + S.tut.length; if (key !== tutKey) { tutKey = key; if (!calm) { el.classList.remove('neuve'); void el.offsetWidth; el.classList.add('neuve'); } }
   set($('tN'), g.lab); set($('tT'), g.t); set($('tD'), g.d); set($('tOk'), g.b || ''); $('tOk').hidden = !g.b; el.querySelector('i').hidden = g.p === undefined; $('tP').style.width = (g.p || 0) * 100 + '%';
-  drawSteps(g); $('more').hidden = !more; $('tX').setAttribute('aria-expanded', more);
+  drawSteps(g); $('more').hidden = !more; if (more || R.card) fitCard(); $('tX').setAttribute('aria-expanded', more);
   const t = g.el ? document.querySelector(g.el) : null; for (const q of document.querySelectorAll('.look')) if (q !== t) q.classList.remove('look'); if (t) t.classList.add('look');
 }
 
@@ -621,7 +632,7 @@ function frame(now) {
   if ((uiT += gap) > .2) { uiT = 0; if (rescue(S)) tell('Un voisin t’offre une Lumiherbe pour repartir', 'goal', 4000); goals(); district(); daily(); hist.push([now, S.all]); while (hist.length > 60) hist.shift(); refresh(); }
   if ((saveT += gap) > 10) { saveT = 0; save(); } if ((farT += gap) > 60) { farT = 0; save(true); }
 }
-S = load(); crews(true); Snd.on = S.snd; Mus.on = S.mus; build(); bind(); Gfx.init(); initView($('view')); refresh();
+S = load(); crews(true); Snd.on = S.snd; Mus.on = S.mus; build(); bind(); Gfx.init(); safeArea(); initView($('view')); addEventListener('resize', () => { safeArea(); fitCard(); }); refresh();
 ensureDay(S, today()); if (loadedAt) back((Date.now() - loadedAt) / 1000);
 toSeed();
 if (matchMedia('(orientation:portrait) and (pointer:coarse)').matches) tell('Tourne ton téléphone : le jeu est pensé pour le paysage', 'goal', 4500);
