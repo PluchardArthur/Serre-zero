@@ -13,13 +13,14 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 - **Quêtes** : récoltes, espèces à créer, circuits, glitchs à soigner.
 - **Météo** : pluie de pétales, orage, brume, pleine lune, nuée de lucioles.
 - **Équipement** : chaque amélioration se voit dans la serre et mute à partir d'un certain niveau.
+- **Pilote de combos** : cette amélioration fait récolter les drones en circuit.
 - **Maîtrise** : chaque espèce passe bronze, argent puis or à force de récoltes.
 - **Variantes** : une plante peut repousser dorée, holographique ou noire. Les longs circuits augmentent les chances.
 - **Collection** : +4 % par espèce créée, paliers à 5, 10 et 14, +1 % par variante trouvée.
 - **Défi du jour et capsules** : tout se gagne en jouant, il n'y a aucun achat.
 - Toutes les plantes éclairent leurs voisines, de plus en plus fort en poussant.
 - Chaque espèce différente à côté augmente la valeur de la récolte.
-- Clavier : `1` à `6` pour les graines, `X` pour arracher, `C` pour croiser.
+- Clavier : `1` à `6` pour les graines, `X` pour arracher, `C` pour croiser, `P` pour mettre les drones en pause.
 
 L'interface est pensée pour le paysage (ville plein écran, commandes à droite) et s'adapte au portrait.
 

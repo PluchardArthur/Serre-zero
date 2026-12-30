@@ -1,5 +1,5 @@
 // Règles du jeu, sans aucun affichage.
-const newState = () => ({ v: 2, lm: 12, run: 0, all: 0, district: 0, mut: 0, up: {}, lab: {}, grid: Array(N * N).fill(null), harv: 0, obj: 0, seen: 1, frenzy: 0, pol: 0, found: [], best: 1, ord: null, ordIn: 20, ordN: 0, vir: 50, aim: -1, xp: {}, vars: {}, caps: 0, lucky: 0, deco: [], day: null, streak: 0, wx: null, wxIn: 150, snd: true, mus: true, t: Date.now() });
+const newState = () => ({ v: 2, lm: 12, run: 0, all: 0, district: 0, mut: 0, up: {}, lab: {}, grid: Array(N * N).fill(null), harv: 0, obj: 0, seen: 1, frenzy: 0, pol: 0, found: [], best: 1, ord: null, ordIn: 20, ordN: 0, vir: 50, aim: -1, xp: {}, vars: {}, caps: 0, lucky: 0, deco: [], day: null, streak: 0, wx: null, wxIn: 150, snd: true, mus: true, pause: false, t: Date.now() });
 const lvl = (s, k) => s.up[k] || 0, lab = (s, k) => s.lab[k] || 0;
 const tech = (s, k) => lvl(s, k) >= TECH[k][0], wxIs = (s, k) => !!s.wx && s.wx.k === k;
 const mastery = (s, k) => { const n = s.xp[k] || 0; let l = 0; while (l < 3 && n >= mastNeed(k, l)) l++; return l; };
@@ -272,7 +272,7 @@ function stepWeather(s, dt, rnd = Math.random) {
 /* ---------- Glitchs : bloquent une plante et sautent sur ses voisines de même espèce ---------- */
 function stepGlitch(s, dt, rnd = Math.random) {
   let sick = 0;
-  const heal = tech(s, 'rotor') && droneCount(s) ? 8 : 45, safe = i => around(s, i, q => q && q.k === 20) > 0 || s.grid[i].k === 20;
+  const heal = tech(s, 'rotor') && droneCount(s) && !s.pause ? 8 : 45, safe = i => around(s, i, q => q && q.k === 20) > 0 || s.grid[i].k === 20;
   for (const p of s.grid) if (p && p.v) { p.v += dt; if (p.v > heal) p.v = 0; else sick++; }
   if (s.harv < 60 || (s.vir -= dt) > 0) return;
   if (!sick) { const c = s.grid.map((p, i) => p && !safe(i) ? i : -1).filter(i => i >= 0); if (c.length > 3) s.grid[c[rnd() * c.length | 0]].v = .1; s.vir = 6; return; }
@@ -322,15 +322,74 @@ function surge(s) {
   return g;
 }
 
+/* ---------- Combos de drones ---------- */
+const droneLen = s => lvl(s, 'combo') ? Math.min(chainMax(s), 2 + lvl(s, 'combo')) : 0; // jamais plus long que ce que permet la Bobine
+// Cherche le circuit qui rapporte le plus parmi les cases ok. Recherche en faisceau : on prolonge en parallèle les
+// meilleures chaînes, par les deux bouts, car tout essayer serait bien trop long au-delà de quelques plantes.
+// Générateur : une longueur par étape, pour étaler le calcul en jeu.
+function* chainSearch(s, ok, max, width = 220) {
+  const cells = []; for (let i = 0; i < N * N; i++) if (ok(i)) cells.push(i); if (!cells.length) return null;
+  const val = {}, near = {}, kind = i => s.grid[i].k, far = tech(s, 'bobine') ? 2 : 1, full = tech(s, 'prisme'), storm = cells.some(i => kind(i) === 11);
+  for (let i = 0; i < N * N; i++) if (pickable(s, i)) val[i] = valueAt(s, i);
+  for (const i of cells) near[i] = NEAR[i].filter(([j, d]) => d <= far && cells.includes(j)).map(q => q[0]);
+  const sum = c => (storm ? chainList(s, c) : c).reduce((a, i) => a + (val[i] || 0), 0), link = (a, b) => (kind(a) === kind(b) ? .05 : .2) * (kind(b) === 6 ? 2 : 1);
+  // m : liens seuls ; r : gain total de la chaîne telle quelle
+  // v : somme des valeurs, k : cases occupées codées en binaire (36 bits, exact dans un nombre)
+  const node = (c, m, v, k) => ({ c, m, v, k, r: (storm ? sum(c) : v) * (1 + m + (c.length > 1 && kind(c[0]) === 6 ? .2 : 0) + (full && c.length > 3 && new Set(c.map(kind)).size >= 4 ? .4 : 0)) });
+  let front = cells.map(i => node([i], 0, val[i], 2 ** i)), best = null;
+  for (let n = 1; ; n++) {
+    for (const f of front) if (!best || f.r > best.r) best = f;
+    if (n >= max) return best.c;
+    const next = new Map(), put = f => { const id = f.k * 1296 + f.c[0] * 36 + f.c[n], o = next.get(id); if (!o || f.r > o.r) next.set(id, f); };
+    for (const f of front) { const a = f.c[0], b = f.c[n - 1]; for (const j of near[b]) if (!f.c.includes(j)) put(node([...f.c, j], f.m + link(b, j), f.v + val[j], f.k + 2 ** j)); if (n > 1) for (const j of near[a]) if (!f.c.includes(j)) put(node([j, ...f.c], f.m + link(j, a), f.v + val[j], f.k + 2 ** j)); }
+    if (!next.size) return best.c;
+    yield; if (!cells.every(i => pickable(s, i))) return null; // la serre a changé entre-temps
+    // on garde les meilleures, plus quelques-unes par case d'arrivée pour ne pas toutes finir au même endroit
+    const all = [...next.values()].sort((x, y) => y.r - x.r), per = {}; front = [];
+    for (const f of all) { const e = f.c[n]; per[e] = (per[e] || 0) + 1; if (front.length < width || per[e] <= 4) front.push(f); }
+  }
+}
+function bestChain(s, ok, max, width) { const g = chainSearch(s, ok, max, width); let r = g.next(); while (!r.done) r = g.next(); return r.value; }
+const droneReady = (s, drones, i) => pickable(s, i) && s.grid[i].r >= (s.grid[i].k === 16 || s.grid[i].q ? 25 : PATIENCE) && !(drones.hold && drones.hold.includes(i));
+function stepSquad(s, drones, dt, onHarvest, onCombo) {
+  const sp = 2.4 * (1 + .25 * lvl(s, 'rotor')), max = droneLen(s), taken = new Set(drones.flatMap(d => d.path || []));
+  drones.plan = (drones.plan || 0) - dt;
+  for (const d of drones) {
+    if (d.wait > 0) { d.wait -= dt; continue; }
+    if (!d.path) {
+      if (drones.job && drones.job.d !== d && drones.includes(drones.job.d)) continue; // un seul calcul à la fois
+      if (!drones.job || drones.job.d !== d) { if (drones.plan > 0) continue; drones.plan = .4; }
+      const free = i => droneReady(s, drones, i) && !taken.has(i), late = s.grid.some((p, i) => p && free(i) && p.r >= (p.k === 16 || p.q ? 25 : PATIENCE) + 8);
+      if (!drones.job || drones.job.d !== d) { if (!late && s.grid.filter((p, i) => p && free(i)).length < max) continue; drones.job = { d, g: chainSearch(s, free, max) }; } // de quoi faire un circuit plein, ou une plante qui attend
+      const step = drones.job.g.next(); if (!step.done) continue; drones.job = null; drones.plan = .4;
+      const c = step.value; if (!c || !c.every(free) || (c.length < max && !late)) continue;
+      d.path = c; d.at = 0; c.forEach(i => taken.add(i));
+    }
+    let left = sp * dt;
+    while (left > 0 && d.at < d.path.length) { const i = d.path[d.at], dx = i % N - d.x, dy = ((i / N) | 0) - d.y, L = Math.hypot(dx, dy); if (L <= left) { d.x += dx; d.y += dy; left -= L; d.at++; } else { d.x += dx / L * left; d.y += dy / L * left; left = 0; } }
+    if (d.at < d.path.length) continue;
+    // le joueur a pu cueillir au milieu : on garde le plus rentable des morceaux encore reliés
+    const parts = [[]]; for (const i of d.path) { const p = parts[parts.length - 1]; if (!droneReady(s, drones, i)) { if (p.length) parts.push([]); } else if (p.length && !linkable(s, p[p.length - 1], i)) parts.push([i]); else p.push(i); }
+    const c = parts.filter(p => p.length).sort((a, b) => chainValue(s, b) - chainValue(s, a))[0]; d.path = null; d.wait = .5; if (!c) continue;
+    const m = chainMult(s, c), list = chainList(s, c).filter(i => c.includes(i) || (droneReady(s, drones, i) && !taken.has(i))); let total = 0;
+    for (const i of list) { const k = s.grid[i].k, r = harvest(s, i, Math.random, m * (tech(s, 'drone') ? 1 + .1 * drones.length : 1)); if (r) { total += r.v; onHarvest(i, r, true, k); } }
+    const pol = tech(s, 'combo') && c.length >= 4 ? addPollen(s, Math.floor(c.length / 4)) : 0; if (c.length > 1 && onCombo) onCombo(c, m, total, pol);
+  }
+}
 const PATIENCE = 6; // secondes pendant lesquelles les drones laissent une plante mûre au joueur
 // Drones : positions en cases, recréés à chaque chargement.
-function stepDrones(s, drones, dt, onHarvest) {
+function stepDrones(s, drones, dt, onHarvest, onCombo) {
   const n = droneCount(s);
   while (drones.length < n) drones.push({ x: -.6, y: drones.length * .9, to: -1, wait: 0 });
   drones.length = n;
+  if (s.pause) { // en pause : chacun abandonne sa tâche et rentre se poser
+    drones.job = null; drones.forEach((d, i) => { d.path = null; d.to = -1; d.wait = 0; const dx = -.6 - d.x, dy = i * .9 - d.y, L = Math.hypot(dx, dy), q = Math.min(1, 2.4 * dt / (L || 1)); d.x += dx * q; d.y += dy * q; });
+    return;
+  }
+  if (droneLen(s)) return stepSquad(s, drones, dt, onHarvest, onCombo);
   const sp = 2.4 * (1 + .25 * lvl(s, 'rotor'));
   for (const d of drones) {
-    let left = dt;
+    let left = dt; d.path = null;
     if (d.wait > 0) { d.wait -= left; continue; }
     const ok = i => { return pickable(s, i) && s.grid[i].r >= (s.grid[i].k === 16 || s.grid[i].q ? 25 : PATIENCE) && !(drones.hold && drones.hold.includes(i)); };
     if (d.to < 0 || !ok(d.to)) {
@@ -350,11 +409,11 @@ function stepDrones(s, drones, dt, onHarvest) {
     } else { d.x += dx / L * sp * left; d.y += dy / L * sp * left; }
   }
 }
-function step(s, drones, dt, onHarvest) {
+function step(s, drones, dt, onHarvest, onCombo) {
   const f = s.frenzy > 0 ? 3 : 1;
   s.frenzy = Math.max(0, s.frenzy - dt);
   for (let i = 0; i < N * N; i++) { const p = s.grid[i]; if (!p || p.v) continue; if (p.g < 1) p.g = Math.min(1, p.g + dt * f * speedAt(s, i) / PLANTS[p.k].time); else p.r = (p.r || 0) + dt; }
-  stepDrones(s, drones, dt, onHarvest);
+  stepDrones(s, drones, dt, onHarvest, onCombo);
   while (s.seen < BASE.length && s.run >= PLANTS[BASE[s.seen]].cost * .35) s.seen++;
 }
 
@@ -365,11 +424,11 @@ function ratePerSec(s) {
   list.sort((a, b) => b[0] - a[0]);
   let cap = droneCount(s) / (.35 + 1.6 / (2.4 * (1 + .25 * lvl(s, 'rotor')))), r = 0;
   for (const [v, f] of list) { const n = Math.min(cap, f); r += v * n; cap -= n; }
-  return r;
+  const c = droneLen(s); return c > 1 ? r * (1 + .1 * (c - 1)) : r; // combos : estimation prudente
 }
 const offlineHours = s => 2 + 2 * lvl(s, 'batterie');
 function offline(s, sec) {
-  if (sec < 60 || !droneCount(s)) return 0;
+  if (sec < 60 || !droneCount(s) || s.pause) return 0;
   const g = ratePerSec(s) * Math.min(sec, offlineHours(s) * 3600) * (tech(s, 'batterie') ? .75 : .5);
   earn(s, g);
   return g;
@@ -382,7 +441,7 @@ function cleanState(o) {
   for (const k of ['lm', 'run', 'all', 'mut', 'harv', 'frenzy', 't']) s[k] = num(o[k], s[k]);
   s.t = Math.min(s.t, Date.now());
   s.district = Math.floor(num(o.district, 0)); s.obj = Math.floor(num(o.obj, 0));
-  s.seen = Math.max(1, Math.min(BASE.length, Math.floor(num(o.seen, 1)))); s.snd = o.snd !== false; s.mus = o.mus !== false;
+  s.seen = Math.max(1, Math.min(BASE.length, Math.floor(num(o.seen, 1)))); s.snd = o.snd !== false; s.mus = o.mus !== false; s.pause = o.pause === true;
   if (o.v !== 2) { const c = PLANTS[Math.min(6, s.seen) - 1].cost; s.seen = BASE.filter(k => PLANTS[k].cost <= c).length; } // les 4 graines ajoutées s'intercalent
   for (const k in PLANTS) { const n = Math.floor(num(o.xp && o.xp[k], 0)), v = o.vars && o.vars[k]; if (n) s.xp[k] = n; if (Array.isArray(v) && v.some(Boolean)) s.vars[k] = [0, 1, 2].map(i => Math.floor(num(v[i], 0))); }
   for (const k of ['caps', 'lucky', 'streak']) s[k] = Math.floor(num(o[k], 0)); if (Array.isArray(o.deco)) s.deco = [...new Set(o.deco)].filter(k => Number.isInteger(k) && !!DECOS[k]);

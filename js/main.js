@@ -62,7 +62,7 @@ function savePanel() {
   inp.oninput = () => { ready = null; load.textContent = 'Reprendre'; };
   inp.onkeydown = e => { if (e.key === 'Enter') load.click(); };
   load.onclick = async () => {
-    if (ready) { S = ready.s; S.t = Date.now(); drones = []; hist = []; tool = 0; stepLit = -1; sound(); if (ready.code) { mem(CODE, ready.code); mem(CODE + '-t', String(ready.t)); } save(true); refresh(); d.close(); tell('Partie reprise', 'goal'); if (ready.away) back(ready.away); return; }
+    if (ready) { S = ready.s; S.t = Date.now(); drones = []; hist = []; tool = seed = 0; stepLit = -1; sound(); if (ready.code) { mem(CODE, ready.code); mem(CODE + '-t', String(ready.t)); } save(true); refresh(); d.close(); tell('Partie reprise', 'goal'); if (ready.away) back(ready.away); return; }
     const raw = inp.value.trim(), short = raw.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!raw) return inp.focus();
     let s = null, code = null, t = 0;
     if (short.length === 8 && raw.length < 14) {
@@ -75,7 +75,7 @@ function savePanel() {
     ready = { s, code, t, away: (Date.now() - s.t) / 1000 }; load.textContent = 'Oui, remplacer';
     say(`Partie trouvée : ${DISTRICTS[s.district % DISTRICTS.length].name}, ${fmt(s.lm)} lumens. Elle remplacera celle en cours.`);
   };
-  let sure = false; $$('#cReset').onclick = e => { if (!sure) { sure = true; e.target.textContent = 'Oui, effacer ma partie'; return; } wiped = true; S = newState(); drones = []; hist = []; tool = 0; mem(CODE, null); mem(CODE + '-t', null); save(true); refresh(); d.close(); };
+  let sure = false; $$('#cReset').onclick = e => { if (!sure) { sure = true; e.target.textContent = 'Oui, effacer ma partie'; return; } wiped = true; S = newState(); drones = []; hist = []; tool = seed = 0; mem(CODE, null); mem(CODE + '-t', null); save(true); refresh(); d.close(); };
 }
 
 /* ---------- Dock ---------- */
@@ -91,7 +91,8 @@ function build() {
     b.onclick = () => { if (!unlocked(S, k)) { tell(`Prochaine graine à ${fmt(P.cost * .35)} lumens produits dans ce quartier. Tu en es à ${fmt(S.run)}`); return; } pick(k); tell(`${P.name} : ${P.info.toLowerCase()} · ${fmt(P.val)} lm toutes les ${P.time} s`); };
     G.append(b); ui.seeds[k] = b;
   });
-  for (const t in TOOLS) { const b = document.createElement('button'); b.className = 'tool'; b.dataset.tool = t; b.style.setProperty('--c', TOOLS[t][1]); b.innerHTML = `${icon(t)}<span>${TOOLS[t][0]}</span>`; b.onclick = () => { pick(t); tell(TIP[t]); }; $('tools').append(b); }
+  for (const t in TOOLS) { const b = document.createElement('button'); b.className = 'tool'; b.dataset.tool = t; b.style.setProperty('--c', TOOLS[t][1]); b.innerHTML = `${icon(t)}<span>${TOOLS[t][0]}</span>`; b.onclick = () => { if (tool === t) { pick(seed); tell(`${TOOLS[t][0]} désactivé : tu peux récolter et planter`, '', 2200); return; } pick(t); tell(TIP[t] + `. Retouche ${TOOLS[t][0]} pour revenir à la récolte`, '', 5000); }; $('tools').insertBefore(b, $('bPause')); }
+  $('bPause').onclick = () => { S.pause = !S.pause; Snd.tone(S.pause ? 500 : 330, .2, .06, 'triangle', S.pause ? 250 : 660); tell(S.pause ? 'Drones en pause : ils ne récoltent plus, même hors ligne' : 'Les drones reprennent le travail', '', 2800); save(); };
   // herbier : une fiche par hybride, avec un seul parent dévoilé tant qu'il n'est pas trouvé
   const icn = (k, w, h) => { const c = mk(w, h); c.getContext('2d').drawImage(SPR[k][STAGES - 1][2].A, (w - PW) / 2, h - OY - 2); return c; };
   [...HYB, ...BASE].forEach(k => {
@@ -126,7 +127,8 @@ function openPanel(k) {
   if (k) document.querySelectorAll('nav [data-tab]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.tab === k); $(b.dataset.tab).hidden = b.dataset.tab !== k; });
   refresh();
 }
-function pick(t) { tool = t; mark = -1; Snd.tick(); refresh(true); }
+let seed = 0; // dernière graine choisie, rendue quand on quitte un outil
+function pick(t) { if (typeof t === 'number') seed = t; tool = t; mark = -1; Snd.tick(); refresh(true); }
 const set = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 function refresh() {
   set($('lm'), fmt(S.lm));
@@ -150,6 +152,7 @@ function refresh() {
   set($('mTxt'), `Graines mutantes : ${S.mut}. Leurs bonus restent pour toujours.`);
   $('pol').hidden = !S.pol && !S.found.length; if ($('pol').dataset.n !== String(S.pol)) { $('pol').dataset.n = S.pol; $('pol').innerHTML = icon('pollen') + fmt(S.pol); }
   drawAim();
+  { const b = $('bPause'), k = droneCount(S) ? S.pause ? 'pause' : 'drone' : ''; if (b.dataset.k !== k) { b.dataset.k = k; b.hidden = !k; if (k) { b.innerHTML = icon(k) + `<span>${S.pause ? 'En pause' : 'Drones actifs'}</span>`; b.setAttribute('aria-pressed', S.pause); } } }
   drawOrder();
   $('wx').hidden = !S.wx; if (S.wx) { set($('wx'), `${WEATHER[S.wx.k].name} ${Math.ceil(S.wx.t)} s`); $('wx').style.color = WEATHER[S.wx.k].col; }
   Mus.lit = Math.pow(L, 1.1); Mus.key = [0, -3, 2, -5, 4, -1][S.district % 6];
@@ -246,12 +249,16 @@ let surgeT = 0;
 function playSurge(dt) { // montée douce, noir, puis le nouveau quartier apparaît
   const a = surgeT; surgeT += dt;
   if (surgeT < 2.4) R.flash = Math.pow(surgeT / 2.4, 3);
-  else if (a < 2.4) { R.flash = 0; R.dark = 1; surge(S); drones = []; tool = 0; hist = []; for (const k in BR) delete BR[k]; surging = false; save(true); surging = true; openPanel('labo'); stepLit = 0; }
+  else if (a < 2.4) { R.flash = 0; R.dark = 1; surge(S); drones = []; tool = seed = 0; hist = []; for (const k in BR) delete BR[k]; surging = false; save(true); surging = true; openPanel('labo'); stepLit = 0; }
   else { R.dark = Math.max(0, 1 - (surgeT - 3) / 1.8); if (surgeT > 4.8) { surging = false; R.dark = 0; tell(`Nouveau quartier : ${DISTRICTS[S.district % DISTRICTS.length].name}. Dépense tes graines mutantes au Labo`, 'goal', 6000); } }
 }
 
 /* ---------- Gestes sur la serre ---------- */
-function onHarvest(i, r, auto) { popHarvest(i, S.grid[i].k, r, auto); }
+function onHarvest(i, r, auto, k) { popHarvest(i, k === undefined ? S.grid[i].k : k, r, auto); }
+function onCombo(c, m, total, pol) { // combo réussi par un drone : éclair le long du circuit et multiplicateur affiché
+  for (let n = 1; n < c.length; n++) arc(c[n - 1], c[n]); const i = c[c.length - 1], [x, y] = cellXY(i), t = mulText(m) + (pol ? ' +' + pol : '');
+  R.floats.push({ x: x - t.length * 2, y: y - 38, str: t, col: '#7fe9ff', l: 1.6 }); Snd.link(Math.min(8, c.length));
+}
 function popHarvest(i, k, r, auto) {
   const col = r.mut ? '#ffffff' : PLANTS[k].col;
   milestones(i, k, r, auto);
@@ -345,7 +352,7 @@ function bind() {
     if (i !== drag) { drag = i; touch(i, false); } });
   const end = e => { if (chain) { if (e.type === 'pointerup') fireChain(); else if (e.type === 'pointercancel') { chain = null; full = false; drones.hold = null; hideCombo(); } else return; } if (e.type !== 'pointerup' || e.pointerType !== 'mouse') R.ptr = null; drag = -1; };
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) v.addEventListener(t, end);
-  addEventListener('keydown', e => { if ($('dlg').open || e.ctrlKey || e.metaKey) return; const n = +e.key; if (n >= 1 && n <= 9 && S.seen >= n) pick(BASE[n - 1]); else if (e.key === 'x') pick('arrache'); else if (e.key === 'c') pick('croix'); else if (e.key === 'Escape') openPanel(null); });
+  addEventListener('keydown', e => { if ($('dlg').open || e.ctrlKey || e.metaKey) return; const n = +e.key; if (n >= 1 && n <= 9 && S.seen >= n) pick(BASE[n - 1]); else if (e.key === 'x') pick(tool === 'arrache' ? seed : 'arrache'); else if (e.key === 'c') pick(tool === 'croix' ? seed : 'croix'); else if (e.key === 'p' && droneCount(S)) $('bPause').click(); else if (e.key === 'Escape') openPanel(null); });
   addEventListener('visibilitychange', () => { if (document.hidden) save(true); }); addEventListener('pagehide', () => save(true));
 }
 
@@ -356,7 +363,7 @@ function frame(now) {
   const gap = (now - last) / 1000; if (gap < .03) return; last = now;
   if (gap > 60) back(gap);
   acc += Math.min(gap, 60);
-  while (acc >= .1) { acc -= .1; if (!surging) { step(S, drones, .1, onHarvest); if (gap < 5) { stepGlitch(S, .1); orders(.1); weather(.1); if ((breedT += .1) >= .5) { breedT = 0; born(stepBreed(S, BR, .5)); } } } }
+  while (acc >= .1) { acc -= .1; if (!surging) { step(S, drones, .1, onHarvest, onCombo); if (gap < 5) { stepGlitch(S, .1); orders(.1); weather(.1); if ((breedT += .1) >= .5) { breedT = 0; born(stepBreed(S, BR, .5)); } } } }
   const dt = Math.min(gap, .1);
   R.chain = chain; R.mark = mark; if (surging) playSurge(dt);
   if (R.fly) { R.fly.t += dt; R.fly.x += dt * R.fly.v; R.fly.y = R.fly.y0 + Math.sin(R.fly.t * 1.6) * 14; if (R.fly.x < -20 || R.fly.x > R.W + 20) R.fly = null; }

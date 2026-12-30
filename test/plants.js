@@ -29,6 +29,16 @@ vm.runInThisContext(['data', 'core'].map(f => fs.readFileSync(path.join(__dirnam
  for(let d=1;d<=60;d++){s=newState();s.harv=999;s.seen=10;s.streak=d;assert(ensureDay(s,'2027-01-'+d)&&!ensureDay(s,'2027-01-'+d)&&!DAY[s.day.type](s.day).includes('undefined'));assert(!claimDay(s));dayHit(s,s.day.type,9999,s.day.type==='plante'?s.day.k:undefined);const g=claimDay(s);assert(g&&g.caps<=3&&s.streak===d+1&&!claimDay(s))}
  s=newState();s.caps=200;const pz=new Set();while(s.caps)pz.add(openCapsule(s).type);assert(pz.size===6&&s.deco.length===DECOS.length&&!openCapsule(s));
  const rt=cleanState(JSON.parse(JSON.stringify(s)));assert(rt.deco.length===8&&rt.pol===s.pol);
+ // combos de drones : comparés au meilleur circuit possible, calculé en essayant tout
+ {let worst=1,exact=0,runs=0;const all=[...BASE,...HYB];for(let t=0;t<200;t++){s=newState();s.up.terrasse=2+t%2;s.up.bobine=t%3?0:4;s.up.prisme=t%4?0:4;for(let i=0;i<36;i++)if(isOpen(s,i)&&Math.random()<.8){s.grid[i]=P(all[Math.random()*(t%2?6:24)|0]);s.grid[i].r=60}
+  const L=tech(s,'bobine')?4:5,ok=i=>pickable(s,i);let top=0;const go=c=>{top=Math.max(top,chainValue(s,c));if(c.length<L)for(const[j,d]of NEAR[c[c.length-1]])if(d<=(tech(s,'bobine')?2:1)&&ok(j)&&!c.includes(j))go([...c,j])};for(let i=0;i<36;i++)if(ok(i))go([i]);
+  const b=bestChain(s,ok,L),q=chainValue(s,b)/top;assert(b.length<=L&&b.every((i,n)=>!n||linkable(s,b[n-1],i)));worst=Math.min(worst,q);runs++;if(q>1-1e-9)exact++}
+  console.log('combos de drones : '+exact+'/'+runs+' parfaits, pire cas '+(worst*100).toFixed(1)+' %');assert(worst>.9);
+  // en jeu : les combos sortent, le joueur reste prioritaire, et rien ne reste bloqué
+  s=newState();s.up={terrasse:3,drone:3,combo:4,bobine:4};for(let i=0;i<36;i++)s.grid[i]=P([0,1,14,15][i%4],0);const dr=[];dr.hold=[14];let n=0,len=0;const h0=s.harv;for(let t=0;t<1200;t++)step(s,dr,.1,()=>{},c=>{assert(!c.includes(14));n++;len+=c.length});assert(n>5&&len/n>3&&s.harv>h0+40&&s.grid[14].g>=1,'cadence '+n+' '+len/n);
+  s.pause=true;dr.hold=null;const h1=s.harv;for(let t=0;t<600;t++)step(s,dr,.1,()=>{},()=>{});assert(s.harv===h1&&dr.every((d,i)=>!d.path&&Math.abs(d.x+.6)<.01&&Math.abs(d.y-i*.9)<.01)&&offline(s,9999)===0&&cleanState(JSON.parse(JSON.stringify(s))).pause);s.pause=false;for(let t=0;t<300;t++)step(s,dr,.1,()=>{},()=>{});assert(s.harv>h1);
+  s.up.combo=0;for(let t=0;t<50;t++)step(s,dr,.1,()=>{});assert(dr.every(d=>!d.path));
+  s.up.combo=10;s.up.bobine=12;for(const p of s.grid){p.g=1;p.r=60}let mx=0;for(let q=0;q<5;q++){const g=chainSearch(s,i=>pickable(s,i),12);for(;;){const t0=performance.now(),r=g.next();if(q)mx=Math.max(mx,performance.now()-t0);if(r.done)break}}console.log('plus longue étape de calcul : '+mx.toFixed(1)+' ms')}
  // ancienne sauvegarde sans les nouveaux champs, et sauvegarde abîmée
  const old=cleanState({grid:[{k:2,g:.5,lamp:true}],lm:7});assert(cleanState({grid:[],seen:6}).seen===BASE.length&&cleanState({grid:[],seen:2}).seen===2);assert(!('lamp' in old.grid[0])&&(old.grid[0].g=1,pickable(old,0)));assert(old.pol===0&&old.found.length===0&&old.grid[0].v===0);assert(cleanState({grid:[],found:[6,99,'x',6]}).found.length===1);
  console.log('plantes : ok');

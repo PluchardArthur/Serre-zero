@@ -156,7 +156,7 @@ function draw(s, drones, dt) {
     else if (p.g < 1) { fg.fillStyle = '#0a1a26'; fg.fillRect(x - 7, y + 4, 15, 1); em.fillStyle = P.col; em.globalAlpha = .75; em.fillRect(x - 7, y + 4, Math.round(15 * p.g), 1); em.globalAlpha = 1; }
     if (p.g >= 1 && Math.random() < dt * 1.1 && R.parts.length < 260) R.parts.push({ x: x + Math.random() * 16 - 8, y: y - 8 - Math.random() * 12, vx: (Math.random() - .5) * 4, vy: -5 - Math.random() * 6, l: 1.2 + Math.random(), col: P.col, g: 0 });
   }
-  for (const d of drones) { const x = gx + d.x * CW + 8, y = gy + d.y * CH - 9 + Math.sin(T * 3 + d.x) * 1.5; fg.fillStyle = 'rgba(0,8,16,.4)'; fg.fillRect(Math.round(x + 3), Math.round(y + 28), 9, 1); put(DRONE[(T * 20 | 0) % 2], x, y); if (lvl(s, 'rotor')) { em.fillStyle = tech(s, 'rotor') ? '#7dff8a' : '#3df5ff'; for (let q = 0; q < Math.min(5, 1 + lvl(s, 'rotor')); q++) { em.globalAlpha = .7 - q * .13; em.fillRect(Math.round(x + 1 - q), Math.round(y + 1), 1, 1); em.fillRect(Math.round(x + 13 + q), Math.round(y + 1), 1, 1); } em.globalAlpha = 1; } if (tech(s, 'rotor')) { em.fillStyle = '#ffffff'; em.fillRect(Math.round(x + 6), Math.round(y + 4), 3, 1); em.fillRect(Math.round(x + 7), Math.round(y + 3), 1, 3); } }
+  for (const d of drones) { const x = gx + d.x * CW + 8, y = gy + d.y * CH - 9 + Math.sin(T * 3 + d.x) * 1.5; fg.fillStyle = 'rgba(0,8,16,.4)'; fg.fillRect(Math.round(x + 3), Math.round(y + 28), 9, 1); put(DRONE[s.pause ? 0 : (T * 20 | 0) % 2], x, y); if (lvl(s, 'rotor')) { em.fillStyle = tech(s, 'rotor') ? '#7dff8a' : '#3df5ff'; for (let q = 0; q < Math.min(5, 1 + lvl(s, 'rotor')); q++) { em.globalAlpha = .7 - q * .13; em.fillRect(Math.round(x + 1 - q), Math.round(y + 1), 1, 1); em.fillRect(Math.round(x + 13 + q), Math.round(y + 1), 1, 1); } em.globalAlpha = 1; } if (tech(s, 'rotor')) { em.fillStyle = '#ffffff'; em.fillRect(Math.round(x + 6), Math.round(y + 4), 3, 1); em.fillRect(Math.round(x + 7), Math.round(y + 3), 1, 3); } }
 
   // naissance en cours : une double hélice relie les parents, la jauge se remplit
   for (const q in BR) {
@@ -167,6 +167,11 @@ function draw(s, drones, dt) {
   if (R.mark >= 0 && s.grid[R.mark]) { // croisement : la plante choisie et ses partenaires possibles
     const box = (j, col) => { const x = gx + (j % N) * CW, y = gy + ((j / N) | 0) * CH; em.fillStyle = col; em.fillRect(x, y, CW, 1); em.fillRect(x, y + CH - 2, CW, 1); em.fillRect(x, y, 1, CH - 1); em.fillRect(x + CW - 1, y, 1, CH - 1); };
     for (const [j, d] of NEAR[R.mark]) if (d === 1 && s.grid[j] && hybridOf(s.grid[R.mark].k, s.grid[j].k) >= 0) box(j, '#ffd23f'); box(R.mark, '#ffffff');
+  }
+  for (const d of drones) if (d.path && d.at > 0) { // circuit tracé par un drone, plus fin que celui du joueur
+    const pts = d.path.slice(0, d.at).map(cellXY).map(([x, y]) => [x, y - 8]); pts.push([gx + d.x * CW + 15, gy + d.y * CH + 12]); em.fillStyle = '#7fe9ff';
+    for (let n = 1; n < pts.length; n++) { const [a, c] = pts[n - 1], [e, f] = pts[n], q = Math.ceil(Math.hypot(e - a, f - c)); for (let j = 0; j <= q; j++) { em.globalAlpha = (j + Math.floor(T * 24)) % 5 ? .85 : .35; em.fillRect(Math.round(a + (e - a) * j / q), Math.round(c + (f - c) * j / q), 1, 1); } } em.globalAlpha = 1;
+    for (const [x, y] of pts.slice(0, -1)) { em.fillRect(x - 1, y - 1, 3, 3); }
   }
   if (R.chain && R.chain.length) { // circuit en cours : un arc électrique relie les plantes
     const pt = i => { const [x, y] = cellXY(i); return [x, y - 8]; }, seg = (a, b2, z) => { const n = Math.ceil(Math.hypot(b2[0] - a[0], b2[1] - a[1])); for (let j = 0; j <= n; j++) { const t = j / n, w = calm ? 0 : Math.sin(t * 9 + T * 18) * 1.4 * Math.sin(t * 3.14); const X = Math.round(a[0] + (b2[0] - a[0]) * t + w), Y = Math.round(a[1] + (b2[1] - a[1]) * t + w); if (z) { em.fillStyle = z; em.fillRect(X, Y, 2, 2); } else { em.fillStyle = '#06121c'; em.fillRect(X - 1, Y - 1, 4, 4); } } };
