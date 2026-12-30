@@ -67,7 +67,7 @@ Tous les curseurs d'équilibre sont dans `BAL`, en haut de `js/data.js`. `node t
 
 ## Performances
 
-Le jeu est dessiné à un pixel de sortie par pixel du jeu, et le navigateur l'agrandit. La ville n'est recomposée qu'une image sur deux. Les niveaux sont dans `QUALITY` (`js/render.js`) ; `Gfx` (`js/main.js`) allège tout seul si les images arrivent trop lentement, et le joueur peut choisir dans les Paramètres. Éviter `backdrop-filter` : le verre dépoli est dessiné dans le canvas (`R.hud`).
+Le jeu est dessiné à un pixel de sortie par pixel du jeu, et le navigateur l'agrandit. La ville n'est recomposée qu'une image sur deux. Les niveaux sont dans `QUALITY` (`js/render.js`) ; `Gfx` (`js/main.js`) allège tout seul si les images arrivent trop lentement, et le joueur peut choisir dans les Paramètres. Le flou des boutons est en CSS (classe `flou`) ; c'est le premier effet retiré si le jeu rame.
 
 ## Sauvegarde
 

@@ -258,3 +258,10 @@ header{position:absolute;top:var(--t);left:var(--l)}#now{position:absolute;left:
 .suivi{max-height:100%;overflow-y:auto;scrollbar-width:none}#now{max-height:100%}
 @media(max-height:430px){#tS{gap:1px;margin-top:3px}#tS button{padding:2px 4px;gap:6px}#tStop{min-height:24px}}
 @media(orientation:portrait),(max-height:430px){#now:has(#more[hidden]) #tS li:not(.now),#now:has(#more[hidden]) #tStop{display:none}}@media(orientation:portrait){.suivi{max-height:46vh}}
+
+/* verre dépoli porté par les boutons eux-mêmes : il disparaît avec eux */
+.flou :is(header,#lum,.ic,#tuto,#aim,#ord,#floors button){-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+@media(orientation:landscape){.flou :is(#dock,#strip,#rail){-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}}
+@media(orientation:landscape) and (min-height:600px){.flou #dock{-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(orientation:landscape) and (max-height:599px){.flou :is(#strip,#rail){-webkit-backdrop-filter:none;backdrop-filter:none}}
+#app:not(.flou) :is(header,#lum,.ic,#strip,#rail,#floors button){background-color:#071724d9}#app:not(.flou) #floors [aria-pressed=true]{background-color:#1f5468}

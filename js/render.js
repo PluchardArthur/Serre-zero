@@ -7,10 +7,10 @@ const R = { lv: 0, n: 3, W: 0, H: 0, sc: 1, gx: 0, gy: 0, hz: 0, key: '', time: 
 let view, vk;
 const DESK = matchMedia('(orientation:landscape) and (min-height:600px)'); // ordinateur ou tablette couchée
 const buf = {}; // calques basse résolution
-const LAYERS = ['bg', 'bgE', 'st', 'stE', 'fg', 'msk', 'pl', 'lit', 'em', 'far', 'sp', 'city', 'nr', 'nrE', 'cn', 'lb', 'ln', 'bd', 'out', 'b1', 'b2', 'b3', 'mvO', 'mvE', 'h1', 'h2'];
+const LAYERS = ['bg', 'bgE', 'st', 'stE', 'fg', 'msk', 'pl', 'lit', 'em', 'far', 'sp', 'city', 'nr', 'nrE', 'cn', 'lb', 'ln', 'bd', 'out', 'b1', 'b2', 'b3', 'mvO', 'mvE'];
 // Qualité. out : pixels de sortie par pixel du jeu (le navigateur agrandit le reste), every : la ville est recomposée une image sur tant.
 const QUALITY = [{ out: 1, every: 3 }, { out: 1, every: 2 }, { out: 2, every: 1 }];
-R.ql = 1; R.tick = 0; R.hud = [];
+R.ql = 1; R.tick = 0;
 function setQuality(n) { if (R.ql === n) return; R.ql = n; if (view) resize(); }
 
 const ZOOM = 1.2; // taille de la serre à l'écran
@@ -30,7 +30,7 @@ function resize() {
   R.sc = Math.max(1, Math.min(Math.round(base * ZOOM * st), Math.max(base * st, Math.floor(max * st))) / st);
   R.dpr = dpr; R.W = Math.ceil(w / R.sc); R.H = Math.ceil(h / R.sc); R.q = Math.min(R.sc, QUALITY[R.ql].out);
   { const a = R.W * R.q, c = R.H * R.q; if (view.width !== a || view.height !== c) { view.width = a; view.height = c; } view.style.width = R.W * R.sc / dpr + 'px'; view.style.height = R.H * R.sc / dpr + 'px'; }
-  for (const k of LAYERS) { const d = k === 'b1' ? 2 : k === 'b2' ? 4 : k === 'b3' ? 8 : k === 'bd' ? 1.2 : k === 'h1' || k === 'pl' ? 2 : k === 'h2' ? 6 : 1; /* bd : léger flou du lointain, les tours proches restent nettes */ const c = mk(Math.ceil(R.W / d), Math.ceil(R.H / d)); buf[k] = c.getContext('2d'); }
+  for (const k of LAYERS) { const d = k === 'b1' ? 2 : k === 'b2' ? 4 : k === 'b3' ? 8 : k === 'bd' ? 1.2 : k === 'pl' ? 2 : 1; /* bd : léger flou du lointain, les tours proches restent nettes */ const c = mk(Math.ceil(R.W / d), Math.ceil(R.H / d)); buf[k] = c.getContext('2d'); }
   R.cx = Math.round(w / 2 / R.sc); R.bx = Math.round(R.cx - CW * n / 2);
   R.by = Math.round((R.H - low / R.sc - CH * n) / 2 + (w > h ? 14 : 0)); // au milieu de l'écran, la verrière comptant un peu
   R.gx = R.bx - o * CW; R.gy = R.by - o * CH;
@@ -312,9 +312,6 @@ function draw(s, drones, dt) {
   for (const [n, a, d] of [['b1', .22, 2], ['b2', .42, 4], ['b3', .8, 8]]) { vk.globalAlpha = Math.min(1, a * glow); const c = b[n].canvas; vk.drawImage(c, 0, 0, c.width * d * R.q, c.height * d * R.q); }
   vk.globalAlpha = .2 * glow * ease; vk.drawImage(pl.canvas, 0, 0, pl.canvas.width * 2 * R.q, pl.canvas.height * 2 * R.q);
   vk.globalAlpha = 1; vk.globalCompositeOperation = 'source-over';
-  // verre dépoli sous les boutons : dessiné ici, car le flou du navigateur coûte très cher sur téléphone
-  if (R.hud.length) { const f = R.dpr / R.sc, d = b.h2.canvas; for (const [q, z] of [[b.h1, view], [b.h2, b.h1.canvas]]) { q.globalCompositeOperation = 'copy'; q.imageSmoothingEnabled = true; q.drawImage(z, 0, 0, q.canvas.width, q.canvas.height); }
-    const kx = d.width / W, ky = d.height / H; for (const r of R.hud) { const x = Math.max(0, r[0] * f), y = Math.max(0, r[1] * f), X = Math.min(W, r[2] * f), Y = Math.min(H, r[3] * f); if (X - x > 1 && Y - y > 1) vk.drawImage(d, x * kx, y * ky, (X - x) * kx, (Y - y) * ky, x * R.q, y * R.q, (X - x) * R.q, (Y - y) * R.q); } }
   if (R.flash > 0) { vk.fillStyle = `rgba(235,255,250,${Math.min(1, R.flash)})`; vk.fillRect(0, 0, view.width, view.height); }
   if (R.dark > 0) { vk.fillStyle = `rgba(2,8,14,${Math.min(1, R.dark)})`; vk.fillRect(0, 0, view.width, view.height); }
   R.infoT = Math.max(0, R.infoT - dt);

@@ -173,7 +173,7 @@ let panel = null;
 /* ---------- Fiche d'une plante : ce qu'elle permet de créer ---------- */
 let fiche = -1, ficheKey = '';
 const usesOf = k => HYB.filter(h => PLANTS[h].from.includes(k)), mateOf = (h, k) => { const [a, b] = PLANTS[h].from; return a === k ? b : a; };
-function openFiche(k) { fiche = k; ficheKey = ''; $('fiche').hidden = k < 0; drawFiche(); if (k >= 0) $('fiche').scrollTop = 0; glassAt(); }
+function openFiche(k) { fiche = k; ficheKey = ''; $('fiche').hidden = k < 0; drawFiche(); if (k >= 0) $('fiche').scrollTop = 0; }
 function drawFiche() {
   const k = fiche; if (k < 0) return; const P = PLANTS[k], got = h => S.found.includes(h), rank = h => got(h) ? 2 : unlocked(S, mateOf(h, k)) ? 0 : 1, l = usesOf(k).sort((a, b) => rank(a) - rank(b)), done = l.filter(got).length, key = [k, S.aim, S.district, fmt(seedCost(S, k)), l.map(rank).join('')].join('|');
   if (key === ficheKey) return; ficheKey = key; const el = $('fiche'), cv = (q, c = '') => `<canvas width="30" height="30" data-k="${q}" class="${c}"></canvas>`; el.style.setProperty('--c', P.col);
@@ -555,16 +555,16 @@ function bind() {
 }
 
 /* ---------- Boucle ---------- */
-// Zones de verre dépoli, relues cinq fois par seconde.
-function glassAt() { const v = view.getBoundingClientRect(); R.hud = [...document.querySelectorAll('header,#lum,.ic,#dock,#strip,#fiche,#aim,#tuto,#floors button')].map(e => e.getBoundingClientRect()).filter(r => r.width).map(r => [r.left - v.left, r.top - v.top, r.right - v.left, r.bottom - v.top]); }
-// Qualité automatique : si les images arrivent trop lentement trois fois de suite, on allège. Le choix du joueur passe avant.
-const Gfx = { mode: 'auto', n: 0, t: 0, bad: 0, wait: 4,
-  init() { try { this.mode = localStorage['sz-gfx'] || 'auto'; setQuality(this.mode === 'beau' ? 2 : this.mode === 'fluide' || localStorage['sz-lent'] ? 0 : 1); } catch (e) { } },
-  set(m) { this.mode = m; this.bad = 0; this.wait = 4; try { localStorage['sz-gfx'] = m; delete localStorage['sz-lent']; } catch (e) { } setQuality(m === 'beau' ? 2 : m === 'fluide' ? 0 : 1); },
+// Qualité automatique : si les images arrivent trop lentement trois fois de suite, on retire d'abord le flou des boutons, puis on allège la ville.
+// Le choix du joueur passe avant. slow : nombre de crans déjà retirés, retenu d'une visite à l'autre.
+const Gfx = { mode: 'auto', slow: 0, n: 0, t: 0, bad: 0, wait: 4,
+  apply() { const m = this.mode; $('app').classList.toggle('flou', m === 'beau' || m === 'auto' && !this.slow); setQuality(m === 'beau' ? 2 : m === 'fluide' || this.slow > 1 ? 0 : 1); },
+  init() { try { this.mode = localStorage['sz-gfx'] || 'auto'; this.slow = +localStorage['sz-crans'] || 0; } catch (e) { } this.apply(); },
+  set(m) { this.mode = m; this.slow = this.bad = this.n = this.t = 0; this.wait = 4; try { localStorage['sz-gfx'] = m; delete localStorage['sz-crans']; } catch (e) { } this.apply(); },
   frame(gap) {
-    if (this.mode !== 'auto' || !R.ql || gap > .5 || document.hidden || Film.on || Reveal.on || (this.wait -= gap) > 0) return;
+    if (this.mode !== 'auto' || this.slow > 1 || gap > .5 || document.hidden || Film.on || Reveal.on || (this.wait -= gap) > 0) return;
     this.n++; if ((this.t += gap) < 1.5) return; const m = this.t / this.n; this.n = this.t = 0; this.bad = m > .042 ? this.bad + 1 : 0;
-    if (this.bad > 2) { setQuality(0); try { localStorage['sz-lent'] = 1; } catch (e) { } }
+    if (this.bad > 2) { this.slow++; this.bad = 0; this.wait = 2; try { localStorage['sz-crans'] = this.slow; } catch (e) { } this.apply(); }
   } };
 let skipDraw = 0, breedT = 0, last = 0, acc = 0, uiT = 0, saveT = 0, farT = 0;
 function frame(now) {
@@ -578,10 +578,10 @@ function frame(now) {
   if (R.fly) { R.fly.t += dt; R.fly.x += dt * R.fly.v; R.fly.y = R.fly.y0 + Math.sin(R.fly.t * 1.6) * 14; if (R.fly.x < -20 || R.fly.x > R.W + 20) R.fly = null; }
   else if (S.harv > 15 && (flyIn -= dt) < 0) { flyIn = (60 + Math.random() * 60) / (1 + .3 * lvl(S, 'luciole')); const l = Math.random() < .5; R.fly = { x: l ? -10 : R.W + 10, y: 0, y0: R.by + 6 + Math.random() * 45, v: (l ? 1 : -1) * (R.W / 11), t: 0 }; }
   if (!(Reveal.on || Film.on) || ++skipDraw % 6 === 0) draw(S, drones, dt); // la révélation a priorité
-  if ((uiT += gap) > .2) { uiT = 0; glassAt(); goals(); district(); daily(); hist.push([now, S.all]); while (hist.length > 60) hist.shift(); refresh(); }
+  if ((uiT += gap) > .2) { uiT = 0; goals(); district(); daily(); hist.push([now, S.all]); while (hist.length > 60) hist.shift(); refresh(); }
   if ((saveT += gap) > 10) { saveT = 0; save(); } if ((farT += gap) > 60) { farT = 0; save(true); }
 }
-S = load(); crews(true); Snd.on = S.snd; Mus.on = S.mus; build(); bind(); Gfx.init(); initView($('view')); glassAt(); refresh();
+S = load(); crews(true); Snd.on = S.snd; Mus.on = S.mus; build(); bind(); Gfx.init(); initView($('view')); refresh();
 ensureDay(S, today()); if (loadedAt) back((Date.now() - loadedAt) / 1000);
 toSeed();
 if (matchMedia('(orientation:portrait) and (pointer:coarse)').matches) tell('Tourne ton téléphone : le jeu est pensé pour le paysage', 'goal', 4500);
