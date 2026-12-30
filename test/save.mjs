@@ -11,6 +11,7 @@ const a = await (await P({ data })).json(); assert.match(a.code, /^[2-9A-HJKMNP-
 const b = await (await P({ data: d2, code: a.code })).json(); assert.equal(b.code, a.code);
 assert.equal((await (await G(a.code.slice(0, 4).toLowerCase() + '-' + a.code.slice(4))).json()).data, d2);
 assert.equal((await G('22222222')).status, 404); assert.equal((await G("' OR 1=1")).status, 400);
-assert.equal((await P('zut')).status, 400); assert.equal((await P({ data: '{}' })).status, 400); assert.equal((await P({ data: 'x'.repeat(9999) })).status, 413);
+assert.equal((await P('zut')).status, 400); assert.equal((await P({ data: '{}' })).status, 400); assert.equal((await P({ data: 'x'.repeat(39999) })).status, 413);
 assert.equal((await P({ data }, 'https://autre.test')).status, 403); assert.notEqual((await (await P({ data, code: '22222222' })).json()).code, '22222222');
+const G36 = Array(36).fill(null); assert.equal((await P({ data: JSON.stringify({ floors: [G36, G36, G36] }) })).status, 200); assert.equal((await P({ data: JSON.stringify({ floors: [G36, []] }) })).status, 400);
 console.log('sauvegarde par code : ok');

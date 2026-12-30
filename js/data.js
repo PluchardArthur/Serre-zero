@@ -51,7 +51,7 @@ const PLANTS = [
   { name: 'Lys-satellite', col: '#9fe8ff', cost: 4e13, time: 380, val: 6.7e8, light: .5, reach: 2, fx: { drone: .1 }, info: '+10 % par drone' },
   { name: 'Magnolia-cathédrale', col: '#ffe3f4', cost: 1.5e14, time: 420, val: 1.4e9, light: .5, reach: 1, fx: { cross: .06 }, info: 'Toute sa ligne et toute sa colonne valent 6 % de plus' },
   { name: 'Arbre-monde Zéro', col: '#aef7ff', cost: 6e14, time: 480, val: 3.3e9, light: .7, reach: 2, fx: { gold: .05 }, info: '+5 % par plante en maîtrise d’or' },
-  // Deuxième génération : les deux parents sont eux-mêmes des espèces créées. Les six dernières demandent même des parents de deuxième génération.
+  // Espèces nées d'espèces créées. La génération se calcule d'après les parents (genOf) : 44 à 57 deuxième, 58 à 62 troisième, 63 quatrième.
   { name: 'Lichen-boréal', col: '#7dffb8', cost: 12e3, time: 22, val: 330, light: .25, reach: 1, from: [6, 7], pol: 30, need: [['ripe'], ['near', 24]], fx: { first: .5 }, info: 'Commence un circuit par lui : multiplicateur +0,5' },
   { name: 'Mousse-gong', col: '#ffd98a', cost: 25e3, time: 28, val: 650, light: .3, reach: 1, from: [6, 18], pol: 36, need: [['light', 1.5]], fx: { last: .5 }, info: 'Finis un circuit par elle : multiplicateur +0,5' },
   { name: 'Jonc-solaire', col: '#fff04d', cost: 5e4, time: 34, val: 1150, light: .3, reach: 1, from: [7, 18], pol: 44, need: [['gear', 'engrais', 5]], fx: { base: .15 }, info: '+15 % par voisine issue d’une simple graine' },
@@ -72,13 +72,42 @@ const PLANTS = [
   { name: 'Bosquet de verre', col: '#e6faff', cost: 1.5e13, time: 320, val: 3.4e8, light: .6, reach: 1, from: [53, 54], pol: 480, need: [['free', 3, 53], ['gear', 'main', 6]], fx: { diverse: 3 }, info: 'Vaut le triple avec au moins 4 voisines, toutes différentes' },
   { name: 'Cœur de Tokyo', col: '#ff3f7f', cost: 1.5e14, time: 380, val: 1.3e9, light: .8, reach: 2, from: [55, 56], pol: 550, need: [['kinds', 12], ['mast', 2]], fx: { deco: .15 }, info: '+15 % par décoration sur le rebord de ta serre' },
   { name: 'Dragon Zéro', col: '#ffd76a', cost: 1.5e15, time: 480, val: 5.4e9, light: 1, reach: 2, from: [57, 62], pol: 700, need: [['kinds', 14], ['wx', 'lune']], fx: { found: .1 }, info: '+10 % par espèce créée' },
+  // Troisième génération : au moins un parent de deuxième génération. Avec les espèces 58 à 62, il y en a vingt.
+  { name: 'Genêt-aurore', col: '#ffe27a', cost: 2e8, time: 90, val: 3.2e5, light: .3, reach: 1, from: [44, 46], pol: 230, need: [['wx', 'petales']], fx: { twin: 2 }, info: 'Vaut le double à côté d’un autre genêt-aurore' },
+  { name: 'Vigne-carillon', col: '#d8ff8a', cost: 6e8, time: 110, val: 6.8e5, light: .3, reach: 1, from: [45, 48], pol: 240, need: [['near', 25], ['ripe']], fx: { aura: .15 }, info: 'Ses voisines valent 15 % de plus' },
+  { name: 'Potiron-soleil', col: '#ffb01e', cost: 2e9, time: 120, val: 1.4e6, light: .7, reach: 1, from: [46, 47], pol: 260, need: [['light', 3]], fx: { aged: [3, 40] }, info: 'Laissé mûr, il triple de valeur en 40 s. Les drones l’attendent' },
+  { name: 'Treille de minuit', col: '#7a6aff', cost: 6e9, time: 140, val: 2.8e6, light: .2, reach: 1, from: [48, 49], pol: 280, need: [['dark', 1.6], ['mast', 1]], fx: { every: [4, 4] }, info: 'Une récolte sur quatre compte quatre fois' },
+  { name: 'Belladone-éclipse', col: '#c05aff', cost: 2e10, time: 150, val: 5.5e6, light: .25, reach: 1, from: [49, 52], pol: 300, need: [['wx', 'lune'], ['mast', 1]], fx: { core: 2.5 }, info: 'Vaut deux fois et demie plus loin des bords de la serre' },
+  { name: 'Nymphéa-cyclone', col: '#6ad8ff', cost: 6e10, time: 170, val: 1.1e7, light: .45, reach: 1, from: [50, 53], pol: 320, need: [['wx', 'orage'], ['gear', 'reflet', 5]], fx: { swift: 2 }, info: 'Pousse deux fois plus vite dès qu’il y a de la météo' },
+  { name: 'Corail-cloche', col: '#ff9ac0', cost: 1.5e11, time: 190, val: 1.9e7, light: .4, reach: 1, from: [45, 51], pol: 340, need: [['free', 2, 51]], fx: { empty: .35 }, info: '+35 % par cuve vide autour de lui' },
+  { name: 'Orchidée-mercure', col: '#e0e4ff', cost: 4e11, time: 200, val: 3.4e7, light: .4, reach: 1, from: [52, 53], pol: 360, need: [['light', 3], ['near', 34]], fx: { kinds: .1 }, info: '+10 % par espèce différente dans la serre' },
+  { name: 'Bambou-fusée', col: '#ff7a5a', cost: 1e12, time: 160, val: 4.3e7, light: .4, reach: 1, from: [46, 54], pol: 380, need: [['gear', 'rotor', 6]], fx: { frenzy: [12, 6] }, info: 'Toutes les 12 récoltes, 6 s de frénésie' },
+  { name: 'Bonsaï céleste', col: '#a8c4ff', cost: 3e12, time: 240, val: 1.1e8, light: .5, reach: 1, from: [55, 57], pol: 400, need: [['kinds', 12]], fx: { caps: 60 }, info: 'Toutes les 60 récoltes, une capsule' },
+  { name: 'Lotus-magma', col: '#ff5a2a', cost: 8e12, time: 250, val: 1.9e8, light: .7, reach: 1, from: [50, 56], pol: 430, need: [['near', 30], ['gear', 'nutri', 10]], fx: { reap: 1 }, info: 'Dans un circuit, emporte aussi ses voisines mûres' },
+  { name: 'Glycine de Kirin', col: '#ffc4e8', cost: 3e13, time: 270, val: 4.1e8, light: .5, reach: 2, from: [49, 57], pol: 460, need: [['wx', 'lune'], ['mast', 2]], fx: { pol: 1 }, info: 'Donne un pollen à chaque récolte' },
+  { name: 'Citrouille-volcan', col: '#ff6a1c', cost: 8e13, time: 280, val: 7.1e8, light: .8, reach: 1, from: [47, 56], pol: 490, need: [['near', 28], ['gear', 'engrais', 12]], fx: { guardAll: 1 }, info: 'Protège toute la serre des glitchs' },
+  { name: 'Prunier-comète', col: '#ff8ab8', cost: 4e14, time: 300, val: 1.7e9, light: .5, reach: 1, from: [54, 55], pol: 520, need: [['wx', 'essaim']], fx: { mut: 80 }, info: 'Toutes les 80 récoltes, une graine mutante' },
+  { name: 'Saule-arc-en-ciel', col: '#fff4d0', cost: 2e15, time: 320, val: 4.2e9, light: .7, reach: 2, from: [53, 57], pol: 560, need: [['light', 3.5], ['kinds', 12]], fx: { auraAll: .15 }, info: 'Toute la serre vaut 15 % de plus' },
+  // Quatrième génération : au moins un parent de troisième. Avec le Dragon Zéro, il y en a douze.
+  { name: 'Orgue de mousse', col: '#9affc8', cost: 5e15, time: 260, val: 5.4e9, light: .5, reach: 1, from: [58, 65], pol: 600, need: [['gear', 'bobine', 10], ['ripe']], fx: { first: 1, last: 1 }, info: 'Au début ou à la fin d’un circuit : multiplicateur +1' },
+  { name: 'Lune abyssale', col: '#8ab4ff', cost: 2e16, time: 300, val: 1.3e10, light: .9, reach: 2, from: [59, 75], pol: 660, need: [['wx', 'brume'], ['mast', 2]], fx: { sun: 8 }, info: 'Sa valeur suit la lumière qu’elle reçoit, jusqu’à x8' },
+  { name: 'Œil du cyclone', col: '#5affe4', cost: 1e17, time: 320, val: 3.1e10, light: .6, reach: 1, from: [60, 69], pol: 720, need: [['wx', 'orage'], ['light', 4]], fx: { call: 25 }, info: 'Toutes les 25 récoltes, il appelle une météo' },
+  { name: 'Forêt de cristal', col: '#d0f4ff', cost: 5e17, time: 340, val: 7.4e10, light: .7, reach: 1, from: [61, 71], pol: 780, need: [['free', 3, 61], ['mast', 2]], fx: { drain: .4 }, info: 'Ajoute à sa valeur 40 % de celle de chaque voisine' },
+  { name: 'Esprit de Tokyo', col: '#ff5a5a', cost: 2e18, time: 360, val: 1.6e11, light: .8, reach: 2, from: [62, 73], pol: 850, need: [['kinds', 16], ['mast', 2]], fx: { gens: .5 }, info: '+50 % par génération présente dans la serre' },
+  { name: 'Forge solaire', col: '#ffc83a', cost: 1e19, time: 360, val: 3.6e11, light: 1, reach: 1, from: [66, 76], pol: 920, need: [['light', 4], ['gear', 'engrais', 15]], fx: { aged: [6, 60] }, info: 'Laissée mûre, elle vaut jusqu’à x6 en 60 s. Les drones l’attendent' },
+  { name: 'Ombre-mère', col: '#9a3aff', cost: 5e19, time: 380, val: 8.7e11, light: .1, reach: 1, from: [67, 68], pol: 1000, need: [['dark', 1.5], ['wx', 'lune']], fx: { only: 6 }, info: 'Vaut six fois plus si c’est la seule de la serre' },
+  { name: 'Ascenseur orbital', col: '#c4e8ff', cost: 2e20, time: 400, val: 1.8e12, light: .7, reach: 2, from: [72, 77], pol: 1100, need: [['gear', 'rotor', 10], ['kinds', 14]], fx: { again: .5, drone: .2 }, info: 'Repousse à partir de la moitié, et +20 % par drone' },
+  { name: 'Récif de verre', col: '#ff9ae0', cost: 1e21, time: 420, val: 4.4e12, light: .6, reach: 1, from: [61, 70], pol: 1200, need: [['free', 3, 70], ['near', 36]], fx: { empty: .9 }, info: '+90 % par cuve vide autour de lui' },
+  { name: 'Arbre-phénix', col: '#ff8a1e', cost: 5e21, time: 460, val: 1.1e13, light: 1, reach: 2, from: [74, 78], pol: 1350, need: [['wx', 'petales'], ['light', 4]], fx: { rebirth: .5 }, info: 'Une fois sur deux, mûrit de nouveau aussitôt' },
+  { name: 'Zéro absolu', col: '#ffffff', cost: 3e22, time: 600, val: 3.6e13, light: 1, reach: 2, from: [75, 78], pol: 2000, need: [['kinds', 18], ['mast', 3]], fx: { auraFound: .02 }, info: 'Toute la serre vaut 2 % de plus par espèce créée' },
 ];
-/* fx, sur la valeur de la plante : kin, ripe, young, hyb, base, col, quest, best, drone, gold, vars, deco, found (bonus par unité) ;
-   anyWx, moon, edge, only, diverse (multiplicateurs) ; sun (plafond) ; drain (part des voisines) ; auto (par un drone), tenth (une récolte sur dix).
-   Sur les autres : haste, hasteAll, row, cross, luckAura, guard. Récolte : growCol, growRow, growAll, jolt, pol, again, wxMore, luck.
-   Circuits : first, last, link. Lumière : full. */
+/* fx, sur la valeur de la plante : kin, ripe, young, hyb, base, col, quest, best, drone, gold, vars, deco, found, kinds, empty, gens (bonus par unité) ;
+   anyWx, moon, edge, core, twin, only, diverse (multiplicateurs) ; aged [maximum, secondes] ; swift (sa vitesse) ; sun (plafond) ; drain (part des voisines) ; auto (par un drone), tenth et every [n, x] (une récolte sur n).
+   Sur les autres : haste, hasteAll, row, cross, aura, auraAll, auraFound, luckAura, guard, guardAll. Récolte : growCol, growRow, growAll, jolt, pol, again, wxMore, luck, rebirth ; toutes les n récoltes : pol, caps, mut, call, frenzy [n, secondes].
+   Circuits : first, last, link, reap. Lumière : full. */
 const fxOf = k => PLANTS[k].fx || NOFX, NOFX = {};
-const FEM = k => /^(Lumiherbe|Fougère|Mousse|Morille|Liane|Orchidée|Courge|Fleur|Pivoine|Glycine|Méduse|Anémone|Tulipe|Rose|Passiflore|Citrouille|Vigne|Lanterne)/.test(PLANTS[k].name);
+const genOf = k => PLANTS[k].from ? 1 + Math.max(...PLANTS[k].from.map(genOf)) : 0;
+const FEM = k => /^(Lumiherbe|Fougère|Mousse|Morille|Liane|Orchidée|Courge|Fleur|Pivoine|Glycine|Méduse|Anémone|Tulipe|Rose|Passiflore|Citrouille|Vigne|Lanterne|Treille|Belladone|Lune|Forêt|Forge|Ombre)/.test(PLANTS[k].name);
 const isBase = k => !PLANTS[k].from;
 const BASE = PLANTS.map((_, k) => k).filter(isBase).sort((a, b) => PLANTS[a].cost - PLANTS[b].cost); // ordre de déblocage
 const HYB = PLANTS.map((_, k) => k).filter(k => !isBase(k)).sort((a, b) => PLANTS[a].cost - PLANTS[b].cost);
@@ -104,7 +133,7 @@ const mastNeed = (k, l) => Math.max(3, Math.round([25, 120, 400][l] * Math.min(1
 // Variantes rares : [nom, couleur, gain, une chance sur]
 const VARIANTS = [['dorée', '#ffd84a', 5, 60], ['holographique', '#7ff0ff', 15, 180], ['noire', '#9a4dff', 50, 600]];
 const DECOS = ['Maneki-neko', 'Lanterne', 'Daruma', 'Carillon', 'Bocal', 'Borne d’arcade', 'Bol de ramen', 'Torii'];
-const MILES = [[5, 1.25], [10, 1.6], [14, 2.5], [20, 3.2], [27, 4.2], [34, 6]]; // paliers de collection
+const MILES = [[5, 1.25], [10, 1.6], [14, 2.5], [20, 3.2], [27, 4.2], [34, 6], [45, 8.5], [60, 12]]; // paliers de collection
 
 const WEATHER = {
   petales: { name: 'Pluie de pétales', info: 'tout pousse 50 % plus vite', time: 70, col: '#ffb0dc' },
@@ -116,6 +145,7 @@ const WEATHER = {
 
 const UPGRADES = {
   terrasse: { name: 'Terrasse', info: 'Agrandit la serre', costs: [250, 8e3, 4e5], max: 3 },
+  etage: { name: 'Étage inférieur', info: 'Une serre de plus sous la première, avec sa propre équipe de drones', costs: [2e6, 1.2e9], max: 2 },
   drone: { name: 'Drone', info: 'Récolte tout seul', base: 400, mul: 9, max: 5 },
   bobine: { name: 'Bobine', info: 'Circuits plus longs d’une plante', base: 200, mul: 3.2, max: 12 },
   engrais: { name: 'Engrais quantique', info: 'Récoltes +25 %', base: 40, mul: 2.3 },

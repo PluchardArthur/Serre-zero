@@ -92,6 +92,11 @@ dialog textarea{width:100%;height:76px;background:var(--bg);color:var(--ink);bor
 /* bascule graines / espèces créées */
 #swap{display:grid;grid-template-columns:1fr 1fr;padding:0;background:var(--glass);font:400 16px/1 var(--px);color:#9fc0c8}#swap[hidden]{display:none}#swap b{font-weight:400;display:grid;place-items:center}#swap .on{background:#1f5468;color:#fff;box-shadow:inset 0 -2px var(--cy,#3df5ff)}
 #hGrid h4{grid-column:1/-1;margin:5px 0 0;font:400 20px/1 var(--px);color:#d5e8eb;display:flex;justify-content:space-between}#hGrid h4 b{font-weight:400;color:var(--ye)}#coll [hidden]{display:none}
+/* étages */
+#lift{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;box-shadow:0 0 0 6px #0a1018}
+#floors{position:absolute;display:grid;gap:3px}#floors button{position:relative;min-width:46px;height:40px;background:var(--glass);font:400 19px/1 var(--px);color:#b9d3d9;display:grid;place-content:center;justify-items:center;border-left:3px solid #35586a}
+#floors [aria-pressed=true]{color:#fff;background:#1f5468;border-color:var(--cy)}#floors .lock{color:#7f9ba4;border-style:dashed}#floors small{font-size:14px;color:#7f9ba4}#floors .can small{color:var(--cy)}#floors small:empty{display:none}#floors i{position:absolute;top:4px;right:4px;width:7px;height:7px;background:var(--ye)}
+.up.neuf{animation:pulse .5s 6 alternate;--c:#ffd23f}
 /* herbier */
 #hGrid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}.hs{aspect-ratio:1;background:var(--pan2);display:grid;place-items:center}.hs canvas{width:86%;image-rendering:pixelated;filter:brightness(0) invert(.5) opacity(.55)}
 .hs.got{background:color-mix(in srgb,var(--c) 22%,var(--pan2))}.hs.got canvas{filter:none}.hs.now{box-shadow:inset 0 -3px var(--ye)}.hs[aria-pressed=true]{outline:2px solid #fff}
@@ -132,12 +137,13 @@ dialog textarea{width:100%;height:76px;background:var(--bg);color:var(--ink);bor
 #left{position:absolute;top:var(--t);left:var(--l);width:226px;display:flex;flex-direction:column;gap:7px;align-items:stretch}.combo #aim{visibility:hidden}
 #combo{left:calc(var(--l) + 6px);top:38%}
 #msg{top:var(--t);left:calc(var(--l) + 236px);right:calc(var(--r) + 144px)}
+#floors{right:calc(var(--r) + 140px);bottom:var(--b)}
 #panel{top:0;right:0;bottom:0;width:min(350px,50vw);padding-right:env(safe-area-inset-right,0px)}
 }
 @media(orientation:landscape) and (max-height:430px){#aSteps .ok,#aLab{display:none!important}#aSteps{max-height:46px;overflow:hidden}#aim.pin #aLab{display:block!important}#aim.pin #aSteps{max-height:none;gap:3px}#aim.pin #aSteps span{padding:1px 6px}#aim.pin #coll{display:none}#aim strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#aN{align-self:center}#aCv{width:36px;height:34px}.ah{grid-template-columns:36px 1fr auto}}
 @media(orientation:landscape) and (min-height:600px){
 #combo{left:calc(var(--l) + 28px);top:34%;zoom:1.35}
-#dock{width:184px;max-height:600px;grid-template-rows:40px minmax(0,1fr) auto}#tools{grid-auto-rows:minmax(40px,auto)}#tools .tool{height:60px}#left{width:270px}#strip{grid-auto-rows:100px}.menu{height:40px}.tool svg{width:20px;height:20px}.seed span{display:block}.seed canvas{height:calc(100% - 34px)}.menu{font-size:21px}#msg{font-size:17px}.money strong{font-size:40px}.city i{width:110px}#panel{width:370px}.tab{gap:8px;padding:12px}
+#floors{right:calc(var(--r) + 196px)}#dock{width:184px;max-height:600px;grid-template-rows:40px minmax(0,1fr) auto}#tools{grid-auto-rows:minmax(40px,auto)}#tools .tool{height:60px}#left{width:270px}#strip{grid-auto-rows:100px}.menu{height:40px}.tool svg{width:20px;height:20px}.seed span{display:block}.seed canvas{height:calc(100% - 34px)}.menu{font-size:21px}#msg{font-size:17px}.money strong{font-size:40px}.city i{width:110px}#panel{width:370px}.tab{gap:8px;padding:12px}
 }
 @media(orientation:landscape){#born div{grid-row:1/3;align-self:center;text-align:left;margin-left:54%;padding:0 max(20px,env(safe-area-inset-right,0px)) 0 0}#born p{margin-inline:0}}
 /* PORTRAIT : graines en bas sur une rangée, panneau qui monte du bas */
@@ -148,10 +154,11 @@ dialog textarea{width:100%;height:76px;background:var(--bg);color:var(--ink);bor
 .seed{flex:none;width:86px;background:var(--pan2)}.seed span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#swap{flex:none;width:72px;grid-template:1fr 1fr/1fr;position:sticky;left:calc(-1*var(--l));z-index:2;background:#0b2230}.seed canvas{height:calc(100% - 33px)}
 .tool,.menu{background:var(--pan2)}#tools{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:4px}#bPause{background:var(--pan2)}.tool{gap:0}.tool svg{width:15px;height:15px}
 #menus{order:3;grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding-left:var(--l)}
-#sys{top:var(--t);right:var(--r)}.ic{width:36px}.city i{display:none!important}.money span{display:none}.money strong{font-size:30px}.money em{font-size:17px}.city i{width:48px}header{padding-right:14px}
+#sys{top:var(--t);right:var(--r)}#floors{top:calc(var(--t) + 45px);right:var(--r);grid-auto-flow:column}#floors button{min-width:50px;height:34px;font-size:18px;border-left:0;border-bottom:3px solid #35586a}#floors [aria-pressed=true]{border-color:var(--cy)}#floors button:has(small:not(:empty)){grid-auto-flow:column;gap:5px}.ic{width:36px}.city i{display:none!important}.money span{display:none}.money strong{font-size:30px}.money em{font-size:17px}.city i{width:48px}header{padding-right:14px}
 header{position:absolute;top:var(--t);left:var(--l)}#aim{position:absolute;left:var(--l);right:var(--r);bottom:calc(142px + env(safe-area-inset-bottom,0px))}#aCv{width:38px;height:35px}.ah{grid-template-columns:38px 1fr auto}
 #combo{left:0;right:0;top:calc(var(--t) + 82px);justify-items:center}.combo #msg{visibility:hidden}
 #msg{top:calc(var(--t) + 104px);left:16px;right:16px}
 #panel{left:0;right:0;bottom:0;height:min(58%,460px)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(orientation:landscape) and (max-width:700px){#floors{right:calc(var(--r) + 135px)}#floors button{min-width:40px}}

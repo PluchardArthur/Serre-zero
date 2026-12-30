@@ -1,11 +1,29 @@
 const $ = id => document.getElementById(id), KEY = 'serre-zero';
-let S, drones = [], tool = 0, goalT = 0, warn = null, hist = [], flyIn = 45, surging = false, cloud = null, loadedAt = 0, wiped = false;
+let S, squads = [[], [], []], births = [{}, {}, {}], drones = squads[0], tool = 0, goalT = 0, warn = null, hist = [], flyIn = 45, surging = false, cloud = null, loadedAt = 0, wiped = false;
+
+/* ---------- Étages : une équipe de drones et des croisements par étage ---------- */
+const FNAME = ['Toit', 'B1', 'B2'], FTEXT = ['Le toit', 'B1, la salle des eaux', 'B2, l’ancien métro'];
+function crews(fresh) { if (fresh) { squads = [[], [], []]; births = [{}, {}, {}]; } drones = squads[S.fl]; BR = births[S.fl]; }
+function lift(f) { // l'ascenseur : l'ancienne vue s'en va pendant que la nouvelle arrive
+  if (f >= floorCount(S)) { if (f > floorCount(S)) return tell(`Achète d’abord l’étage ${FNAME[f - 1]}`, '', 2500); openPanel('atelier'); const b = ui.ups.etage; b.scrollIntoView({ block: 'center' }); b.classList.add('neuf'); setTimeout(() => b.classList.remove('neuf'), 3000); return; }
+  const dir = Math.sign(f - S.fl), old = mk(view.width, view.height); old.getContext('2d').drawImage(view, 0, 0); if (!goFloor(S, f)) return;
+  chain = null; full = false; drones.hold = null; hideCombo(); mark = -1; drag = -1; R.info = -1; R.parts = []; R.floats = []; R.arcs = []; R.waves = []; WX.bolt = null; crews(); drones.lock = breedLock(S, BR);
+  Snd.tone(dir > 0 ? 420 : 210, .4, .05, 'triangle', dir > 0 ? 210 : 420); draw(S, drones, 0); refresh(); save(); tell(FTEXT[f], 'goal', 1600);
+  if (calm) return; old.id = 'lift'; const was = $('lift'); if (was) was.remove(); view.after(old); const o = { duration: 460, easing: 'cubic-bezier(.45,0,.2,1)' };
+  view.animate([{ transform: `translateY(${dir * 100}%)` }, { transform: 'none' }], o); old.animate([{ transform: 'none' }, { transform: `translateY(${-dir * 100}%)` }], o).onfinish = () => old.remove();
+}
+function drawFloors() {
+  const box = $('floors'), n = floorCount(S), on = n > 1 || S.run > UPGRADES.etage.costs[0] * .1 || S.district > 0; box.hidden = !on; if (!on) return;
+  if (!box.children.length) FNAME.forEach((t, f) => { const b = document.createElement('button'); b.innerHTML = `<span>${t}</span><small></small><i hidden></i>`; b.onclick = () => lift(f); box.append(b); });
+  [...box.children].forEach((b, f) => { const own = f < n; b.hidden = f > n; b.classList.toggle('lock', !own); b.setAttribute('aria-pressed', f === S.fl); b.setAttribute('aria-label', FTEXT[f] + (own ? '' : ', à acheter')); set(b.children[1], own ? '' : fmt(UPGRADES.etage.costs[f - 1])); b.classList.toggle('can', !own && upCost(S, 'etage') <= S.lm);
+    b.children[2].hidden = !own || f === S.fl || !S.floors[f].some(p => p && p.g >= 1 && p.r > PATIENCE + 6); }); // pastille : des plantes mûres attendent là-bas
+}
 
 /* ---------- Sauvegarde ---------- */
 function load() { try { const o = cleanState(JSON.parse(localStorage.getItem(KEY))); if (o) { loadedAt = o.t; return o; } } catch (e) { } return newState(); }
 function save(far) {
   if (!S || surging) return;
-  S.t = Date.now(); const j = JSON.stringify(S);
+  S.t = Date.now(); const j = packState(S);
   try { localStorage.setItem(KEY, j); } catch (e) { }
   if (far && cloud && !cloud.busy) { cloud.busy = true; cloud.ref.set({ j, t: S.t }).catch(() => { }).finally(() => { cloud.busy = false; }); }
 }
@@ -17,7 +35,7 @@ async function linkCloud() {
     const id = await user.id(); if (!id) return;
     const ref = db.doc(`data/users/${id}/save`), snap = await ref.get();
     if (snap.metadata && snap.metadata.fromCache) return;
-    if (snap.exists && !wiped) { const d = snap.data(), o = cleanState(JSON.parse(d.j)); if (o && o.t > loadedAt + 2000) { S = o; drones = []; sound(); back((Date.now() - o.t) / 1000); refresh(true); } }
+    if (snap.exists && !wiped) { const d = snap.data(), o = cleanState(JSON.parse(d.j)); if (o && o.t > loadedAt + 2000) { S = o; crews(true); sound(); back((Date.now() - o.t) / 1000); refresh(true); } }
     cloud = { ref, busy: false }; save(true);
   } catch (e) { }
 }
@@ -34,7 +52,7 @@ function dialog(title, html) { const d = $('dlg'); d.innerHTML = `<h2>${title}</
 // Sauvegarde par code. Sur le site : code court, gardé par le serveur. Ailleurs : code long qui contient toute la partie.
 const CODE = KEY + '-code', SITE = 'serre-zero.pages.dev', online = location.hostname === SITE || location.hostname.endsWith('.' + SITE);
 const mem = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } return null; };
-const pretty = c => c.slice(0, 4) + '-' + c.slice(4), longCode = () => btoa(JSON.stringify(S));
+const pretty = c => c.slice(0, 4) + '-' + c.slice(4), longCode = () => btoa(packState(S));
 async function api(opt, qs = '') { const c = new AbortController(), t = setTimeout(() => c.abort(), 12000); try { const r = await fetch('/api/save' + qs, { ...opt, signal: c.signal }); return { ok: r.ok, status: r.status, ...await r.json() }; } finally { clearTimeout(t); } }
 function savePanel() {
   const d = dialog('Sauvegarde', `<p>Ta partie s’enregistre toute seule sur cet appareil. ${online ? 'Crée un code pour la mettre à l’abri et la reprendre ailleurs.' : `Ce code contient toute ta partie. Colle-le ici ou sur ${SITE} pour la reprendre.`}</p>
@@ -50,7 +68,7 @@ function savePanel() {
     $$('#cSave').onclick = async e => {
       const b = e.target; b.disabled = true; say('Enregistrement…'); save();
       try {
-        const old = mem(CODE), r = await api({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: old, data: JSON.stringify(S) }) });
+        const old = mem(CODE), r = await api({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: old, data: packState(S) }) });
         if (!r.ok) throw r; mem(CODE, r.code); mem(CODE + '-t', String(r.t)); show(); Snd.buy();
         say(old === r.code ? 'Partie enregistrée. Ton code reste le même.' : 'Partie enregistrée. Note bien ce code : c’est la seule clé de ta partie.');
       } catch (x) { say('L’enregistrement a échoué. Vérifie ta connexion et réessaie.', true); }
@@ -62,7 +80,7 @@ function savePanel() {
   inp.oninput = () => { ready = null; load.textContent = 'Reprendre'; };
   inp.onkeydown = e => { if (e.key === 'Enter') load.click(); };
   load.onclick = async () => {
-    if (ready) { S = ready.s; S.t = Date.now(); drones = []; hist = []; tool = 0; stepLit = -1; sound(); if (ready.code) { mem(CODE, ready.code); mem(CODE + '-t', String(ready.t)); } save(true); refresh(); d.close(); tell('Partie reprise', 'goal'); if (ready.away) back(ready.away); return; }
+    if (ready) { S = ready.s; S.t = Date.now(); crews(true); hist = []; tool = 0; stepLit = -1; sound(); if (ready.code) { mem(CODE, ready.code); mem(CODE + '-t', String(ready.t)); } save(true); refresh(); d.close(); tell('Partie reprise', 'goal'); if (ready.away) back(ready.away); return; }
     const raw = inp.value.trim(), short = raw.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!raw) return inp.focus();
     let s = null, code = null, t = 0;
     if (short.length === 8 && raw.length < 14) {
@@ -75,7 +93,7 @@ function savePanel() {
     ready = { s, code, t, away: (Date.now() - s.t) / 1000 }; load.textContent = 'Oui, remplacer';
     say(`Partie trouvée : ${DISTRICTS[s.district % DISTRICTS.length].name}, ${fmt(s.lm)} lumens. Elle remplacera celle en cours.`);
   };
-  let sure = false; $$('#cReset').onclick = e => { if (!sure) { sure = true; e.target.textContent = 'Oui, effacer ma partie'; return; } wiped = true; S = newState(); drones = []; hist = []; tool = 0; mem(CODE, null); mem(CODE + '-t', null); save(true); refresh(); d.close(); };
+  let sure = false; $$('#cReset').onclick = e => { if (!sure) { sure = true; e.target.textContent = 'Oui, effacer ma partie'; return; } wiped = true; S = newState(); crews(true); hist = []; tool = 0; mem(CODE, null); mem(CODE + '-t', null); save(true); refresh(); d.close(); };
 }
 
 /* ---------- Dock ---------- */
@@ -96,8 +114,8 @@ function build() {
   $('bPause').onclick = () => { S.pause = !S.pause; Snd.tone(S.pause ? 500 : 330, .2, .06, 'triangle', S.pause ? 250 : 660); tell(S.pause ? 'Drones en pause : ils ne récoltent plus, même hors ligne' : 'Les drones reprennent le travail', '', 2800); save(); };
   // herbier : une fiche par hybride, avec un seul parent dévoilé tant qu'il n'est pas trouvé
   const icn = (k, w, h) => { const c = mk(w, h); c.getContext('2d').drawImage(SPR[k][STAGES - 1][2].A, (w - PW) / 2, h - OY - 2); return c; };
-  const G1 = HYB.filter(k => PLANTS[k].from.every(isBase)), G2 = HYB.filter(k => !G1.includes(k)), head = { [G1[0]]: ['Première génération', G1], [G2[0]]: ['Deuxième génération', G2], [BASE[0]]: ['Graines', BASE] };
-  [...G1, ...G2, ...BASE].forEach(k => {
+  const gens = ['Première', 'Deuxième', 'Troisième', 'Quatrième'].map((n, i) => [n + ' génération', HYB.filter(k => genOf(k) === i + 1)]).concat([['Graines', BASE]]), head = Object.fromEntries(gens.map(g => [g[1][0], g]));
+  gens.flatMap(g => g[1]).forEach(k => {
     if (head[k]) { const h = document.createElement('h4'); h.innerHTML = `${head[k][0]} <b></b>`; $('hGrid').append(h); ui.heads.push([h.lastChild, head[k][1]]); }
     const d = document.createElement('button'); d.className = 'hs'; d.style.setProperty('--c', PLANTS[k].col); d.append(icn(k, 30, 30)); d.setAttribute('aria-label', 'Fiche espèce'); d.onclick = () => { card = card === k ? -2 : k; Snd.tick(); refresh(); if (card === k) $('hCard').scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' }); }; $('hGrid').append(d); ui.herb[k] = d; if (isBase(k)) return;
     const s = icn(k, 26, 26); s.style.setProperty('--c', PLANTS[k].col); $('coll').append(s); ui.coll[k] = s;
@@ -107,7 +125,7 @@ function build() {
   $('ordX').onclick = () => { if (performance.now() - skip < 3000) { endOrder(S, 25); tell('Quête passée, une autre arrive bientôt'); } else { skip = performance.now(); tell('Touche encore la croix pour passer cette quête'); } };
   $('ordN').onclick = () => { if (S.ord) tell(`${HOW[S.ord.type](S.ord)}. Récompense : ${prize(S.ord)}`, 'goal', 8000); };
   const row = (box, k, o, fn) => { const b = document.createElement('button'); b.className = 'up'; b.innerHTML = `${icon(k)}<strong>${o.name}<i></i></strong><small>${o.info}</small><em></em>`; b.onclick = fn; box.append(b); return b; };
-  for (const k in UPGRADES) ui.ups[k] = row($('atelier'), k, UPGRADES[k], () => { if (!buyUp(S, k)) return Snd.no(); const big = TECH[k] && lvl(S, k) === TECH[k][0]; refresh(); save(); setTimeout(() => gearPop(k, big), 90); if (big) { Snd.gold(); R.pulse = .8; tell(`Mutation technologique : ${TECH[k][1]}. ${TECH[k][2][0].toUpperCase() + TECH[k][2].slice(1)}`, 'goal', 6000); } else Snd.buy(); });
+  for (const k in UPGRADES) ui.ups[k] = row($('atelier'), k, UPGRADES[k], () => { if (!buyUp(S, k)) return Snd.no(); const big = TECH[k] && lvl(S, k) === TECH[k][0]; refresh(); save(); if (k === 'etage') { openPanel(null); lift(floorCount(S) - 1); Snd.gold(); return; } setTimeout(() => gearPop(k, big), 90); if (big) { Snd.gold(); R.pulse = .8; tell(`Mutation technologique : ${TECH[k][1]}. ${TECH[k][2][0].toUpperCase() + TECH[k][2].slice(1)}`, 'goal', 6000); } else Snd.buy(); });
   const L = $('labo'); L.innerHTML = '<div class="surge"><p id="sTxt"></p><button class="big" id="sGo"></button></div><p class="mut" id="mTxt"></p>';
   $('sGo').onclick = askSurge;
   for (const k in LAB) ui.labs[k] = row(L, k, LAB[k], () => { if (buyLab(S, k)) { Snd.buy(); refresh(true); save(true); } else Snd.no(); });
@@ -161,7 +179,7 @@ function refresh() {
   set($('sTxt'), g ? 'Le quartier est rallumé. Fais tout disjoncter et recommence plus loin, plus fort.' : `Produis ${fmt(goalOf(S))} lumens dans ce quartier pour tout faire disjoncter et gagner des graines mutantes. Tu en es à ${fmt(S.run)}.`);
   set($('mTxt'), `Graines mutantes : ${S.mut}. Leurs bonus restent pour toujours.`);
   $('pol').hidden = !S.pol && !S.found.length; if ($('pol').dataset.n !== String(S.pol)) { $('pol').dataset.n = S.pol; $('pol').innerHTML = icon('pollen') + fmt(S.pol); }
-  drawAim();
+  drawFloors(); drawAim();
   { const b = $('bPause'), k = droneCount(S) ? S.pause ? 'pause' : 'drone' : ''; if (b.dataset.k !== k) { b.dataset.k = k; b.hidden = !k; if (k) { b.innerHTML = icon(k) + `<span>${S.pause ? 'En pause' : 'Drones actifs'}</span>`; b.setAttribute('aria-pressed', S.pause); } } }
   drawOrder();
   $('wx').hidden = !S.wx; if (S.wx) { set($('wx'), `${WEATHER[S.wx.k].name} ${Math.ceil(S.wx.t)} s`); $('wx').style.color = WEATHER[S.wx.k].col; }
@@ -216,7 +234,8 @@ function daily() {
   const b = $('bGift').querySelector('b'); b.hidden = !S.caps; set(b, String(S.caps)); $('bGift').classList.toggle('has', S.caps > 0);
 }
 // Montée de maîtrise et variantes : un message, et le grand écran pour les moments rares
-function milestones(i, k, r, auto) {
+function milestones(i, k, r, auto, far) { // far : récolte sur un autre étage, rien à dessiner
+  const burst = far ? () => { } : window.burst, wave = far ? () => { } : window.wave; if (far && !r.first && !r.up) return;
   const P = PLANTS[k];
   if (r.q) {
     const v = VARIANTS[r.q - 1], n = varCount(S); burst(i, v[1], 50); wave(i, v[1]); Snd.gold();
@@ -264,11 +283,12 @@ let surgeT = 0;
 function playSurge(dt) { // montée douce, noir, puis le nouveau quartier apparaît
   const a = surgeT; surgeT += dt;
   if (surgeT < 2.4) R.flash = Math.pow(surgeT / 2.4, 3);
-  else if (a < 2.4) { R.flash = 0; R.dark = 1; surge(S); drones = []; tool = 0; hist = []; for (const k in BR) delete BR[k]; surging = false; save(true); surging = true; openPanel('labo'); stepLit = 0; }
+  else if (a < 2.4) { R.flash = 0; R.dark = 1; surge(S); crews(true); tool = 0; hist = []; surging = false; save(true); surging = true; openPanel('labo'); stepLit = 0; }
   else { R.dark = Math.max(0, 1 - (surgeT - 3) / 1.8); if (surgeT > 4.8) { surging = false; R.dark = 0; tell(`Nouveau quartier : ${DISTRICTS[S.district % DISTRICTS.length].name}. Dépense tes graines mutantes au Labo`, 'goal', 6000); } }
 }
 
 /* ---------- Gestes sur la serre ---------- */
+const onFar = (f, k, r) => milestones(0, k, r, true, true);
 function onHarvest(i, r, auto, k) { popHarvest(i, k === undefined ? S.grid[i].k : k, r, auto); }
 function onCombo(c, m, total, pol) { // combo réussi par un drone : éclair le long du circuit et multiplicateur affiché
   for (let n = 1; n < c.length; n++) arc(c[n - 1], c[n]); const i = c[c.length - 1], [x, y] = cellXY(i), t = mulText(m) + (pol ? ' +' + pol : '');
@@ -340,8 +360,9 @@ const HOW = {
   glitch: o => `Soigne ${o.need[0].n} glitchs`,
 };
 const prize = o => `${fmt(o.lm)} lumens, ${o.pol} pollens${o.mut ? ', 1 graine mutante' : ''} et 1 capsule`;
-function born(r) {
-  if (!r) return; const P = PLANTS[r.k]; arc(r.i, r.at); arc(r.j, r.at); burst(r.at, P.col, 60); wave(r.at, P.col); wave(r.i, P.col); if (!r.fresh) Snd.gold(); R.pulse = r.fresh ? .7 : .25; save();
+function born(r, far) {
+  if (!r) return; const P = PLANTS[r.k]; if (far) { save(); if (r.fresh) Reveal.show(r.k); else tell(`${FEM(r.k) ? 'Une' : 'Un'} ${P.name} est né${FEM(r.k) ? 'e' : ''} à l’étage ${FNAME[far.f]}`, 'goal', 2500); return; }
+  arc(r.i, r.at); arc(r.j, r.at); burst(r.at, P.col, 60); wave(r.at, P.col); wave(r.i, P.col); if (!r.fresh) Snd.gold(); R.pulse = r.fresh ? .7 : .25; save();
   if (r.fresh) { chain = null; drones.hold = null; hideCombo(); Reveal.show(r.k); } else tell(`${FEM(r.k) ? 'Une' : 'Un'} ${P.name} est né${FEM(r.k) ? 'e' : ''}`, 'goal', 2500);
 }
 let wxFly = 0;
@@ -379,7 +400,7 @@ function frame(now) {
   const gap = (now - last) / 1000; if (gap < .03) return; last = now;
   if (gap > 60) back(gap);
   acc += Math.min(gap, 60);
-  while (acc >= .1) { acc -= .1; if (!surging) { step(S, drones, .1, onHarvest, onCombo); if (gap < 5) { stepGlitch(S, .1); orders(.1); weather(.1); if ((breedT += .1) >= .5) { breedT = 0; born(stepBreed(S, BR, .5)); drones.lock = breedLock(S, BR); } } } }
+  while (acc >= .1) { acc -= .1; if (!surging) { stepAll(S, squads, .1, onHarvest, onCombo, onFar); if (gap < 5) { stepGlitch(S, .1); orders(.1); weather(.1); if ((breedT += .1) >= .5) { breedT = 0; const here = S.fl, got = perFloor(S, f => { const r = stepBreed(S, births[f], .5); squads[f].lock = breedLock(S, births[f]); return r; }); got.forEach((r, f) => born(r, f === here ? null : { f })); } } } }
   const dt = Math.min(gap, .1);
   R.chain = chain; R.mark = mark; if (surging) playSurge(dt);
   if (R.fly) { R.fly.t += dt; R.fly.x += dt * R.fly.v; R.fly.y = R.fly.y0 + Math.sin(R.fly.t * 1.6) * 14; if (R.fly.x < -20 || R.fly.x > R.W + 20) R.fly = null; }
@@ -388,7 +409,7 @@ function frame(now) {
   if ((uiT += gap) > .2) { uiT = 0; goals(); district(); daily(); hist.push([now, S.all]); while (hist.length > 60) hist.shift(); refresh(); }
   if ((saveT += gap) > 10) { saveT = 0; save(); } if ((farT += gap) > 60) { farT = 0; save(true); }
 }
-S = load(); Snd.on = S.snd; Mus.on = S.snd && S.mus; build(); bind(); initView($('view')); refresh();
+S = load(); crews(true); Snd.on = S.snd; Mus.on = S.snd && S.mus; build(); bind(); initView($('view')); refresh();
 ensureDay(S, today()); if (loadedAt) back((Date.now() - loadedAt) / 1000);
 toSeed();
 if (matchMedia('(orientation:portrait) and (pointer:coarse)').matches) tell('Tourne ton téléphone : le jeu est pensé pour le paysage', 'goal', 4500);

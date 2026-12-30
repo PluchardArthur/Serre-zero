@@ -15,10 +15,11 @@ export async function onRequestGet({ request, env }) {
 export async function onRequestPost({ request, env }) {
   if (request.headers.get('origin') !== new URL(request.url).origin) return json({ error: 'origine' }, 403);
   const text = await request.text();
-  if (text.length > 9000) return json({ error: 'taille' }, 413);
+  if (text.length > 30000) return json({ error: 'taille' }, 413);
   let body, save;
   try { body = JSON.parse(text); save = JSON.parse(body.data); } catch (e) { return json({ error: 'format' }, 400); }
-  if (!save || !Array.isArray(save.grid) || save.grid.length !== 36) return json({ error: 'format' }, 400);
+  const floors = save && (save.floors || [save.grid]); // une grille par étage ; les anciennes parties n'en ont qu'une
+  if (!Array.isArray(floors) || !floors.length || floors.length > 3 || floors.some(g => !Array.isArray(g) || g.length !== 36)) return json({ error: 'format' }, 400);
   const t = Date.now(), old = tidy(body.code);
   if (old) {
     const r = await env.DB.prepare('UPDATE saves SET data = ?, t = ? WHERE code = ?').bind(body.data, t, old).run();
