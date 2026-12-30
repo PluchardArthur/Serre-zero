@@ -28,7 +28,7 @@ Ouvre `index.html` dans un navigateur. Il n'y a rien à installer.
 - **Retour** : après une absence, une plante de la serre a muté.
 - **Temps de pousse** : chaque graine pousse plus lentement que la précédente (`grow0`, `growA`, `growB` dans `BAL`). Certaines sont exigeantes et ne poussent qu'à bonne lumière, bien entourées, au bord, pendant une météo… (`NEEDS`).
 - **Glitch** : une plante qui grésille est bloquée et contamine ses voisines de même espèce. Touche-la pour la soigner.
-- **Quêtes** : récoltes, espèces à créer, circuits, glitchs à soigner.
+- **Quêtes** : réglées sur la partie du moment (`newOrder`) : le revenu réel des 45 dernières secondes, ce qu'on peut payer et ce qui pousse déjà. Sept sortes : récolter, produire, planter, améliorer, circuits, glitchs, créer une espèce.
 - **Météo** : pluie de pétales, orage, brume, pleine lune, nuée de lucioles.
 - **Équipement** : sept améliorations (`SHOP`), chacune visible dans la serre. Certaines en regroupent deux (`MERGED`).
 - **Pilotage** : cette amélioration accélère les drones, puis les fait récolter en circuit.

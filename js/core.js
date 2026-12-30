@@ -207,13 +207,13 @@ function upCost(s, k) {
 }
 const labCost = (s, k) => LAB[k].max && lab(s, k) >= LAB[k].max ? Infinity : (LAB[k].from || 1) * (1 + lab(s, k) * (lab(s, k) + 1) / 2);
 
-function earn(s, n) { s.lm += n; s.run += n; s.all += n; }
+function earn(s, n) { s.lm += n; s.run += n; s.all += n; orderHit(s, 'gain', () => true, n); }
 const sprout = k => ({ k, g: 0, r: 0, v: 0, s: 0, q: 0 });
 function addPollen(s, n) { if (wxIs(s, 'lune')) n *= 2; s.pol += n; dayHit(s, 'pollen', n); return n; }
 function plant(s, i, k) {
   const c = seedCost(s, k);
   if (s.grid[i] || !isOpen(s, i) || s.lm < c) return false;
-  s.lm -= c; s.grid[i] = sprout(k); s.grid[i].c = c; s.plan[s.fl][i] = k;
+  s.lm -= c; s.grid[i] = sprout(k); s.grid[i].c = c; s.plan[s.fl][i] = k; orderHit(s, 'pose', q => q.k === k);
   return true;
 }
 function pull(s, i) {
@@ -533,7 +533,7 @@ function dayHit(s, type, n, k) { const d = s.day; if (d && !d.done && d.type ===
 function ensureDay(s, key) {
   if (s.day && s.day.d === key) return false;
   let h = 7; for (const c of key) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; const f = (n, q) => (h >>> q) % n;
-  const types = s.harv < 60 ? ['recolte'] : s.harv < 200 ? ['recolte', 'plante', 'circuit', 'pollen'] : Object.keys(DAY).filter(t => t !== 'glitch' || has(s, 'glitch')), type = types[f(types.length, 3)], pool = BASE.slice(0, s.seen), k = pool[Math.max(0, pool.length - 1 - f(3, 9))];
+  const types = s.harv < 60 ? ['recolte'] : s.harv < 200 ? ['recolte', 'plante', 'circuit', 'pollen'] : Object.keys(DAY).filter(t => t !== 'glitch' || has(s, 'glitch')), type = types[f(types.length, 3)], can = BASE.slice(0, s.seen).filter(k => seedCost(s, k) <= Math.max(100, s.lm)), pool = can.length ? can : [BASE[0]], k = pool[Math.max(0, pool.length - 1 - f(3, 9))];
   s.day = { d: key, type, k, len: Math.max(3, chainMax(s) - 1), p: 0, done: false, n: { recolte: 150 + f(4, 12) * 50, plante: Math.max(6, Math.round(500 / PLANTS[k].time)), circuit: 8 + f(3, 12) * 2, pollen: 30 + f(3, 12) * 10, variante: 2, glitch: 8 }[type] };
   return true;
 }
@@ -585,29 +585,43 @@ function cure(s, i) {
 /* ---------- Commandes ---------- */
 const boostK = s => Math.pow(1 + BAL.engrais, lvl(s, 'engrais')) * Math.pow(BAL.seve, lab(s, 'seve'));
 const upBase = ([, k0, n0], s) => { const [k, n] = needLvl(k0, n0); return rawUp(UPGRADES[k], n - 1) * priceK(s); };
+// Revenu réel par seconde, lissé sur 45 s : c'est lui qui règle les quêtes. Il n'est pas enregistré, et repart de l'estimation.
+const INC = new WeakMap();
+function trackIncome(s, dt) { const o = INC.get(s); if (!o) return INC.set(s, { v: ratePerSec(s), all: s.all }); o.v += ((s.all - o.all) / dt - o.v) * Math.min(1, dt / 45); o.all = s.all; }
+const income = s => Math.max((INC.get(s) || { v: 0 }).v, ratePerSec(s) * .5, .5);
+const deuxChiffres = n => { const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, n))) - 1)); return Math.max(1, Math.round(n / p) * p); }; // deux chiffres : 47 k plutôt que 46 812
+// Une quête se règle toujours sur la partie du moment : ce qu'on gagne (income), ce qu'on peut payer (purse), ce qui pousse déjà.
 function newOrder(s, rnd = Math.random) {
-  const rich = Math.max(ratePerSec(s) * 60 * BAL.order, s.lm * .03, 60), roll = rnd();
-  // une quête sur trois demande de créer une espèce encore inconnue, si ses deux parents sont débloqués
-  const born = HYB.filter(k => !s.found.includes(k) && PLANTS[k].from.every(p => unlocked(s, p)) && soon(s, k) && PLANTS[k].need.every(c => c[0] !== 'gear' || upBase(c, s) < s.lm * 30 + 2e3)).slice(0, 3);
-  if (born.length && roll < .38) { const k = born[rnd() * born.length | 0]; return { type: 'espece', need: [{ k, n: 1, d: 0 }], end: 600, max: 600, lm: Math.ceil(rich * 2.5), pol: 6 + Math.round(PLANTS[k].pol / 4), mut: 1 }; }
-  if (roll > .84) { const len = Math.max(4, chainMax(s) - 1); return { type: 'circuit', need: [{ len, kinds: Math.min(3, species(s)), n: 3, d: 0 }], end: 200, max: 200, lm: Math.ceil(rich * 2), pol: 8 }; }
-  if (roll > .74 && s.harv > 120 && has(s, 'glitch')) { if (!s.grid.some(p => p && p.v)) s.vir = Math.min(s.vir, 8); return { type: 'glitch', need: [{ n: 4, d: 0 }], end: 240, max: 240, lm: Math.ceil(rich * 2), pol: 6 }; }
-  const pool = [...BASE.slice(0, s.seen), ...s.found].filter(k => seedCost(s, k) < s.lm * 4 + 200 || s.grid.some(p => p && p.k === k));
-  if (!pool.length) return null;
-  const need = [], c = [...pool].sort((a, b) => PLANTS[b].cost - PLANTS[a].cost).slice(0, 5); let T = 0, val = 0;
-  for (let n = Math.min(c.length, rnd() < .55 ? 2 : rnd() < .5 ? 1 : 3); n > 0; n--) { const k = c.splice(rnd() * c.length | 0, 1)[0], q = Math.max(2, Math.min(14, Math.round(240 / PLANTS[k].time * (.7 + rnd() * .6)))); need.push({ k, n: q, d: 0 }); T = Math.max(T, PLANTS[k].time); val += PLANTS[k].val * q; }
-  const end = Math.round(160 + T * 1.8);
-  return { type: 'recolte', need, end, max: end, lm: Math.ceil(Math.max(60, Math.min(val * BAL.orderVal * boostK(s), rich * 3))), pol: 3 + need.length * 2 };
+  const inc = income(s), purse = Math.max(s.lm, inc * 60), rich = Math.max(inc * 90, s.lm * .02, 40), known = [...BASE.slice(0, s.seen), ...s.found], count = {}, l = []; perFloor(s, () => s.grid.forEach((p, i) => { if (p && growOk(s, i)) { const c = count[p.k] = count[p.k] || { n: 0, t: 0 }; c.n++; c.t += PLANTS[p.k].time / speedAt(s, i); } }));
+  const pay = m => Math.ceil(Math.max(20, deuxChiffres(rich * m))), top = Math.max(0, ...Object.keys(count).map(k => PLANTS[k].cost)), quest = (type, need, end, m, pol, more = {}) => l.push([more.w || 1, () => ({ type, need, end, max: end, lm: Math.max(more.min || 0, pay(m)), pol, ...(more.mut ? { mut: more.mut } : {}) })]);
+  // récolter ce qui pousse déjà : de quoi tenir une à deux minutes au rythme de la serre
+  const grown = Object.keys(count).map(Number).sort((a, b) => PLANTS[b].cost - PLANTS[a].cost).slice(0, 4); if (grown.length) { const ks = grown.sort(() => rnd() - .5).slice(0, 1 + (rnd() * Math.min(2, grown.length) | 0)); quest('recolte', ks.map(k => ({ k, n: Math.max(2, Math.min(16, Math.round(55 * count[k].n / (count[k].t / count[k].n + 5)))), d: 0 })), 210, 1, 3 + ks.length * 2, { w: 1.2 }); }
+  quest('gain', [{ n: deuxChiffres(Math.max(30, inc * 110)), d: 0 }], 200, .8, 5);
+  // planter la meilleure graine qu'on peut vraiment s'offrir
+  { const k = known.filter(k => seedCost(s, k) * 2.3 <= purse && PLANTS[k].cost >= top * .02).sort((a, b) => PLANTS[b].cost - PLANTS[a].cost)[0]; if (k !== undefined && s.grid.some((p, i) => !p && isOpen(s, i))) quest('pose', [{ k, n: 2, d: 0 }], 240, 1, 5, { min: Math.ceil(seedCost(s, k) * 2.5) }); }
+  // acheter l'amélioration abordable la plus chère
+  { const k = SHOP.filter(k => upCost(s, k) <= purse * 1.2 && upCost(s, k) >= purse * .02).sort((a, b) => upCost(s, b) - upCost(s, a))[0]; if (k) quest('amelio', [{ u: k, n: 1, d: 0 }], 240, 1, 5, { min: Math.ceil(upCost(s, k) * .5), w: .8 }); }
+  { const n = s.grid.filter(Boolean).length, len = Math.min(10, Math.max(3, Math.round(Math.min(chainMax(s), n) * .6))); if (n >= len + 1) quest('circuit', [{ len, kinds: Math.min(3, species(s), len - 1), n: 3, d: 0 }], 200, 1.4, 8); }
+  if (s.harv > 120 && has(s, 'glitch')) quest('glitch', [{ n: 4, d: 0 }], 240, 1.2, 6, { w: .6 });
+  // créer une espèce : seulement si l'on peut payer ses parents et ses équipements maintenant
+  const born = HYB.filter(k => !s.found.includes(k) && PLANTS[k].from.every(p => unlocked(s, p) && (count[p] || seedCost(s, p) * 1.3 <= purse)) && soon(s, k) && PLANTS[k].need.every(c => c[0] !== 'mast' && (c[0] !== 'gear' || lvl(s, c[1]) >= c[2] || upBase(c, s) < purse))).slice(0, 3);
+  if (born.length) { const k = born[rnd() * born.length | 0]; quest('espece', [{ k, n: 1, d: 0 }], 600, 2.5, 6 + Math.round(PLANTS[k].pol / 4), { w: 1.6, mut: 1 }); }
+  const all = l.filter(q => q[1]().type !== s.lastOrd), pool = all.length ? all : l; let x = rnd() * pool.reduce((a, q) => a + q[0], 0); const o = (pool.find(q => (x -= q[0]) < 0) || pool[0])[1](); // jamais deux fois de suite la même sorte
+  s.lastOrd = o.type; if (o.type === 'glitch' && !s.grid.some(p => p && p.v)) s.vir = Math.min(s.vir, 8); return o;
 }
+const orderHit = (s, type, f, n = 1) => { const o = s.ord; if (o && o.type === type) for (const q of o.need) if (f(q)) q.d = Math.min(q.n, q.d + n); };
 // Rend 'new', 'done' ou 'late' quand quelque chose change.
+// Plus rien ne pousse et pas de quoi planter : on offre la première graine.
+function rescue(s) { const c = seedCost(s, 0); if (s.lm >= c || s.floors.some(g => g.some(Boolean))) return false; s.lm = c; return true; }
 function stepOrder(s, dt) {
+  trackIncome(s, dt);
   if (!s.ord) { if (s.harv < 40 || (s.ordIn -= dt) > 0) return null; s.ord = newOrder(s); return s.ord ? 'new' : null; }
-  if (s.ord.need.every(q => q.d >= q.n)) { earn(s, s.ord.lm * (tal(s, 2) ? 2 : 1)); addPollen(s, s.ord.pol); s.mut += s.ord.mut || 0; s.caps++; s.ordN++; return 'done'; }
+  if (s.ord.need.every(q => q.d >= q.n)) { earn(s, s.ord.lm * (tal(s, 2) ? 2 : 1)); addPollen(s, s.ord.pol); s.mut += s.ord.mut || 0; s.caps++; s.ordN++; if (INC.has(s)) INC.get(s).all = s.all; return 'done'; }
   s.ord.end -= dt; return s.ord.end <= 0 ? 'late' : null;
 }
 function endOrder(s, wait) { s.ord = null; s.ordIn = wait; }
 
-function buyUp(s, k) { const c = upCost(s, k); if (s.lm < c) return false; s.lm -= c; s.up[k] = lvl(s, k) + 1; return true; }
+function buyUp(s, k) { const c = upCost(s, k); if (s.lm < c) return false; s.lm -= c; s.up[k] = lvl(s, k) + 1; orderHit(s, 'amelio', q => q.u === k); return true; }
 function buyLab(s, k) { const c = labCost(s, k); if (s.mut < c) return false; s.mut -= c; s.lab[k] = lab(s, k) + 1; return true; }
 
 const mutGain = s => s.run < goalOf(s) ? 0 : Math.floor(3 * Math.pow(s.run / goalOf(s), .4)) + s.district;
@@ -615,6 +629,7 @@ const startLm = s => 12 * Math.pow(BAL.eclair, lab(s, 'eclair'));
 function surge(s) {
   const g = mutGain(s); if (!g) return 0;
   s.mut += g; s.district++; s.run = 0; s.up = {}; s.floors = Array.from({ length: FLOORS }, emptyGrid); s.fl = 0; s.cli = null; s.cliIn = 45; rollTalents(s); s.frenzy = 0; s.fev = 0; s.pal = 0; s.wx = null; s.wxIn = 120; s.ord = null; s.ordIn = 60; s.vir = 60; s.lm = startLm(s);
+  INC.delete(s); // le revenu de l'ancienne ville ne compte plus
   return g;
 }
 

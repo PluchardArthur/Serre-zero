@@ -310,12 +310,12 @@ function milestones(i, k, r, auto, far) { // far : récolte sur un autre étage,
 let ordKey = '';
 function drawOrder() {
   const o = S.ord, el = $('ord'); el.hidden = !o; if (!o) { ordKey = ''; return; }
-  const key = JSON.stringify(o.need) + S.found.length; if (key !== ordKey) {
+  const key = JSON.stringify(o.need.map(n => [n.k, o.type === 'gain' ? fmt(n.d) : n.d])) + o.type + S.found.length; if (key !== ordKey) {
     ordKey = key; const box = $('ordN'); box.textContent = '';
     for (const n of o.need) {
       const s = document.createElement('span'), done = n.d >= n.n; s.className = done ? 'ok' : '';
-      if (n.k !== undefined) { const c = mk(30, 33); c.getContext('2d').drawImage(SPR[n.k][STAGES - 1][2].A, 0, -7); if (o.type === 'espece' && !S.found.includes(n.k)) c.className = 'ombre'; s.append(c); s.title = PLANTS[n.k].name; } else s.innerHTML = icon(o.type === 'circuit' ? 'bobine' : 'mutation');
-      s.append(done ? 'fait' : o.type === 'espece' ? 'à créer' : `${n.d}/${n.n}`); box.append(s);
+      if (n.k !== undefined) { const c = mk(30, 33); c.getContext('2d').drawImage(SPR[n.k][STAGES - 1][2].A, 0, -7); if (o.type === 'espece' && !S.found.includes(n.k)) c.className = 'ombre'; s.append(c); s.title = PLANTS[n.k].name; } else s.innerHTML = icon(n.u || { circuit: 'bobine', gain: 'ampoule' }[o.type] || 'mutation');
+      s.append(done ? 'fait' : o.type === 'espece' ? 'à créer' : o.type === 'amelio' ? 'à acheter' : o.type === 'gain' ? `${fmt(n.d)} / ${fmt(n.n)}` : `${n.d}/${n.n}`); box.append(s);
     }
   }
   $('ordT').style.width = 100 * o.end / o.max + '%'; $('ordT').className = o.end < 30 ? 'hurry' : '';
@@ -368,7 +368,7 @@ function nowGoal(now) {
   if (T && !T.long && !stepOld[T.id]) return step(T);
   let live = null; for (const q in BR) if (!live || BR[q] > live[1]) live = [q, BR[q]];
   if (live) { const [i, j] = live[0].split('-').map(Number), k = S.grid[i] && S.grid[j] ? pairKind(S, i, j) : -1; return { id: 'nait', lab: 'Naissance', t: k >= 0 && S.found.includes(k) ? PLANTS[k].name : 'Espèce inconnue', d: 'Elle arrive : ne récolte pas ses parents', p: live[1] / BREED }; }
-  const o = S.ord; if (o && o.type !== 'espece') return { id: 'quete', lab: `Quête · ${clock(Math.ceil(o.end))}`, t: { recolte: 'Commande', circuit: 'Longs circuits', glitch: 'Nettoyage' }[o.type], d: HOW[o.type](o), p: o.need.reduce((a, q) => a + q.d / q.n, 0) / o.need.length };
+  const o = S.ord; if (o && o.type !== 'espece') return { id: 'quete', lab: `Quête · ${clock(Math.ceil(o.end))}`, t: { recolte: 'Commande', circuit: 'Longs circuits', glitch: 'Nettoyage', gain: 'Coup de feu', pose: 'Nouvelle pousse', amelio: 'Mise à niveau' }[o.type], d: `${HOW[o.type](o)}. Tu gagnes ${fmt(o.lm * (tal(S, 2) ? 2 : 1))} lumens`, b: o.type === 'amelio' ? 'Ouvrir l’Atelier' : '', f: () => openPanel('atelier'), p: o.need.reduce((a, q) => a + q.d / q.n, 0) / o.need.length };
   const k = aimOf(S), pin = k >= 0 && (S.aim === k || o); if (k >= 0 && PLANTS[k].from.every(p => unlocked(S, p)) && (pin || soon(S, k))) {
     const g = guide(S, k), lab = S.aim === k ? 'Espèce suivie' : o ? `Quête · ${clock(Math.ceil(o.end))}` : 'Nouvelle espèce';
     if (g && (g.cells.length || g.clear >= 0)) { const c = guideCost(S, g), out = g.cells.filter(q => S.grid[q.i]).length + g.clears.length; if (pin || c <= S.lm * 8 + 50) return { id: 'pose' + k, lab, guide: g, t: c <= S.lm ? 'Un croisement possible' : 'Prépare un croisement', d: `${g.cells.length ? `Pose ${names(g.cells)} sur les cuves vertes` : 'Libère la cuve rouge'}${c > S.lm ? `. Il te faut ${fmt(c)} lumens` : ''}`, b: c <= S.lm ? `Placer${c ? ' · ' + fmt(c) : ''}${out ? `, en retire ${out}` : ''}` : '', f: () => autoPose(g), p: Math.min(1, c ? S.lm / c : 1) }; }
@@ -487,6 +487,7 @@ function crossTap(i) {
   tuto('pollen'); const r = pollinate(S, BR, i); mark = i; if (r.why) { Snd.tick(); return tell(r.why, '', 6000); } mark = -1; born(r);
 }
 const HOW = {
+  gain: o => `Produis ${fmt(o.need[0].n)} lumens`, pose: o => `Plante ${o.need[0].n} ${PLANTS[o.need[0].k].name}`, amelio: o => `Achète un niveau de ${UPGRADES[o.need[0].u].name}`,
   recolte: o => 'Récolte ' + o.need.map(n => `${n.n} ${PLANTS[n.k].name}`).join(', '),
   espece: o => { const P = PLANTS[o.need[0].k]; return `Fais naître : ${PLANTS[P.from[0]].name} + ${PLANTS[P.from[1]].name}. Il faut\u00a0: ${recipe(o.need[0].k).map(condText).join(', ')}`; },
   circuit: o => `Réussis ${o.need[0].n} circuits d’au moins ${o.need[0].len} plantes${o.need[0].kinds > 1 ? ` et ${o.need[0].kinds} espèces` : ''}`,
@@ -578,7 +579,7 @@ function frame(now) {
   if (R.fly) { R.fly.t += dt; R.fly.x += dt * R.fly.v; R.fly.y = R.fly.y0 + Math.sin(R.fly.t * 1.6) * 14; if (R.fly.x < -20 || R.fly.x > R.W + 20) R.fly = null; }
   else if (S.harv > 15 && (flyIn -= dt) < 0) { flyIn = (60 + Math.random() * 60) / (1 + .3 * lvl(S, 'luciole')); const l = Math.random() < .5; R.fly = { x: l ? -10 : R.W + 10, y: 0, y0: R.by + 6 + Math.random() * 45, v: (l ? 1 : -1) * (R.W / 11), t: 0 }; }
   if (!(Reveal.on || Film.on) || ++skipDraw % 6 === 0) draw(S, drones, dt); // la révélation a priorité
-  if ((uiT += gap) > .2) { uiT = 0; goals(); district(); daily(); hist.push([now, S.all]); while (hist.length > 60) hist.shift(); refresh(); }
+  if ((uiT += gap) > .2) { uiT = 0; if (rescue(S)) tell('Un voisin t’offre une Lumiherbe pour repartir', 'goal', 4000); goals(); district(); daily(); hist.push([now, S.all]); while (hist.length > 60) hist.shift(); refresh(); }
   if ((saveT += gap) > 10) { saveT = 0; save(); } if ((farT += gap) > 60) { farT = 0; save(true); }
 }
 S = load(); crews(true); Snd.on = S.snd; Mus.on = S.mus; build(); bind(); Gfx.init(); initView($('view')); refresh();

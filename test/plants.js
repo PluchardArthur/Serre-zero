@@ -40,7 +40,7 @@ vm.runInThisContext(['data', 'core'].map(f => fs.readFileSync(path.join(__dirnam
  // toutes les recettes sont des couples distincts, et chaque texte existe
  assert(new Set(HYB.map(k=>PLANTS[k].from.slice().sort().join())).size===HYB.length);for(const k of HYB)for(const c of recipe(k))assert(condText(c).length>4&&!condText(c).includes('undefined'));
  // quêtes et météo
- s=newState();s.seen=BASE.length;s.lm=1e9;s.harv=500;s.up.terrasse=3;const ty=new Set();for(let i=0;i<300;i++){const o=newOrder(s);ty.add(o.type);assert(o.lm>0&&o.need.length)}assert(ty.size===4);
+ s=newState();s.seen=BASE.length;s.lm=1e9;s.harv=500;s.up.terrasse=3;for(let i=7;i<12;i++)s.grid[i]=P(i%2?0:24);const ty=new Set();for(let i=0;i<300;i++){const o=newOrder(s);ty.add(o.type);assert(o.lm>0&&o.need.length)}assert(ty.size>=6,[...ty].join());{const q=newState();q.seen=BASE.length;q.district=4;q.lm=300;q.harv=500;for(let i=7;i<10;i++)q.grid[i]=P(0);for(let i=0;i<300;i++){const o=newOrder(q);for(const n of o.need)if(n.k!==undefined&&o.type!=='recolte')assert((o.type==='espece'?PLANTS[n.k].from:[n.k]).every(p=>seedCost(q,p)<=Math.max(300,income(q)*60)),'quête trop chère '+o.type);assert(o.lm<=Math.max(2000,income(q)*400),'récompense '+o.lm)}}
  s.ord={type:'espece',need:[{k:11,n:1,d:0}]};s.wxIn=0;assert(stepWeather(s,1).start==='orage');
  // glitch : se propage aux voisines de même espèce, bloque, puis se soigne
  s=newState();s.harv=99;s.vir=0;for(let i=0;i<36;i++)s.grid[i]=P(0);for(let t=0;t<200;t++)stepGlitch(s,.1);let n=s.grid.filter(p=>p.v).length;assert(n>1&&n<=6);const i=s.grid.findIndex(p=>p.v);assert(harvest(s,i)===null&&!pickable(s,i)&&cure(s,i)&&pickable(s,i));

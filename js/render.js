@@ -21,18 +21,20 @@ function resize() {
   const b = view.parentElement.getBoundingClientRect(), dpr = Math.min(3, devicePixelRatio || 1);
   const w = Math.max(1, Math.round(b.width * dpr)), h = Math.max(1, Math.round(b.height * dpr)), key = [w, h, R.lv, R.ql].join();
   if (key === R.size) return;
-  const low = DESK.matches ? 116 * dpr : 0; // sur grand écran, la barre de graines occupe le bas
+  const low = DESK.matches ? 100 * dpr : 0; // sur grand écran, la barre de graines occupe le bas
   R.size = key; const [o, z] = AREA[R.lv], n = R.n = z - o + 1;
   // La serre reste au milieu de l'écran. side : place prise par le panneau le plus large, à gauche.
   const wide = w > h, side = DESK.matches ? 322 : wide ? 246 : 0, free = Math.max(1, b.width - side * 2), st = dpr < 1.5 ? 2 : 1;
   // base : la taille d'origine. On vise ZOOM fois plus grand, sans jamais dépasser la place libre (max).
   const base = Math.floor(Math.min(w / (CW * n + 26), (h - low) / (CH * n + (low ? 48 : wide ? 70 : 66)), (dpr < 1.5 ? 96 : wide ? 66 : 72) * dpr / CW)), max = Math.min(free * dpr / (CW * n + (wide ? 0 : 24)), (h - low) / (CH * n + (low ? 38 : wide ? 34 : 66)));
   R.sc = Math.max(1, Math.min(Math.round(base * ZOOM * st), Math.max(base * st, Math.floor(max * st))) / st);
+  // téléphone debout : la serre tient entre les boutons du haut et la carte d'objectif, étapes et bouton compris
+  const t0 = 118 * dpr, room = h - t0 - 128 * dpr; if (!wide) R.sc = Math.max(1, Math.min(R.sc, Math.floor(room * st / (CH * n)) / st));
   R.dpr = dpr; R.W = Math.ceil(w / R.sc); R.H = Math.ceil(h / R.sc); R.q = Math.min(R.sc, QUALITY[R.ql].out);
   { const a = R.W * R.q, c = R.H * R.q; if (view.width !== a || view.height !== c) { view.width = a; view.height = c; } view.style.width = R.W * R.sc / dpr + 'px'; view.style.height = R.H * R.sc / dpr + 'px'; }
   for (const k of LAYERS) { const d = k === 'b1' ? 2 : k === 'b2' ? 4 : k === 'b3' ? 8 : k === 'bd' ? 1.2 : k === 'pl' ? 2 : 1; /* bd : léger flou du lointain, les tours proches restent nettes */ const c = mk(Math.ceil(R.W / d), Math.ceil(R.H / d)); buf[k] = c.getContext('2d'); }
   R.cx = Math.round(w / 2 / R.sc); R.bx = Math.round(R.cx - CW * n / 2);
-  R.by = Math.round((R.H - low / R.sc - CH * n) / 2 + (w > h ? 14 : 0)); // au milieu de l'écran, la verrière comptant un peu
+  R.by = wide ? Math.round((R.H - low / R.sc - CH * n) / 2 + 8) : Math.round(t0 / R.sc + Math.max(0, room / R.sc - CH * n) * .35); // au milieu de l'écran, la verrière comptant un peu
   R.gx = R.bx - o * CW; R.gy = R.by - o * CH;
   R.edge = free * dpr / R.sc - CW * n < 44 ? 12 : 19;
   R.hz = R.by - 14; R.key = ''; R.parts = []; R.floats = []; R.arcs = []; R.waves = []; R.ptr = null; R.move = null;
