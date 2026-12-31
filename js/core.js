@@ -594,6 +594,12 @@ function openCapsule(s, rnd = Math.random) {
   if (type === 'frenesie') { s.frenzy = Math.max(s.frenzy, 40); return { type, n: 40 }; }
   s.mut++; return { type, n: 1 };
 }
+// Toutes les capsules d'un coup. Les floraisons s'ajoutent, pour ne pas en perdre.
+function openAll(s, rnd = Math.random) {
+  const out = [], fz = s.frenzy; let p; while ((p = openCapsule(s, rnd))) out.push(p);
+  const n = out.reduce((a, p) => a + (p.type === 'frenesie' ? p.n : 0), 0); if (n) s.frenzy = fz + n;
+  return out;
+}
 
 /* ---------- Météo ---------- */
 function stepWeather(s, dt, rnd = Math.random) {

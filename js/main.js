@@ -289,12 +289,24 @@ const PRIZE = {
   lumens: p => ({ name: `${fmt(p.n)} lumens`, info: 'Le courant repart', icon: 'eclair', col: '#3df5ff' }), graine: () => ({ name: 'Trois graines rares', info: 'Tes trois prochaines récoltes repousseront en variante', icon: 'mutation', col: '#ffd84a' }),
   frenesie: () => ({ name: 'Floraison', info: 'Tout pousse trois fois plus vite pendant 40 s', icon: 'luciole', col: '#ffb340' }), mutante: () => ({ name: 'Graine mutante', info: 'À dépenser dans l’Atelier, rayon « Pour toujours »', icon: 'seve', col: '#ff4fa8' }),
 };
+// Butin de plusieurs capsules : une tuile par sorte de gain (les quantités s'additionnent), une seule pour les décorations, afin que tout tienne à l'écran.
+function loot(list) {
+  const sum = {}; for (const p of list) if (p.type !== 'deco') sum[p.type] = (sum[p.type] || 0) + p.n;
+  const T = { lumens: ['eclair', '#3df5ff', n => [fmt(n), 'lumens']], pollen: ['fiole', '#ffd23f', n => [n, n > 1 ? 'éléments' : 'élément']], graine: ['mutation', '#ffd84a', n => [n, 'graines rares']], mutante: ['seve', '#ff4fa8', n => [n, n > 1 ? 'graines mutantes' : 'graine mutante']], frenesie: ['luciole', '#ffb340', n => [`${n} s`, 'de floraison']] };
+  const deco = list.filter(p => p.type === 'deco').map(p => p.k);
+  return [...(deco.length ? [{ decos: deco, col: '#ff8fd0', n: deco.length, t: deco.length > 1 ? 'nouvelles décorations' : DECOS[deco[0]] }] : []), ...Object.keys(T).filter(k => sum[k]).map(k => { const [ic, col, f] = T[k], [n, t] = f(sum[k]); return { icon: ic, col, n, t }; })];
+}
+function openEvery() {
+  const list = openAll(S); if (!list.length) return; tuto('capsule'); save();
+  Reveal.show(undefined, { kind: 'capsule', top: 'Capsules', name: plur(list.length, 'capsule'), info: '', count: 'Touche pour continuer', col: '#ff8fd0', loot: loot(list) });
+}
 function gifts() {
   const D = S.day, g = dayPrize(S);
   const d = dialog('Défi et capsules', `<div class="day"><strong>${DAY[D.type](D)}</strong><i class="mb"><b style="width:${D.p / D.n * 100}%"></b></i><p>${D.done ? 'Réussi ! Un nouveau défi arrive demain.' : `${fmt(D.p)} sur ${fmt(D.n)}. À gagner\u00a0: ${plur(g.caps, 'capsule')} et ${g.pol} éléments.`}</p><p class="ti">${S.streak ? `${S.streak > 1 ? S.streak + ' défis réussis' : 'Un défi réussi'}. ` : ''}La récompense grandit à chaque réussite, et rater un jour ne retire rien.</p></div>
-    <button class="wide" id="oCap" ${S.caps ? '' : 'disabled'}>${S.caps ? `Ouvrir une capsule (${S.caps})` : 'Aucune capsule'}</button><p class="ti">Les capsules se gagnent avec les quêtes, le défi du jour, la maîtrise d’or et les variantes noires.</p>
+    <button class="wide" id="oCap" ${S.caps ? '' : 'disabled'}>${S.caps ? `Ouvrir une capsule (${S.caps})` : 'Aucune capsule'}</button>${S.caps > 1 ? `<button class="wide all" id="oAll">Tout ouvrir d’un coup (${S.caps})</button>` : ''}<p class="ti">Les capsules se gagnent avec les quêtes, le défi du jour, la maîtrise d’or et les variantes noires.</p>
     <p>Décorations\u00a0: ${S.deco.length} sur ${DECOS.length}</p><div class="dc"></div><div class="row"><button data-close>Fermer</button></div>`);
   DECOS.forEach((n, i) => { const c = mk(9, 10), got = S.deco.includes(i); drawDeco(c.getContext('2d'), null, i, 0, 0); c.className = got ? '' : 'non'; c.title = got ? n : 'À découvrir'; d.querySelector('.dc').append(c); });
+  const all = d.querySelector('#oAll'); if (all) all.onclick = () => { d.close(); openEvery(); };
   d.querySelector('#oCap').onclick = () => { const p = openCapsule(S); if (!p) return; tuto('capsule'); d.close(); save(); Reveal.show(undefined, { kind: 'capsule', top: 'Capsule', count: S.caps ? `Encore ${plur(S.caps, 'capsule')}` : 'C’était la dernière', ...PRIZE[p.type](p) }); };
 }
 function daily() {
