@@ -1,15 +1,19 @@
 // Toutes les valeurs d'équilibrage sont ici.
 // Curseurs d'équilibre. node test/sim.js mesure leur effet sur la durée de chaque ville.
 const BAL = {
-  goals: [4.5e7, 7e9, 3.5e10, 2.5e11, 7e11, 7e12, 2e13, 1.4e14, 1.7e14, 2.3e14, 5.5e14], goalMul: 2, // lumens à produire pour rallumer chaque ville, réglés avec CAL=1 node test/sim.js pour que chacune soit un peu plus longue que la précédente ; puis multiplicateur au-delà
+  goals: [2.5e+8, 1.1e+10, 1.7e+11, 4.3e+11, 5.2e+11, 2.0e+12, 1.8e+12, 2.8e+12, 1.9e+12, 1.5e+12, 2.9e+12], goalMul: 2, // lumens à produire pour rallumer chaque ville, réglés avec CAL=1 node test/sim.js pour que chacune soit un peu plus longue que la précédente ; puis multiplicateur au-delà
   price: 1.7,                  // les améliorations coûtent tant de fois plus cher à chaque ville
+  plantPrice: 2,               // et les plantes, tant de fois plus cher à planter
   engrais: .12, nutri: .07, reflet: .1, rotor: .15, // gain par niveau
   mix: .08, mixUp: .02,         // valeur par espèce voisine différente, puis par niveau de Prisme
   fern: .15,                    // fougère fibre
   ladder: 3.2, ladderUp: -.045, yield: .3, // prix d'une graine à l'autre, et part de cette hausse qui se retrouve dans les récoltes
-  grow0: 10, growA: .35, growB: .1, // temps de pousse de la graine de rang n : grow0 x (1 + growA n + growB n²) secondes
+  grow0: 5, growDbl: 9, growUp: 1.12, // temps de pousse : 5 s, doublé à chaque graine jusqu'au rang growDbl (43 min), puis x growUp par rang
+  growTown: 1.2,                // et tant de fois plus long à chaque ville
+  slowV: .6,                    // part de l'allongement qui se retrouve dans les récoltes : moins de 1, les grandes plantes se méritent
+  t0: 10, tA: .35, tB: .1,      // ancienne courbe des temps, qui sert encore de base à la valeur des récoltes
   needs: 1, needV: 1.25, needWx: 2.2, // plantes exigeantes : actives, et ce que leur récolte vaut en plus
-  unlock: 1.5,                  // part du prix à produire pour découvrir la graine suivante
+  unlock: 2.5,                  // part du prix à produire pour découvrir la graine suivante
   droneSpeed: 1.5, droneWait: .9, droneCut: .5, // cases par seconde, pause après récolte, part de la valeur récoltée
   soft: 2, softK: .4,           // la lumière accélère à fond jusqu'à x2, puis à 40 %
   same: .03, diff: .12, prisme: .25, // maillons d'un circuit, bonus du prisme muté
@@ -178,6 +182,8 @@ const FEM = k => /^(Lumiherbe|Fougère|Mousse|Morille|Liane|Orchidée|Courge|Fle
 // x10, x10,1, x10,2... Les prix écrits plus haut ne servent qu'à fixer l'ordre et la place des espèces croisées entre les graines.
 const round2 = v => { const p = Math.pow(10, Math.floor(Math.log10(v)) - 1); return Math.round(v / p) * p; };
 let ladderAt = c => c;
+// Secondes de pousse de la graine de rang n : le temps double d'une graine à l'autre, puis monte plus doucement.
+const growAt = n => BAL.grow0 * Math.pow(2, Math.min(n, BAL.growDbl)) * Math.pow(BAL.growUp, Math.max(0, n - BAL.growDbl));
 let priceAt = r => r; // prix au rang r de l'échelle des graines : 0 pour la première, 9 pour la dixième. Il sert aussi aux améliorations
 // Rang d'une espèce dans l'échelle : 0 pour la première graine, 29 pour la dernière. Une espèce croisée tombe entre deux graines.
 let rankAt = () => 0;
@@ -191,8 +197,9 @@ function tunePlants() {
   const law = c => c <= 2.5e6 ? .67 * Math.pow(c / 10, .51) : 375 * Math.pow(c / 2.5e6, c > 2.5e6 ? .51 : 1); // rendement d'origine, pour garder les forces et faiblesses de chacune
   PLANTS.forEach((P, k) => {
     P.t0 = P.t0 || P.time; const n = rankAt(P.old), own = Math.pow(Math.max(.6, Math.min(1.7, P.raw / P.t0 / law(P.old))), .25), need = NEEDS[k];
-    P.cost = ladderAt(P.old); P.time = round2(BAL.grow0 * (1 + BAL.growA * n + BAL.growB * n * n));
-    P.val = round2(.67 * Math.pow(P.cost / 10, BAL.yield) * own * P.time * (!need ? 1 : need[0] === 'wx' ? BAL.needWx : BAL.needV) * (k >= 90 && k < 120 ? BAL.secret : 1));
+    P.cost = ladderAt(P.old); P.time = round2(growAt(n));
+    const was = BAL.t0 * (1 + BAL.tA * n + BAL.tB * n * n), k2 = P.time / was;
+    P.val = round2(.67 * Math.pow(P.cost / 10, BAL.yield) * own * was * (k2 > 1 ? Math.pow(k2, BAL.slowV) : k2) * (!need ? 1 : need[0] === 'wx' ? BAL.needWx : BAL.needV) * (k >= 90 && k < 120 ? BAL.secret : 1));
   });
 }
 // Plantes exigeantes : elles ne poussent que si leur condition est remplie là où elles sont. En échange, elles rapportent plus.
@@ -292,7 +299,7 @@ const UPGRADES = {
   luciole: { name: 'Appât à lucioles', info: 'Lucioles dorées plus fréquentes', r: 1, d: .5, max: 5 },
   batterie: { name: 'Batteries', info: '+2 h de récolte hors ligne', r: 1, d: .5, max: 5 },
   // Machines : trois niveaux chacune, visibles dans la serre (js/machines.js)
-  arros: { name: 'Arroseurs', info: 'Toutes les 12 s, ils arrosent une rangée : elle pousse d’un coup de 12 % par niveau', costs: [150, 2e3, 2e4], max: 3 },
+  arros: { name: 'Arroseurs', info: 'Toutes les 12 s, ils arrosent une rangée : sa pousse avance d’un coup de 4 s par niveau', costs: [150, 2e3, 2e4], max: 3 },
   ruche: { name: 'Ruche', info: 'Les abeilles rapportent des éléments et accélèrent les naissances de 20 % par niveau', costs: [400, 5e3, 4e4], max: 3 },
   brume: { name: 'Jungle', info: 'Fougères et brumisateurs : pousse +10 % et bonus de mélange +3 pts par niveau', costs: [1e3, 1e4, 8e4], max: 3 },
   foudre: { name: 'Condensateur', info: 'Tes circuits le chargent. Plein, un bouton éclair fait mûrir toute la serre d’un coup', costs: [5e3, 3e4, 2e5], max: 3 },

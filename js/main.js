@@ -218,7 +218,7 @@ function openFiche(k) { fiche = k; ficheKey = ''; $('fiche').hidden = k < 0; dra
 function drawFiche() {
   const k = fiche; if (k < 0) return; const P = PLANTS[k], got = h => S.found.includes(h), rank = h => got(h) ? 2 : unlocked(S, mateOf(h, k)) ? 0 : 1, l = usesOf(k).sort((a, b) => rank(a) - rank(b)), done = l.filter(got).length, key = [k, S.aim, S.district, fmt(seedCost(S, k)), l.map(rank).join('')].join('|');
   if (key === ficheKey) return; ficheKey = key; const el = $('fiche'), cv = (q, c = '') => `<canvas width="30" height="30" data-k="${q}" class="${c}"></canvas>`; el.style.setProperty('--c', P.col);
-  el.innerHTML = `<div class="fh">${cv(k)}<div><h2>${P.name}</h2><p><b>${fmt(seedCost(S, k))}</b> lumens · pousse en ${clock(P.time)}</p></div><button id="fX" aria-label="Fermer la fiche">${icon('arrache')}</button></div><p>${P.info}${needy(k) ? `. ${FEM(k) ? 'Elle' : 'Il'} ${onlyIf(k)}` : ''}</p>${P.lab ? '<p class="ne">Assemblée au Labo</p>' : isBase(k) ? '' : `<p class="ne">Née de ${P.from.map(p => PLANTS[p].name).join(' + ')}</p>`}`
+  el.innerHTML = `<div class="fh">${cv(k)}<div><h2>${P.name}</h2><p><b>${fmt(seedCost(S, k))}</b> lumens · pousse en ${clock(growTime(S, k))}</p></div><button id="fX" aria-label="Fermer la fiche">${icon('arrache')}</button></div><p>${P.info}${needy(k) ? `. ${FEM(k) ? 'Elle' : 'Il'} ${onlyIf(k)}` : ''}</p>${P.lab ? '<p class="ne">Assemblée au Labo</p>' : isBase(k) ? '' : `<p class="ne">Née de ${P.from.map(p => PLANTS[p].name).join(' + ')}</p>`}`
     + (l.length ? `<h3>Sert à créer <span>${done}/${l.length}</span></h3>${l.map(h => { const m = mateOf(h, k), r = rank(h), need = recipe(h).map(condText), n = need.length ? 'Il faut : ' + need.join(', ') : 'Côte à côte, sans autre condition'; return `<button class="use r${r}" data-h="${h}" ${r ? 'aria-disabled="true"' : `aria-pressed="${S.aim === h}"`}><span class="duo">${cv(m, r === 1 ? 'nuit' : '')}<i>${r === 2 ? '✓' : '→'}</i>${cv(h, r === 2 ? '' : 'nuit')}</span><span class="tx"><strong>${r === 2 ? PLANTS[h].name : r === 1 ? '+ plante à découvrir' : '+ ' + PLANTS[m].name}</strong><small>${r === 2 ? `Déjà créée avec ${PLANTS[m].name}` : r === 1 ? (isBase(m) ? 'Une graine que tu n’as pas encore' : 'Une espèce à créer d’abord') : n}</small>${r ? '' : `<em>${S.aim === h ? 'Suivie. Touche pour arrêter' : 'Me guider'}</em>`}</span></button>`; }).join('')}` : '<h3>Ne sert à aucun croisement</h3>');
   el.querySelectorAll('canvas').forEach(c => { const x = c.getContext('2d'); x.drawImage(SPR[c.dataset.k][STAGES - 1][2].A, 0, 30 - OY - 1); if (c.className) { x.globalCompositeOperation = 'source-in'; x.fillStyle = '#3f7486'; x.fillRect(0, 0, 30, 30); } });
   $('fX').onclick = () => { openFiche(-1); Snd.tick(); };
@@ -248,7 +248,7 @@ function toSeed() {
 // Une graine découverte est un événement : grand écran, et les croisements qu'elle ouvre.
 function seedFound(k, Q) {
   const ways = HYB.filter(h => PLANTS[h].from.includes(k) && !S.found.includes(h)).map(h => PLANTS[h].from.find(p => p !== k)).filter(p => unlocked(S, p)).map(p => PLANTS[p].name);
-  Reveal.show(k, { kind: 'graine', top: `Nouvelle graine, ${S.seen} sur ${BASE.length}`, name: Q.name, info: Q.info + `. Pousse en ${clock(Q.time)}${needy(k) ? ' et ' + onlyIf(k) : ''}`, count: ways.length ? `À essayer à côté : ${ways.join(', ')}` : `${fmt(Q.cost)} lumens pour en planter une` });
+  Reveal.show(k, { kind: 'graine', top: `Nouvelle graine, ${S.seen} sur ${BASE.length}`, name: Q.name, info: Q.info + `. Pousse en ${clock(growTime(S, BASE[S.seen - 1]))}${needy(k) ? ' et ' + onlyIf(k) : ''}`, count: ways.length ? `À essayer à côté : ${ways.join(', ')}` : `${fmt(Q.cost)} lumens pour en planter une` });
 }
 // Ordre de la barre de graines : celles qui servent maintenant, puis les meilleures qu'on peut payer, puis les prochaines.
 // Les trop faibles et les trop chères sont rangées derrière le dernier bouton. L'ordre ne bouge pas sous le doigt : il est revu quand la partie change, sinon toutes les 15 s.
@@ -317,7 +317,7 @@ function drawAim() {
   if (panel === 'herbier') Herb.draw();
 }
 // Défi du jour, capsules et décorations
-const clock = t => t < 60 ? `${t < 10 ? t.toFixed(1).replace('.', ',') : Math.round(t)} s` : `${Math.floor(t / 60)} min${Math.round(t % 60) ? ' ' + Math.round(t % 60) + ' s' : ''}`;
+const clock = t => t >= 3600 ? `${Math.floor(t / 3600)} h${Math.round(t % 3600 / 60) % 60 ? ' ' + Math.round(t % 3600 / 60) % 60 + ' min' : ''}` : t < 60 ? `${t < 10 ? t.toFixed(1).replace('.', ',') : Math.round(t)} s` : `${Math.floor(t / 60)} min${Math.round(t % 60) ? ' ' + Math.round(t % 60) + ' s' : ''}`;
 const onlyIf = k => { const t = needText(k); return `ne pousse ${/^[aàe]/.test(t) ? 'qu’' : 'que '}${t}`; };
 const plur = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
@@ -536,7 +536,7 @@ function pour(i) {
 function info(i) {
   const p = S.grid[i], P = PLANTS[p.k], m = mixAt(S, i); R.info = i; R.infoT = 2.5;
   if (!growOk(S, i)) return tell(`${P.name} est à l’arrêt : elle ${onlyIf(p.k)}`.replace(' elle ', FEM(p.k) ? ' elle ' : ' il '), 'warn', 5000);
-  tell(`${P.name} : ${fmt(valueAt(S, i))} lm toutes les ${clock(P.time / speedAt(S, i))} · lumière x${(speedAt(S, i) / (1 + BAL.nutri * lvl(S, 'nutri')) / (1 + BAL.racine * lab(S, 'racine'))).toFixed(1).replace('.', ',')}${m ? ` · mélange +${Math.round(m * 100)} %` : ''}`, '', 3000);
+  tell(`${P.name} : ${fmt(valueAt(S, i))} lm toutes les ${clock(P.time / speedAt(S, i))} · lumière x${(speedAt(S, i) * townSlow(S) / (1 + BAL.nutri * lvl(S, 'nutri')) / (1 + BAL.racine * lab(S, 'racine'))).toFixed(1).replace('.', ',')}${m ? ` · mélange +${Math.round(m * 100)} %` : ''}`, '', 3000);
 }
 // Circuit : la chaîne suit le doigt, tout est récolté quand on le lève.
 let chain = null, mark = -1;
