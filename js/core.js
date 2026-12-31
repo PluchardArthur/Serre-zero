@@ -9,7 +9,7 @@ const perFloor = (s, fn) => Array.from({ length: floorCount(s) }, (_, f) => onFl
 // Atouts : au 1er étage (fl 1) tout pousse 15 % plus vite, au rez-de-chaussée (fl 2) tout vaut 20 % de plus.
 // Change d'étage. Les glitchs n'apparaissent que sous les yeux du joueur : ils disparaissent quand il s'en va.
 function goFloor(s, f) { if (f === s.fl || f < 0 || f >= floorCount(s)) return false; for (const p of s.grid) if (p) p.v = 0; s.fl = f; return true; }
-const blank = () => ({ v: 5, lm: 12, run: 0, all: 0, district: 0, mut: 0, up: {}, lab: {}, floors: Array.from({ length: FLOORS }, emptyGrid), fl: 0, plan: Array.from({ length: FLOORS }, () => Array(N * N).fill(-1)), pal: 0, fev: 0, fevN: 0, vib: true, harv: 0, obj: 0, seen: 1, frenzy: 0, el: Array(12).fill(0), elS: 0, elf: 0, rec: [], near: {}, pot: [0, 0, 0, 0], found: [], best: 1, ord: null, ordIn: 20, ordN: 0, vir: 50, aim: -1, film: -1, pats: [], tal: -1, talP: [], sea: { i: 0, t: SEASON_T }, tut: [], tutOff: false, son: 2, cli: null, cliIn: 45, served: 0, xp: {}, vars: {}, caps: 0, lucky: 0, deco: [], day: null, streak: 0, wx: null, wxIn: 150, snd: true, mus: true, pause: false, t: Date.now() });
+const blank = () => ({ v: 6, lm: 12, run: 0, all: 0, district: 0, mut: 0, up: {}, lab: {}, floors: Array.from({ length: FLOORS }, emptyGrid), fl: 0, plan: Array.from({ length: FLOORS }, () => Array(N * N).fill(-1)), pal: 0, fev: 0, fevN: 0, vib: true, harv: 0, obj: 0, seen: 1, frenzy: 0, el: Array(12).fill(0), elS: 0, elf: 0, rec: [], near: {}, pot: [0, 0, 0, 0], found: [], best: 1, ord: null, ordIn: 20, ordN: 0, vir: 50, aim: -1, film: -1, pats: [], tal: -1, talP: [], sea: { i: 0, t: SEASON_T }, tut: [], tutOff: false, son: 2, cli: null, cliIn: 45, served: 0, xp: {}, vars: {}, caps: 0, lucky: 0, deco: [], day: null, streak: 0, wx: null, wxIn: 150, snd: true, mus: true, pause: false, t: Date.now() });
 // Une mécanique est-elle déjà arrivée ?
 const has = (s, k) => !BAL.gates || s.district >= GATE[k];
 // Niveau d'une amélioration, y compris celles qui sont comprises dans une autre.
@@ -25,9 +25,6 @@ const unlocked = (s, k) => PLANTS[k].lab ? s.rec.includes(PLANTS[k].lab) : isBas
 const goalOf = s => s.district < BAL.goals.length ? BAL.goals[s.district] : BAL.goals[BAL.goals.length - 1] * Math.pow(BAL.goalMul, s.district - BAL.goals.length + 1);
 const tal = (s, n) => s.tal === n;
 const priceK = s => Math.pow(BAL.price, s.district); // chaque ville est plus chère à équiper que la précédente
-const plantK = s => Math.pow(BAL.plantPrice, s.district); // et à planter
-const syncTol = (s, a, i, j) => Math.max(a, Math.round(Math.max(growTime(s, s.grid[i].k), growTime(s, s.grid[j].k)) * a / 100)); // secondes
-const townSlow = s => Math.pow(BAL.growTown, s.district), growTime = (s, k) => PLANTS[k].time * townSlow(s); // pousse plus longue de ville en ville
 const lit = s => Math.min(1, Math.pow(s.run / goalOf(s), .3));
 const droneCount = s => lvl(s, 'drone') + lab(s, 'memoire');
 const species = s => new Set(s.grid.filter(Boolean).map(p => p.k)).size;
@@ -88,7 +85,7 @@ function speedAt(s, i) {
   for (const q of s.grid) if (q && fxOf(q.k).hasteAll) all = Math.max(all, fxOf(q.k).hasteAll); // plusieurs ne s'ajoutent pas
   const wxS = p && s.wx && fxOf(p.k).swift || 1;
   const md = p ? mood(s, p.k) : 0;
-  return motifs(s).s[i] / townSlow(s) * (md > 0 ? BAL.inS : md < 0 ? BAL.offS : 1) * (s.fl === 1 ? 1.15 : 1) * (perk(s, 'yuki') && inner(s, i) ? 1.5 : 1) * lone * wxS * (1 + near) * (1 + all) * (wxIs(s, 'petales') ? 1.5 : 1) * (1 + BAL.nutri * lvl(s, 'nutri')) * (1 + .1 * lvl(s, 'brume')) * (1 + BAL.racine * lab(s, 'racine')) * soften(1 + lightAt(s, i) * lightK(s) * (p && p.k === 5 ? 2 : 1));
+  return motifs(s).s[i] * (md > 0 ? BAL.inS : md < 0 ? BAL.offS : 1) * (s.fl === 1 ? 1.15 : 1) * (perk(s, 'yuki') && inner(s, i) ? 1.5 : 1) * lone * wxS * (1 + near) * (1 + all) * (wxIs(s, 'petales') ? 1.5 : 1) * (1 + BAL.nutri * lvl(s, 'nutri')) * (1 + .1 * lvl(s, 'brume')) * (1 + BAL.racine * lab(s, 'racine')) * soften(1 + lightAt(s, i) * lightK(s) * (p && p.k === 5 ? 2 : 1));
 }
 /* ---------- Combinaisons ---------- */
 // Lues d'après les espèces en place : { list: [{ id, cells }], v, s : gains par case }.
@@ -126,7 +123,7 @@ function stepClient(s, dt, rnd = Math.random) {
   if (s.cli) { if ((s.cli.t -= dt) > 0) return null; s.cli = null; s.cliIn = 30 + rnd() * 30; return 'parti'; }
   if ((s.cliIn -= dt) > 0) return null;
   const path = clientPath(s, s.floors[2], rnd); if (!path) { s.cliIn = 10; return null; }
-  const k = path.map(i => s.floors[2][i].k), slow = Math.max(...k.map(q => growTime(s, q))), t = 150 + 2 * slow; s.cli = { k, c: path, t, max: t, who: rnd() * 5 | 0 }; return 'arrive';
+  const k = path.map(i => s.floors[2][i].k), slow = Math.max(...k.map(q => PLANTS[q].time)); s.cli = { k, c: path, t: 150 + slow, max: 150 + slow, who: rnd() * 5 | 0 }; return 'arrive';
 }
 // Le client ne demande que ce qui peut être relié : un chemin de plantes voisines, tenu à l'écart des drones.
 // Les espèces différentes sont préférées.
@@ -233,6 +230,7 @@ const droneV = s => BAL.droneSpeed * (1 + BAL.rotor * lvl(s, 'rotor')) * (perk(s
 // Plantes de labo : leur prix et leur valeur suivent la meilleure graine du moment, elles restent utiles à toute époque.
 const LABV = { orage: .5, miroir: .5, horloge: .4, soleil: .7, aimant: .9, alambic: .45, braisier: .5, gel: .7 };
 const refOf = s => PLANTS[BASE[Math.max(0, s.seen - 2)]], costOf = (s, k) => PLANTS[k].lab ? round2(Math.max(10, refOf(s).cost * .8)) : PLANTS[k].cost, valOf = (s, k) => PLANTS[k].lab ? round2(refOf(s).val / refOf(s).time * PLANTS[k].time * LABV[PLANTS[k].lab]) : PLANTS[k].val;
+const plantK = s => Math.pow(BAL.plantPrice, s.district); // et à planter
 const seedCost = (s, k) => Math.ceil(costOf(s, k) * (tal(s, 15) ? .5 : 1) * (perk(s, 'halles') ? .7 : 1) * plantK(s) * Math.pow(tal(s, 6) ? 1.1 : BAL.seed, s.grid.filter(p => p && p.k === k).length));
 const rawUp = (u, n) => u.costs ? ladderAt(u.costs[n]) : priceAt(u.r + u.d * n);
 function upCost(s, k) {
@@ -406,7 +404,7 @@ const EXTRA = { // conditions de la troisième vague : [phrase, étape courte, t
   mirror: { t: a => `la moitié gauche de la serre reflète la droite, avec au moins ${a} plantes`, s: (s, a) => `Serre en miroir, ${a} plantes`, ok: (s, a) => mirrored(s, a), free: 1 },
   trio: { t: a => `${PLANTS[a].name} qui touche les deux`, s: (s, a) => `${PLANTS[a].name} contre les deux`, ok: (s, a, b, i, j) => NEAR[i].some(([q, d]) => d === 1 && s.grid[q] && s.grid[q].k === a && touching(q, j)) },
   season: { t: a => `en ${SEASONS[a][0].toLowerCase()}`, s: (s, a) => `Saison : ${SEASONS[a][0].toLowerCase()}`, ok: (s, a) => s.sea.i === a, free: 1 },
-  sync: { t: a => `les deux plantes mûries presque en même temps (écart de ${a} % de leur pousse au plus)`, s: (s, a) => `Mûries presque ensemble (${a} % d’écart)`, ok: (s, a, b, i, j) => s.grid[i].g >= 1 && s.grid[j].g >= 1 && Math.abs((s.grid[i].r || 0) - (s.grid[j].r || 0)) <= syncTol(s, a, i, j) },
+  sync: { t: a => `les deux plantes mûries à moins de ${a} s d’écart`, s: (s, a) => `Mûries à ${a} s d’écart au plus`, ok: (s, a, b, i, j) => s.grid[i].g >= 1 && s.grid[j].g >= 1 && Math.abs((s.grid[i].r || 0) - (s.grid[j].r || 0)) <= a },
   aged: { t: a => `les deux laissées mûres pendant ${a} s`, s: (s, a, b, q) => `Mûres depuis ${a} s${q ? ` (${Math.floor(Math.min(s.grid[q.i].r || 0, s.grid[q.j].r || 0))})` : ''}`, ok: (s, a, b, i, j) => Math.min(s.grid[i].r || 0, s.grid[j].r || 0) >= a },
   rare: { t: () => 'un des deux en variante rare', s: () => 'Un parent en variante rare', ok: (s, a, b, i, j) => !!(s.grid[i].q || s.grid[j].q) },
   bug: { t: () => 'un des deux glitché, sans le soigner', s: () => 'Un parent glitché', ok: (s, a, b, i, j) => !!(s.grid[i].v || s.grid[j].v) },
@@ -586,7 +584,7 @@ function plan(s, k, br = {}) {
     if (n === 'dark') add(`Garde-les dans l’ombre : ${xs(x)} au plus`, ok(c), q ? `Ici ${xs((Math.ceil(Math.max(shadeX(s, q.i), shadeX(s, q.j)) * 10) / 10).toFixed(1))}. Éloigne les plantes lumineuses` : 'Pas de plantes lumineuses autour');
     if (n === 'ripe') add('Laisse mûrir les deux parents', ok(c), a && b ? `${Math.floor(Math.min(a.g, b.g) * 100)} %. Ne les récolte pas` : 'Ne les récolte pas');
     if (n === 'aged') add(`Laisse-les mûrs pendant ${x} s`, ok(c), a && b && a.g >= 1 && b.g >= 1 ? `${Math.floor(Math.min(a.r || 0, b.r || 0))} s sur ${x}. Ne les récolte pas` : 'Ne les récolte pas');
-    if (n === 'sync') { let d = 'Ils doivent finir de pousser en même temps'; if (a && b) { const t = [q.i, q.j].map(i => (1 - s.grid[i].g) * PLANTS[s.grid[i].k].time / Math.max(.01, speedAt(s, i))), tol = syncTol(s, x, q.i, q.j), sl = t[0] > t[1] ? 0 : 1; d = a.g >= 1 && b.g >= 1 ? 'Trop d’écart : récolte les deux, puis recommence' : Math.abs(t[0] - t[1]) <= tol ? 'Bon rythme, continue' : `Touche ${nm(P.from[sl])} pour l’accélérer : ${sl === 0 ? 'il lui' : 'il lui'} reste ${dur(t[sl])}, contre ${dur(t[1 - sl])}`; } add(`Fais mûrir les deux à moins de ${a && b ? dur(syncTol(s, x, q.i, q.j)) : x + ' % de leur pousse'} d’écart`, ok(c), d); }
+    if (n === 'sync') { let d = 'Ils doivent finir de pousser en même temps'; if (a && b) { const t = [q.i, q.j].map(i => (1 - s.grid[i].g) * PLANTS[s.grid[i].k].time / Math.max(.01, speedAt(s, i))), sl = t[0] > t[1] ? 0 : 1; d = a.g >= 1 && b.g >= 1 ? 'Trop d’écart : récolte les deux, puis recommence' : Math.abs(t[0] - t[1]) <= x ? 'Bon rythme, continue' : `Touche ${nm(P.from[sl])} pour l’accélérer : ${sl === 0 ? 'il lui' : 'il lui'} reste ${dur(t[sl])}, contre ${dur(t[1 - sl])}`; } add(`Fais mûrir les deux à moins de ${x} s d’écart`, ok(c), d); }
     if (n === 'rare') add('Obtiens un parent en variante rare', ok(c), 'Récolte-les en longs circuits : l’un finira par repousser doré, holographique ou noir');
     if (n === 'bug') add('Attends qu’un des parents grésille', ok(c), 'C’est un glitch. Surtout, ne le soigne pas');
     if (n === 'wx') add(`Attends la météo : ${WEATHER[x].name.toLowerCase()}`, ok(c), s.wx ? `En ce moment : ${WEATHER[s.wx.k].name.toLowerCase()}, encore ${dur(s.wx.t)}` : `Prochain changement dans ${dur(Math.max(1, s.wxIn))}, au hasard. Ou fais-la venir avec l’icône de saison en haut`);
@@ -618,7 +616,7 @@ function ensureDay(s, key) {
   if (s.day && s.day.d === key) return false;
   let h = 7; for (const c of key) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; const f = (n, q) => (h >>> q) % n;
   const types = s.harv < 60 ? ['recolte'] : s.harv < 200 ? ['recolte', 'plante', 'circuit', 'pollen'] : Object.keys(DAY).filter(t => t !== 'glitch' || has(s, 'glitch')), type = types[f(types.length, 3)], can = BASE.slice(0, s.seen).filter(k => seedCost(s, k) <= Math.max(100, s.lm)), pool = can.length ? can : [BASE[0]], k = pool[Math.max(0, pool.length - 1 - f(3, 9))];
-  s.day = { d: key, type, k, len: Math.max(3, chainMax(s) - 1), p: 0, done: false, n: { recolte: 30 + f(4, 12) * 10, plante: Math.max(6, Math.round(500 / PLANTS[k].time)), circuit: 8 + f(3, 12) * 2, pollen: 8 + f(3, 12) * 4, variante: 2, glitch: 8 }[type] };
+  s.day = { d: key, type, k, len: Math.max(3, chainMax(s) - 1), p: 0, done: false, n: { recolte: 150 + f(4, 12) * 50, plante: Math.max(6, Math.round(500 / PLANTS[k].time)), circuit: 8 + f(3, 12) * 2, pollen: 8 + f(3, 12) * 4, variante: 2, glitch: 8 }[type] };
   return true;
 }
 const dayPrize = s => ({ caps: 1 + Math.min(2, Math.floor(s.streak / 3)), pol: 3 + Math.min(5, s.streak) });
@@ -692,17 +690,17 @@ function newOrder(s, rnd = Math.random) {
   const inc = income(s), purse = Math.max(s.lm, inc * 60), rich = Math.max(inc * 90, s.lm * .02, 40), known = [...BASE.slice(0, s.seen), ...s.found], count = {}, l = []; perFloor(s, () => s.grid.forEach((p, i) => { if (p && growOk(s, i)) { const c = count[p.k] = count[p.k] || { n: 0, t: 0 }; c.n++; c.t += PLANTS[p.k].time / speedAt(s, i); } }));
   const pay = m => Math.ceil(Math.max(20, deuxChiffres(rich * m))), top = Math.max(0, ...Object.keys(count).map(k => PLANTS[k].cost)), quest = (type, need, end, m, pol, more = {}) => l.push([more.w || 1, () => ({ type, need, end, max: end, lm: Math.max(more.min || 0, pay(m)), pol, ...(more.mut ? { mut: more.mut } : {}) })]);
   // récolter ce qui pousse déjà : de quoi tenir une à deux minutes au rythme de la serre
-  const grown = Object.keys(count).map(Number).sort((a, b) => PLANTS[b].cost - PLANTS[a].cost).slice(0, 4); if (grown.length) { const ks = grown.sort(() => rnd() - .5).slice(0, 1 + (rnd() * Math.min(2, grown.length) | 0)), slow = Math.max(...ks.map(k => count[k].t / count[k].n)); quest('recolte', ks.map(k => ({ k, n: Math.max(2, Math.min(16, Math.round(55 * count[k].n / (count[k].t / count[k].n + 5)))), d: 0 })), Math.ceil(Math.max(210, 1.5 * slow)), 1, 3 + ks.length * 2, { w: 1.2 }); }
+  const grown = Object.keys(count).map(Number).sort((a, b) => PLANTS[b].cost - PLANTS[a].cost).slice(0, 4); if (grown.length) { const ks = grown.sort(() => rnd() - .5).slice(0, 1 + (rnd() * Math.min(2, grown.length) | 0)); quest('recolte', ks.map(k => ({ k, n: Math.max(2, Math.min(16, Math.round(55 * count[k].n / (count[k].t / count[k].n + 5)))), d: 0 })), 210, 1, 3 + ks.length * 2, { w: 1.2 }); }
   quest('gain', [{ n: deuxChiffres(Math.max(30, inc * 110)), d: 0 }], 200, .8, 5);
   // planter la meilleure graine qu'on peut vraiment s'offrir
   { const k = known.filter(k => seedCost(s, k) * 2.3 <= purse && PLANTS[k].cost >= top * .02).sort((a, b) => PLANTS[b].cost - PLANTS[a].cost)[0]; if (k !== undefined && s.grid.some((p, i) => !p && isOpen(s, i))) quest('pose', [{ k, n: 2, d: 0 }], 240, 1, 5, { min: Math.ceil(seedCost(s, k) * 2.5) }); }
   // acheter l'amélioration abordable la plus chère
   { const k = SHOP.filter(k => upCost(s, k) <= purse * 1.2 && upCost(s, k) >= purse * .02).sort((a, b) => upCost(s, b) - upCost(s, a))[0]; if (k) quest('amelio', [{ u: k, n: 1, d: 0 }], 240, 1, 5, { min: Math.ceil(upCost(s, k) * .5), w: .8 }); }
-  { const n = s.grid.filter(Boolean).length, len = Math.min(10, Math.max(3, Math.round(Math.min(chainMax(s), n) * .6))); if (n >= len + 1) quest('circuit', [{ len, kinds: Math.min(3, species(s), len - 1), n: 3, d: 0 }], Math.ceil(Math.max(200, 4 * Math.max(0, ...Object.values(count).map(c => c.t / c.n)))), 1.4, 8); }
+  { const n = s.grid.filter(Boolean).length, len = Math.min(10, Math.max(3, Math.round(Math.min(chainMax(s), n) * .6))); if (n >= len + 1) quest('circuit', [{ len, kinds: Math.min(3, species(s), len - 1), n: 3, d: 0 }], 200, 1.4, 8); }
   if (s.harv > 120 && has(s, 'glitch')) quest('glitch', [{ n: 4, d: 0 }], 240, 1.2, 6, { w: .6 });
   // créer une espèce : seulement si l'on peut payer ses parents et ses équipements maintenant
   const born = HYB.filter(k => !s.found.includes(k) && PLANTS[k].from.every(p => unlocked(s, p) && (count[p] || seedCost(s, p) * 1.3 <= purse)) && soon(s, k) && PLANTS[k].need.every(c => c[0] !== 'mast' && (c[0] !== 'gear' || lvl(s, c[1]) >= c[2] || upBase(c, s) < purse))).slice(0, 3);
-  if (born.length) { const k = born[rnd() * born.length | 0]; quest('espece', [{ k, n: 1, d: 0 }], Math.ceil(Math.max(600, 3 * Math.max(...PLANTS[k].from.map(p => growTime(s, p))))), 2.5, 6 + Math.round(PLANTS[k].pol / 4), { w: 1.6, mut: 1 }); }
+  if (born.length) { const k = born[rnd() * born.length | 0]; quest('espece', [{ k, n: 1, d: 0 }], 600, 2.5, 6 + Math.round(PLANTS[k].pol / 4), { w: 1.6, mut: 1 }); }
   const all = l.filter(q => q[1]().type !== s.lastOrd), pool = all.length ? all : l; let x = rnd() * pool.reduce((a, q) => a + q[0], 0); const o = (pool.find(q => (x -= q[0]) < 0) || pool[0])[1](); // jamais deux fois de suite la même sorte
   s.lastOrd = o.type; if (o.type === 'glitch' && !s.grid.some(p => p && p.v)) s.vir = Math.min(s.vir, 8); return o;
 }
@@ -722,7 +720,7 @@ function buyUp(s, k) { const c = upCost(s, k); if (c === Infinity || s.lm < c) r
 function buyLab(s, k) { const c = labCost(s, k); if (s.mut < c) return false; s.mut -= c; s.lab[k] = lab(s, k) + 1; return true; }
 
 const mutGain = s => s.run < goalOf(s) ? 0 : 5 + 3 * s.district; // gain fixe : rester après 100 % n'en donne pas plus
-const startLm = s => 12 * plantK(s) * Math.pow(BAL.eclair, lab(s, 'eclair')); // de quoi planter en arrivant
+const startLm = s => 12 * plantK(s) * Math.pow(BAL.eclair, lab(s, 'eclair'));
 function surge(s) {
   const g = mutGain(s); if (!g) return 0;
   s.mut += g; s.district++; s.run = 0; s.up = {}; s.floors = Array.from({ length: FLOORS }, emptyGrid); s.fl = 0; s.cli = null; s.cliIn = 45; rollTalents(s); s.frenzy = 0; s.fev = 0; s.pal = 0; s.ch = 0; s.pk = 0; s.wx = null; s.wxIn = 120; s.ord = null; s.ordIn = 60; s.vir = 60; s.lm = startLm(s);
@@ -834,7 +832,7 @@ function step(s, drones, dt, onHarvest, onCombo) {
 // Avantages de ville qui reviennent à intervalle régulier. s.pkEv : ce que l'écran doit montrer.
 function stepPerk(s, dt) {
   const t = perk(s, 'umi') ? 45 : perk(s, 'port') ? 150 : 0; if (!t || !s.floors.some(g => g.some(Boolean)) || (s.pk = (s.pk || 0) + dt) < t) return; s.pk = 0;
-  if (t === 45) { const z = AREA[lvl(s, 'terrasse')][1]; for (const g of s.floors) g.forEach((p, i) => { if (p && p.g < 1 && (i / N | 0) >= z - 1) p.g = Math.min(1, p.g + 20 / growTime(s, p.k)); }); s.pkEv = { type: 'vague' }; }
+  if (t === 45) { const z = AREA[lvl(s, 'terrasse')][1]; for (const g of s.floors) g.forEach((p, i) => { if (p && p.g < 1 && (i / N | 0) >= z - 1) p.g = Math.min(1, p.g + .5); }); s.pkEv = { type: 'vague' }; }
   else { const n = Math.ceil(Math.max(20, income(s) * 45)); earn(s, n); s.pkEv = { type: 'cargo', n }; }
 }
 function tend(s, drones, dt, onHarvest, onCombo) {
@@ -853,7 +851,7 @@ function chainFrom(s, i, ok, max) {
 }
 function machines(s, st, dt, onHarvest, rnd = Math.random, onCombo) {
   const [o, z] = AREA[lvl(s, 'terrasse')], here = [...Array(z - o + 1)].map((_, i) => o + i), cells = q => here.map(x => q * N + x); let L;
-  if (L = lvl(s, 'arros')) { const j = st.jet = st.jet || { t: 6, q: -1, on: 0 }; j.on = Math.max(0, j.on - dt); if ((j.t -= dt) <= 0) { j.t = 12; const need = q => cells(q).reduce((n, i) => n + (s.grid[i] && s.grid[i].g < 1 ? 1 - s.grid[i].g : 0), 0), q = here.slice().sort((a, b) => need(b) - need(a))[0]; if (need(q) > 0) { const qs = mod(s, 'averse') ? here.slice().sort((a, b) => need(b) - need(a)).slice(0, 2) : [q]; j.q = q; j.qs = qs; j.on = 1.6; for (const i of qs.flatMap(cells)) { const p = s.grid[i]; if (p && p.g < 1 && !p.v && growOk(s, i)) p.g = Math.min(1, p.g + 4 * L * speedAt(s, i) / PLANTS[p.k].time); } } } } else st.jet = null;
+  if (L = lvl(s, 'arros')) { const j = st.jet = st.jet || { t: 6, q: -1, on: 0 }; j.on = Math.max(0, j.on - dt); if ((j.t -= dt) <= 0) { j.t = 12; const need = q => cells(q).reduce((n, i) => n + (s.grid[i] && s.grid[i].g < 1 ? 1 - s.grid[i].g : 0), 0), q = here.slice().sort((a, b) => need(b) - need(a))[0]; if (need(q) > 0) { const qs = mod(s, 'averse') ? here.slice().sort((a, b) => need(b) - need(a)).slice(0, 2) : [q]; j.q = q; j.qs = qs; j.on = 1.6; for (const i of qs.flatMap(cells)) { const p = s.grid[i]; if (p && p.g < 1 && !p.v && growOk(s, i)) p.g = Math.min(1, p.g + .12 * L); } } } } else st.jet = null;
   if (L = lvl(s, 'ruche')) { st.bee = (st.bee || 0) + dt; if (st.bee > 50 - 10 * L && s.grid.some(Boolean)) { st.bee = 0; giveEl(s, mod(s, 'miel') ? 2 : 1); if (mod(s, 'miel') && rnd() < .16) { const l = s.grid.filter(p => p && rareOf(p.k) > 7); if (l.length) gainEl(s, rareOf(l[rnd() * l.length | 0].k)); } } }
 }
 // Condensateur : les circuits le chargent, la décharge fait tout mûrir à l'étage affiché.
@@ -872,12 +870,8 @@ function floorRate(s) {
 }
 function flyPrize(s) { const g = Math.max(25, s.lm * BAL.flyLm, ratePerSec(s) * BAL.fly); earn(s, g); return g; } // luciole dorée
 const offlineHours = s => 2 + 2 * lvl(s, 'batterie');
-// Pendant l'absence, les plantes continuent de pousser.
-function growAway(s, sec) { perFloor(s, () => { for (let i = 0; i < N * N; i++) { const p = s.grid[i]; if (p && !p.v && p.g < 1) p.g = Math.min(1, p.g + sec * speedAt(s, i) / PLANTS[p.k].time); } }); }
 function offline(s, sec) {
-  if (sec < 60) return 0;
-  growAway(s, sec);
-  if (!droneCount(s) || s.pause) return 0;
+  if (sec < 60 || !droneCount(s) || s.pause) return 0;
   const g = ratePerSec(s) * Math.min(sec, offlineHours(s) * 3600) * (tech(s, 'batterie') ? BAL.offTech : BAL.off);
   earn(s, g);
   return g;
@@ -889,7 +883,7 @@ function surprise(s, rnd = Math.random) {
   const [p, f] = l[rnd() * l.length | 0], x = rnd(); p.q = x < .06 ? 3 : x < .3 ? 2 : 1; p.g = 1; p.r = 0; p.v = 0; return { k: p.k, q: p.q, f };
 }
 
-const GOALS4 = [4.5e7, 7e9, 3.5e10, 2.5e11, 7e11, 7e12, 2e13, 1.4e14, 1.7e14, 2.3e14, 5.5e14];
+const GOALS5 = [2.5e8, 1.1e10, 1.7e11, 4.3e11, 5.2e11, 2.0e12, 1.8e12, 2.8e12, 1.9e12, 1.5e12, 2.9e12];
 // Une sauvegarde lue ailleurs (code collé, autre appareil) est toujours nettoyée.
 function cleanState(o) {
   if (!o || typeof o !== 'object' || !Array.isArray(o.floors) && !Array.isArray(o.grid)) return null;
@@ -921,8 +915,9 @@ function cleanState(o) {
     const was = [Math.log(10)]; for (let n = 1; n < 30; n++) was.push(was[n - 1] + Math.log(10 + .1 * (n - 1)));
     const conv = x => { if (x <= 60) return x; const v = Math.log(x); let n = 0; while (n < 28 && v > was[n + 1]) n++; return priceAt(n + (v - was[n]) / (was[n + 1] - was[n])); }, i = [9, 12, 14, 16, 18, 20, 22, 24, 26, 28][Math.min(9, s.district)], goal = Math.exp(was[i]) * Math.pow(30, Math.max(0, s.district - 9));
     s.run = goalOf(s) * Math.min(1, s.run / goal); s.lm = conv(s.lm); s.all = Math.max(s.run, conv(s.all)); for (const g of s.floors) for (const p of g) if (p) p.c = Math.min(PLANTS[p.k].cost, conv(p.c || 0));
-  } else if (!(o.v >= 5)) { // les objectifs des villes ont grandi : la ville garde sa lumière
-    const d = s.district, old = d < GOALS4.length ? GOALS4[d] : GOALS4[GOALS4.length - 1] * Math.pow(2, d - GOALS4.length + 1); s.run = goalOf(s) * Math.min(.999, s.run / old); s.all = Math.max(s.all, s.run);
+  }
+  if (o.v === 5) { // les objectifs de la version aux longues pousses sont annulés
+    const d = s.district, old = d < GOALS5.length ? GOALS5[d] : GOALS5[GOALS5.length - 1] * Math.pow(2, d - GOALS5.length + 1); s.run = goalOf(s) * Math.min(.999, s.run / old);
   }
   s.pal = Math.min(STEPS, Math.floor(num(o.pal, lit(s) * STEPS + 1e-9))); s.fev = Math.min(1, num(o.fev, 0)); s.fevN = Math.floor(num(o.fevN, 0)); s.vib = o.vib !== false;
   s.fl = Math.min(floorCount(s) - 1, Math.floor(num(o.fl, 0)));
