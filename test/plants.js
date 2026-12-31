@@ -15,13 +15,12 @@ vm.runInThisContext(['data', 'core'].map(f => fs.readFileSync(path.join(__dirnam
   s=mk();s.found=[k];br={};r=null;for(let t=0;t<60&&!r;t+=.5)r=stepBreed(s,br,.5);assert(!r||r.k!==k);s=mk();s.found=[k];s.el=s.el.map(()=>99);assert(pollinate(s,{},14).k===k&&elSum(s)<99*12)}
  // améliorations fusionnées : chaque recette d'équipement reste atteignable, avec le bon nom
  {for(const k of HYB)for(const c of PLANTS[k].need)if(c[0]==='gear'){const[m,n]=needLvl(c[1],c[2]);assert(SHOP.includes(m)&&n<=(UPGRADES[m].max||999),'équipement '+PLANTS[k].name);const s=newState();s.up[m]=n;assert(lvl(s,c[1])>=c[2]);s.up[m]=n-1;assert(lvl(s,c[1])<c[2])}
-  assert(SHOP.length===12);for(const k of SHOP)for(const t of techsOf(k))assert(t.at<=(UPGRADES[k].max||999));}
+  assert(SHOP.length===11);for(const k of SHOP)for(const t of techsOf(k))assert(t.at<=(UPGRADES[k].max||999));}
  // mécaniques ville après ville
  // machines : chacune fait ce qu'elle annonce
  {const go=(up,sec,f=()=>{})=>{const s=newState();s.up={terrasse:1,...up};const st=[];let n=0;for(let i=0;i<36;i++)if(isOpen(s,i))s.grid[i]=P(0,0);f(s);for(let t=0;t<sec;t+=.1)machines(s,st,.1,()=>n++,()=>.3);return{s,st,n}},sum=s=>s.grid.reduce((a,p)=>a+(p?p.g:0),0);
   assert(sum(go({arros:3},14).s)>1,'arroseurs');assert(elSum(go({ruche:3},65).s)===3,'ruche');
-  {const s=newState();s.up={terrasse:1,robot:3};const st=[];for(let i=0;i<36;i++)if(isOpen(s,i)){s.grid[i]=P(0,.1);s.plan[s.fl][i]=0}const h=s.harv,t0=sum(s);for(let t=0;t<20;t+=.1)machines(s,st,.1,()=>{},()=>.9);assert(sum(s)>t0+1&&s.harv===h,'robot pousse');s.grid.fill(null);s.lm=1e9;for(let t=0;t<30;t+=.1)machines(s,st,.1,()=>{},()=>.9);assert(s.grid.filter(Boolean).length>3,'robot replante');
-   const old=cleanState({v:4,grid:[],up:{chat:1,bras:1},lm:0});assert(old.lm>0&&!('bras' in old.up),'remboursement')}
+  {const old=cleanState({v:4,grid:[],up:{chat:1,bras:1,robot:2},rec:['semoir'],lm:0});assert(old.lm>0&&!('robot' in old.up)&&!old.rec.includes('semoir')&&elSum(old)===9,'remboursement')}
   {const s=newState();s.district=2;s.up={terrasse:3,etage:2};s.fl=2;for(let i=0;i<N;i++)s.floors[2][i]=null;s.floors[2][0]=P(0);s.floors[2][35]=P(24);s.cliIn=0;assert(stepClient(s,1,()=>.3)===null,'client : rien de reliable');s.floors[2][1]=P(1);s.cliIn=0;assert(stepClient(s,1,()=>.3)==='arrive'&&s.cli.c.every((j,n)=>!n||linkable(s,s.cli.c[n-1],j))&&s.cli.k.length===2,'client');s.grid=s.floors[2];s.up.drone=1;assert(!droneReady(s,[],s.cli.c[0]),'drones à l’écart');assert(harvestChain(s,s.cli.c,()=>.9).client,'guirlande')}
   {const s=newState();s.district=2;s.el=Array(12).fill(0);s.el[0]=25;s.el[1]=30;const i=(s.sea.i+2)%4;assert(setSeason(s,i)&&s.sea.i===i&&skySum(s)===35&&!setSeason(s,i));assert(callWx(s,'brume')&&s.wx.k==='brume'&&skySum(s)===5&&!callWx(s,'lune'))}
   {const s=newState();s.grid[14]=P(0);s.grid[15]=P(24);s.deco=[0,1];const log=[],v=valueAt(s,14,log);assert(Math.abs(log.reduce((a,l)=>a*l[1],log.base)/v-1)<1e-9,'détail')}

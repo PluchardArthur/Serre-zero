@@ -834,16 +834,6 @@ function machines(s, st, dt, onHarvest, rnd = Math.random, onCombo) {
   const [o, z] = AREA[lvl(s, 'terrasse')], here = [...Array(z - o + 1)].map((_, i) => o + i), cells = q => here.map(x => q * N + x); let L;
   if (L = lvl(s, 'arros')) { const j = st.jet = st.jet || { t: 6, q: -1, on: 0 }; j.on = Math.max(0, j.on - dt); if ((j.t -= dt) <= 0) { j.t = 12; const need = q => cells(q).reduce((n, i) => n + (s.grid[i] && s.grid[i].g < 1 ? 1 - s.grid[i].g : 0), 0), q = here.slice().sort((a, b) => need(b) - need(a))[0]; if (need(q) > 0) { const qs = mod(s, 'averse') ? here.slice().sort((a, b) => need(b) - need(a)).slice(0, 2) : [q]; j.q = q; j.qs = qs; j.on = 1.6; for (const i of qs.flatMap(cells)) { const p = s.grid[i]; if (p && p.g < 1 && !p.v && growOk(s, i)) p.g = Math.min(1, p.g + .12 * L); } } } } else st.jet = null;
   if (L = lvl(s, 'ruche')) { st.bee = (st.bee || 0) + dt; if (st.bee > 50 - 10 * L && s.grid.some(Boolean)) { st.bee = 0; giveEl(s, mod(s, 'miel') ? 2 : 1); if (mod(s, 'miel') && rnd() < .16) { const l = s.grid.filter(p => p && rareOf(p.k) > 7); if (l.length) gainEl(s, rareOf(l[rnd() * l.length | 0].k)); } } }
-  if (L = lvl(s, 'robot')) { const b = st.rob = st.rob || { q: z, x: o - 1, dir: 1 }; // le jardinier : il replante et fait pousser, il ne récolte pas
-    const sow = i => !s.grid[i] && i !== s.spot && s.plan[s.fl][i] >= 0 && seedCost(s, s.plan[s.fl][i]) <= s.lm * .5, need = i => { const p = s.grid[i]; return p ? p.v ? mod(s, 'semoir') : p.g < 1 && growOk(s, i) : sow(i); };
-    if (b.x < o - .9 || b.x > z + .9) { const r = here.map(q => [q, cells(q).filter(need).length]).sort((a, c) => c[1] - a[1])[0]; if (r[1]) { b.q = r[0]; b.dir = -b.dir; b.x = b.dir > 0 ? o - .9 : z + .9; } return; }
-    const was = b.x; b.x += b.dir * dt * (1.1 + .5 * L); const x = b.dir > 0 ? Math.floor(b.x) : Math.ceil(b.x), i = b.q * N + x;
-    if ((b.dir > 0 ? was < x && x <= b.x : was > x && x >= b.x) && x >= o && x <= z) {
-      const p = s.grid[i];
-      if (p && p.v) { if (mod(s, 'semoir')) { p.v = 0; b.arm = .35; } }
-      else if (p && p.g < 1 && growOk(s, i)) { p.g = Math.min(1, p.g + .05 + .05 * L); b.arm = .35; if (mod(s, 'grelot') && !p.q && rnd() < .02) p.q = 1; }
-      else if (sow(i) && plant(s, i, s.plan[s.fl][i])) b.arm = .35;
-    } b.arm = Math.max(0, (b.arm || 0) - dt); } else st.rob = null;
 }
 // Condensateur : les circuits le chargent, la décharge fait tout mûrir à l'étage affiché.
 const charge = (s, n) => { const L = lvl(s, 'foudre'); if (L) s.ch = Math.min(1, (s.ch || 0) + n * (.008 + .004 * L)); };
@@ -908,8 +898,9 @@ function cleanState(o) {
   }
   s.pal = Math.min(STEPS, Math.floor(num(o.pal, lit(s) * STEPS + 1e-9))); s.fev = Math.min(1, num(o.fev, 0)); s.fevN = Math.floor(num(o.fevN, 0)); s.vib = o.vib !== false;
   s.fl = Math.min(floorCount(s) - 1, Math.floor(num(o.fl, 0)));
-  // machines retirées (chat, bras du robot) : ce qu'elles ont coûté dans cette ville est rendu
-  for (const [k, c] of [['chat', [900, 8e3, 6e4]], ['bras', [4e3, 2e4, 1e5, 5e5, 2.5e6]]]) for (let n = 0; n < Math.min(c.length, num(o.up && o.up[k], 0)); n++) s.lm += Math.ceil(ladderAt(c[n]) * priceK(s));
+  // machines retirées (chat, robot et ses accessoires) : ce qu'elles ont coûté dans cette ville est rendu
+  for (const [k, c] of [['chat', [900, 8e3, 6e4]], ['bras', [4e3, 2e4, 1e5, 5e5, 2.5e6]], ['robot', [2e3, 1.5e4, 1e5]]]) for (let n = 0; n < Math.min(c.length, num(o.up && o.up[k], 0)); n++) s.lm += Math.ceil(ladderAt(c[n]) * priceK(s));
+  for (const [id, e] of [['semoir', [3, 1, 6]], ['grelot', [7, 0, 2]]]) if (Array.isArray(o.rec) && o.rec.includes(id)) { for (const [k, n] of Object.entries(needEl(e))) s.el[k] += n; s.elS |= e.reduce((m, k) => m | 1 << k, 0); }
   return s;
 }
 

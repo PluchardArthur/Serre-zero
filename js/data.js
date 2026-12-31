@@ -294,13 +294,12 @@ const UPGRADES = {
   arros: { name: 'Arroseurs', info: 'Toutes les 12 s, ils arrosent une rangée : elle pousse d’un coup de 12 % par niveau', costs: [150, 2e3, 2e4], max: 3 },
   ruche: { name: 'Ruche', info: 'Les abeilles rapportent des éléments et accélèrent les naissances de 20 % par niveau', costs: [400, 5e3, 4e4], max: 3 },
   brume: { name: 'Jungle', info: 'Fougères et brumisateurs : pousse +10 % et bonus de mélange +3 pts par niveau', costs: [1e3, 1e4, 8e4], max: 3 },
-  robot: { name: 'Robot jardinier', info: 'Il longe les rangées : il replante les cuves vides et donne un coup de pousse aux plantes qu’il croise (10 %, puis 15 et 20 %)', costs: [2e3, 1.5e4, 1e5], max: 3 },
   foudre: { name: 'Condensateur', info: 'Tes circuits le chargent. Plein, un bouton éclair fait mûrir toute la serre d’un coup', costs: [5e3, 3e4, 2e5], max: 3 },
 };
-const MACH = ['arros', 'ruche', 'brume', 'robot', 'foudre'];
+const MACH = ['arros', 'ruche', 'brume', 'foudre'];
 
 // L'Atelier est rangé par thème.
-const SHELVES = [['Serre', ['engrais', 'nutri', 'bobine', 'terrasse', 'etage'], 'terrasse'], ['Machines', MACH, 'robot'], ['Drones', ['drone', 'rotor'], 'drone']];
+const SHELVES = [['Serre', ['engrais', 'nutri', 'bobine', 'terrasse', 'etage'], 'terrasse'], ['Machines', MACH, 'ruche'], ['Drones', ['drone', 'rotor'], 'drone']];
 
 // Sept améliorations en boutique. Les autres sont comprises dedans : [amélioration mère, niveaux gagnés par niveau de la mère].
 const MERGED = { prisme: ['engrais', .5], reflet: ['nutri', .8], main: ['bobine', 1], luciole: ['bobine', .4], combo: ['rotor', 1], batterie: ['rotor', .5] };
@@ -330,8 +329,6 @@ const RECIPES = [
   { id: 'arc', type: 'potion', e: [7, 4, 0], name: 'Potion arc-en-ciel', info: 'La plante devient holographique : sa récolte vaut huit fois plus', col: '#7ff0ff' },
   { id: 'miel', type: 'module', e: [2, 1, 2], m: 'ruche', name: 'Miel doré', info: 'Les abeilles rapportent deux éléments à la fois, dont parfois un rare' },
   { id: 'averse', type: 'module', e: [4, 1, 1], m: 'arros', name: 'Grande averse', info: 'Les arroseurs arrosent deux rangées à la fois' },
-  { id: 'semoir', type: 'module', e: [3, 1, 6], m: 'robot', name: 'Trousse de soin', info: 'Le robot soigne les glitchs qu’il croise' },
-  { id: 'grelot', type: 'module', e: [7, 0, 2], m: 'robot', name: 'Grelot doré', info: 'Le robot peut rendre dorées les plantes qu’il pousse' },
   { id: 'surcharge', type: 'module', e: [6, 5, 0], m: 'foudre', name: 'Surcharge', info: 'La décharge du condensateur lance aussi une floraison' },
   { id: 'tropiques', type: 'module', e: [5, 2, 4], m: 'brume', name: 'Cœur tropical', info: 'Avec la jungle, toute la serre vaut 25 % de plus' },
   { id: 'orage', type: 'plante', e: [6, 6, 1] }, { id: 'horloge', type: 'plante', e: [7, 4, 1] }, { id: 'miroir', type: 'plante', e: [7, 7, 0] }, { id: 'aimant', type: 'plante', e: [3, 6, 7] },
@@ -429,7 +426,7 @@ const TUTO = [
   { id: 'train', t: 'Le train de nuit', d: 'La ville est rallumée. Le billet est tout en haut de l’Atelier : pars pour la suivante quand tu veux', el: '.menu[data-tab=atelier]', ok: s => s.district > 0, on: s => lit(s) >= 1 },
   { id: 'talent', t: 'Ta carte', d: 'Choisis ta carte pour cette ville : elle est dans le Carnet, à côté de l’Herbier', el: '.menu[data-tab=herbier]', ok: s => s.tal >= 0, vite: 1, on: s => s.talP.length > 0 },
   { id: 'avantage', t: 'Avantage de la ville', d: s => `${perkOf(s)[0]}. ${perkOf(s)[1]}`, on: s => s.harv > 60 },
-  { id: 'machine', t: 'Machines', d: 'L’Atelier a un rayon Machines : arroseurs, ruche, robot… Tu les verras travailler dans la serre', on: s => s.seen > 5 },
+  { id: 'machine', t: 'Machines', d: 'L’Atelier a un rayon Machines : arroseurs, ruche, jungle… Tu les verras travailler dans la serre', on: s => s.seen > 5 },
   { id: 'eclairs', t: 'Condensateur', d: 'Fais des circuits pour le charger. Quand le bouton éclair brille, touche-le : toute la serre mûrit', on: s => lvl(s, 'foudre') > 0 },
   { id: 'labo', t: 'Pour toujours', d: 'Dépense tes graines mutantes en bas de l’Atelier, rayon « Pour toujours » : ces bonus ne se perdent jamais', el: '.menu[data-tab=atelier]', ok: s => Object.values(s.lab).some(n => n > 0), on: s => s.mut > 0 && s.district > 0 },
 ];
