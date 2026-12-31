@@ -165,7 +165,7 @@ dialog ul{margin:0;padding-left:18px;font-size:14px;color:#d5e8eb}dialog .large 
 @keyframes title{0%{opacity:0;transform:translateX(-18px)}14%,86%{opacity:1;transform:none}100%{opacity:0}}
 #fSkip{position:absolute;top:max(12px,var(--sat));right:max(14px,env(safe-area-inset-right,0px));height:40px;padding:0 16px;background:#081722b8;color:#cfe6ea;font-size:14px}
 #fEnd{position:absolute;left:0;right:0;bottom:0;padding:44px 20px max(18px,var(--sab));background:linear-gradient(#03050a00,#03050ae6 38%);text-align:center;animation:rise .5s}
-#fEnd h2{margin:0;font:400 36px/1 var(--px);color:#ffe08a;text-shadow:0 0 18px #ffb02e88}#fEnd p{margin:6px auto 12px;max-width:62ch;font-size:14px;line-height:1.35;color:#d9e8ea;text-wrap:balance}#fEnd div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}#fEnd button{height:46px;padding:0 22px;font-weight:600;background:#143243}#fGo{background:var(--ye)!important;color:#2a1a00}
+#fEnd h2{margin:0;font:400 36px/1 var(--px);color:#ffe08a;text-shadow:0 0 18px #ffb02e88}#fEnd p{margin:6px auto 12px;max-width:62ch;font-size:14px;line-height:1.35;color:#d9e8ea;text-wrap:balance}#fEnd div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}#fEnd button{height:46px;padding:0 22px;font-weight:600;background:#143243}#fOk{min-width:180px}
 #sFilm{height:38px;background:#5c2a55;color:#ffd9f0;font-size:14px}
 @media(orientation:portrait){#fTxt{bottom:22%}#fEnd{padding-bottom:max(70px,var(--sab))}}
 /* combo de circuit */

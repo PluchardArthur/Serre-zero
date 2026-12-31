@@ -151,7 +151,7 @@ function build() {
   for (const [title, list, ic] of SHELVES) { shelf(title, ic, 'pour cette ville'); for (const k of list) ui.ups[k] = row(A, k, UPGRADES[k], () => { if (!buyUp(S, k)) return Snd.no(); const big = techsOf(k).filter(t => t.at === lvl(S, k))[0]; bought(ui.ups[k], k, big); refresh(); save(); if (k === 'etage') { openPanel(null); lift(floorCount(S) - 1); Snd.gold(); return; } setTimeout(() => gearPop(big ? big.k : k, !!big), 90); if (big) { Snd.gold(); R.pulse = .8; tell(`Mutation technologique : ${big.name}. ${big.info[0].toUpperCase() + big.info.slice(1)}`, 'goal', 6000); } else Snd.buy(); }); }
   shelf('Pour toujours', 'seve', 'payé en graines mutantes'); const L = document.createElement('div'); L.id = 'labo'; A.append(L); L.innerHTML = '<div class="surge"><p id="sTxt"></p><button class="big" id="sGo"></button><button id="sFilm" hidden>Revoir la ville illuminée</button></div><p class="mut" id="mTxt"></p>';
   $('sGo').onclick = $('ticket').onclick = askSurge; $('sFilm').onclick = () => cityFilm();
-  $('fSkip').onclick = e => { e.stopPropagation(); Film.skip(); }; $('fGo').onclick = () => { Film.stop(); depart(); }; $('fStay').onclick = () => { Film.stop(); tell('Tu restes ici. Le billet de train t’attend en haut de l’Atelier', 'goal', 5000); };
+  $('fSkip').onclick = e => { e.stopPropagation(); Film.skip(); }; $('fOk').onclick = () => Film.stop();
   $('film').onclick = e => { if (e.target.id === 'fCv' && Film.i < Film.list.length - 1) Film.cut(); };
   for (const k in LAB) ui.labs[k] = row(L, k, LAB[k], () => { if (buyLab(S, k)) { bought(ui.labs[k], k); Snd.buy(); refresh(true); save(true); } else Snd.no(); });
   Labo.build(); $('pol').onclick = () => labOpen(S) ? openPanel(panel === 'chimie' ? null : 'chimie') : tell(`Tes éléments : ${ELEMS.map((e, i) => S.el[i] ? `${S.el[i]} ${e[0]}` : '').filter(Boolean).join(', ')}. Le Labo ouvre dans la deuxième ville`, 'goal', 6000);
@@ -439,9 +439,9 @@ const myPlants = () => { const n = {}; for (const g of S.floors) for (const p of
 // Quartier entièrement rallumé : le film se lance une fois, dès que le joueur a les mains libres.
 let filmWait = 0;
 function cityFilm(again) {
-  const g = mutGain(S), nx = Film.where(S.district + 1); S.film = S.district; save(); openPanel(null); chain = null; drones.hold = null; hideCombo();
-  $('fMsg').textContent = `Partir pour ${nx} te donne ${g} graine${g > 1 ? 's' : ''} mutante${g > 1 ? 's' : ''}. Lumens, plantes, étages et améliorations de l’Atelier repartent de zéro ; tes espèces et tes bonus « Pour toujours » restent. Là-bas, équiper la serre coûte ${BAL.price} fois plus cher.`;
-  $('fGo').textContent = 'Prendre le train'; $('fTitle').textContent = `${DISTRICTS[S.district % DISTRICTS.length].name} brille à nouveau`;
+  const nx = Film.where(S.district + 1); S.film = S.district; save(); openPanel(null); chain = null; drones.hold = null; hideCombo();
+  $('fMsg').textContent = `Le reste de la ville est encore éteint : pars pour ${nx} pour aller le rallumer. Pour prendre le train et passer à la zone suivante, ouvre le menu Atelier, le billet est tout en haut. Rien ne presse, tu peux aussi rester ici aussi longtemps que tu veux.`;
+  $('fTitle').textContent = `${DISTRICTS[S.district % DISTRICTS.length].name} brille à nouveau`;
   Film.city({ district: S.district, plants: myPlants() });
 }
 
