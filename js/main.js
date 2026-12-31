@@ -44,7 +44,17 @@ function back(sec) {
   const d = dialog('Bon retour', `${v ? `<div class="mue" style="--v:${v[1]}"><canvas width="30" height="40"></canvas><p><strong>${PLANTS[w.k].name}</strong>Pendant ton absence, elle a muté : variante <b>${v[0]}</b>. Récolte-la pour x${v[2]}${w.f ? `, ${FNAME[w.f] === 'RdC' ? 'au rez-de-chaussée' : 'au 1er étage'}` : ''}.</p></div>` : w ? '<p>Une capsule t’attendait devant la porte.</p>' : ''}${g >= 1 ? `<p>En ${h ? h + ' h ' : ''}${m} min, tes drones ont récolté <strong>${fmt(g)} lumens</strong>, au ralenti pendant ${offlineHours(S)} h au plus.</p>` : ''}<div class="row"><button class="go" data-close>Reprendre</button></div>`);
   if (v) d.querySelector('canvas').getContext('2d').drawImage(varSpr(w.k, STAGES - 1, 2, w.q).A, 0, 0);
 }
-const buzz = p => { if (S.vib && navigator.vibrate) try { navigator.vibrate(p); } catch (e) { } };
+// L'iPhone n'a pas d'API de vibration : on y bascule un interrupteur invisible, qui fait un petit « toc » de force fixe. Selon la version d'iOS, il peut rester muet.
+const Hap = {
+  ok: !!navigator.vibrate, ios: !navigator.vibrate && 'switch' in HTMLInputElement.prototype, el: null, next: 0,
+  toc() { if (!this.el) { const l = this.el = document.createElement('label'), i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); l.style.display = 'none'; l.append(i); l.addEventListener('click', e => e.stopPropagation()); document.head.append(l); } this.el.click(); },
+  play(p) { if (!S.vib) return; try { if (this.ok) navigator.vibrate(p); else if (this.ios) { let t = 0; [].concat(p).forEach((d, i) => { if (i % 2 === 0) for (let q = 0; q < Math.min(4, Math.ceil(d / 45)); q++) setTimeout(() => this.toc(), t + q * 45); t += d; }); } } catch (e) { } },
+  // Montée : u va de 0 à 1. Les impulsions s'allongent et se resserrent ; sur iPhone, seul le rythme accélère.
+  monte(u, now) { if (now < this.next) return; const f = Math.max(0, Math.min(1, u)), on = Math.round(8 + 72 * f * f), gap = this.ok ? 130 - 45 * f : 190 - 140 * f; this.next = now + gap; this.play(this.ok ? on : 1); },
+  boum() { this.next = 0; this.play([140, 35, 70, 35, 35]); },
+  stop() { this.next = 0; if (this.ok) try { navigator.vibrate(0); } catch (e) { } },
+};
+const buzz = p => Hap.play(p);
 const needy = k => has(S, 'besoin') && NEEDS[k];
 
 const sound = () => { Snd.on = S.snd; Mus.set(S.mus); if (S.mus) { Snd.wake(); if (Snd.c) Mus.start(Snd.c); } };
@@ -58,7 +68,7 @@ const pretty = c => c.slice(0, 4) + '-' + c.slice(4), longCode = () => btoa(pack
 async function api(opt, qs = '') { const c = new AbortController(), t = setTimeout(() => c.abort(), 12000); try { const r = await fetch('/api/save' + qs, { ...opt, signal: c.signal }); return { ok: r.ok, status: r.status, ...await r.json() }; } finally { clearTimeout(t); } }
 function savePanel() {
   tuto('code');
-  const sw = [['mus', 'Musique', 'note'], ['snd', 'Effets sonores', 'son'], ...(navigator.vibrate ? [['vib', 'Vibrations', 'eclair']] : []), ['tut', 'Tutoriel', 'livre']], isOn = k => k === 'tut' ? !S.tutOff : S[k];
+  const sw = [['mus', 'Musique', 'note'], ['snd', 'Effets sonores', 'son'], ...(Hap.ok || Hap.ios ? [['vib', 'Vibrations', 'eclair']] : []), ['tut', 'Tutoriel', 'livre']], isOn = k => k === 'tut' ? !S.tutOff : S[k];
   const d = dialog('Paramètres', `<div class="sw">${sw.map(([k, n, ic]) => `<button role="switch" data-sw="${k}" aria-checked="${isOn(k)}">${icon(ic)}<span>${n}</span><i></i></button>`).join('')}</div><h3>Graphismes</h3><div class="gfx" role="group" aria-label="Graphismes">${[['auto', 'Auto'], ['fluide', 'Fluide'], ['beau', 'Très beau']].map(([k, n]) => `<button data-gfx="${k}" aria-pressed="${Gfx.mode === k}">${n}</button>`).join('')}</div><h3>Sauvegarde</h3><p>Ta partie s’enregistre toute seule sur cet appareil. ${online ? 'Crée un code pour la mettre à l’abri et la reprendre ailleurs.' : `Ce code contient toute ta partie. Colle-le ici ou sur ${SITE} pour la reprendre.`}</p>
     ${online ? '<output id="cBig"></output><div class="row"><button class="go" id="cSave"></button><button id="cCopy">Copier le code</button></div>' : '<textarea id="cLong" readonly aria-label="Ton code de sauvegarde"></textarea><div class="row"><button class="go" id="cCopy">Copier le code</button></div>'}
     <p id="cMsg" role="status"></p>

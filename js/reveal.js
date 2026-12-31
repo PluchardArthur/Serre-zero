@@ -39,13 +39,14 @@ const Reveal = {
   drawShards(c, dt) { // triangles de verre qui tournoient, avec une arête qui accroche la lumière
     this.glass = (this.glass || []).filter(g => (g.l -= dt) > 0); for (const g of this.glass) { g.vx *= 1 - dt * .9; g.vy = g.vy * (1 - dt * .9) + 85 * dt; g.x += g.vx * dt; g.y += g.vy * dt; g.r += g.w * dt; const p = [0, 2.3, 4.1].map((a, i) => [g.x + Math.cos(g.r + a) * g.s * (i ? .7 : 1), g.y + Math.sin(g.r + a) * g.s * (i ? .7 : 1) * (.45 + .55 * Math.abs(Math.cos(g.r * .8)))]), al = Math.min(1, g.l * 1.6);
       c.beginPath(); p.forEach((q, i) => i ? c.lineTo(...q) : c.moveTo(...q)); c.closePath(); c.globalAlpha = al * .4; c.fillStyle = g.c; c.fill(); c.globalAlpha = al; c.strokeStyle = Math.cos(g.r * 2) > .3 ? '#ffffff' : '#9fdcf0'; c.lineWidth = .7; c.stroke(); } c.globalAlpha = 1; },
-  tap() { if (this.t < 1.1) this.t = 1.1; else if (this.t > 1.9) this.next(); },
+  tap() { if (this.t < 1.1) this.t = 1.1; else if (this.t > 1.9) { Hap.stop(); this.next(); } },
   frame(now) {
     if (!this.on) return; requestAnimationFrame(t => this.frame(t)); const dt = Math.min(.05, (now - this.last) / 1000); if (dt < .025) return; this.last = now; this.t += dt;
     const cv = $('bCv'), b = cv.getBoundingClientRect(), dpr = Math.min(3, devicePixelRatio || 1), sc = Math.max(1, Math.round(Math.min(b.width / 150, b.height / 120) * dpr)), W = Math.ceil(b.width * dpr / sc), H = Math.ceil(b.height * dpr / sc);
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     const c = cv.getContext('2d'), T = this.t, O = this.o, P = { col: this.col }, [pa, pb] = O.kind ? [0, 0] : PLANTS[this.k].from, side = O.kind ? [this.col, '#ffffff'] : [PLANTS[pa].col, PLANTS[pb].col], wide = W > H * 1.3, cx = Math.round(W * (wide ? .32 : .5)), cy = Math.round(H * (wide ? .72 : .56)), dot = (x, y, col, w = 1, h = 1) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
     c.clearRect(0, 0, W, H); c.imageSmoothingEnabled = false; const lit = (x, y, rad, col, a) => { c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.min(1, a); c.imageSmoothingEnabled = true; c.drawImage(lightSpr(col), x - rad, y - rad, rad * 2, rad * 2); c.imageSmoothingEnabled = false; c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; };
+    if (T < 1.15 && (!O.kind || O.kind === 'capsule')) Hap.monte(O.kind ? (T + .9) / 2.05 : T / 1.15, now); // la main sent monter l'énergie
     if (T < 1.15 && O.kind) { if (O.kind === 'capsule') this.cube(c, dot, lit, cx, cy, T, (T + .9) / 2.05, P.col); return; }
     if (T < 1.15) { // rapprochement
       const u = T / 1.15, e = u * u, gap = (1 - e) * Math.min(W * .32, 52), tw = Math.sin(T * 14) > 0 ? 3 : 1;
@@ -55,7 +56,7 @@ const Reveal = {
       for (let i = 0; i < 40; i++) { const a = i * 2.4 + T * 3, d = ((i * 17 % 60) + 70 * (1 - (u + i / 40) % 1)); dot(cx + Math.cos(a) * d, cy - 14 + Math.sin(a) * d * .8, i % 2 ? PLANTS[pa].col : PLANTS[pb].col); }
       return;
     }
-    const v = T - 1.15, el = $('born'); if (!el.className) { el.className = 'open'; if (O.kind === 'capsule' && !calm) { Snd.glass(); Snd.gold(); this.shards(cx, cy - 20, P.col); } for (let i = 0; i < 130; i++) { const a = Math.random() * 6.28, q = 20 + Math.random() * 95; this.parts.push({ x: cx, y: cy - 16, vx: Math.cos(a) * q, vy: Math.sin(a) * q - 22, l: .9 + Math.random() * 1.6, c: [P.col, side[0], side[1], '#ffffff'][i % 4] }); } }
+    const v = T - 1.15, el = $('born'); if (!el.className) { el.className = 'open'; Hap.boum(); if (O.kind === 'capsule' && !calm) { Snd.glass(); Snd.gold(); this.shards(cx, cy - 20, P.col); } for (let i = 0; i < 130; i++) { const a = Math.random() * 6.28, q = 20 + Math.random() * 95; this.parts.push({ x: cx, y: cy - 16, vx: Math.cos(a) * q, vy: Math.sin(a) * q - 22, l: .9 + Math.random() * 1.6, c: [P.col, side[0], side[1], '#ffffff'][i % 4] }); } }
     // rayons, halo et onde de choc
     c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 14; i++) { const a = i * Math.PI / 7 + T * .22, w = .1 + .05 * Math.sin(T * 1.4 + i), g = c.createRadialGradient(cx, cy - 16, 6, cx, cy - 16, W * .7), q = rgb(i % 2 ? P.col : '#ffffff').join(); g.addColorStop(0, `rgba(${q},${.3 * Math.min(1, v * 2)})`); g.addColorStop(1, `rgba(${q},0)`); c.fillStyle = g; c.beginPath(); c.moveTo(cx, cy - 16); c.arc(cx, cy - 16, W * .8, a - w, a + w); c.fill(); } c.globalCompositeOperation = 'source-over';
     lit(cx, cy - 18, 62 + 5 * Math.sin(T * 2), P.col, .85);
