@@ -116,7 +116,7 @@ function drawRoof(s) {
   if (!fl) for (let x = x0 + 6; x < x1 - 3; x += 12) { e.fillStyle = '#ffdf9e'; e.fillRect(x, arch(x) + 3, 1, 1); k.fillStyle = '#6d8496'; k.fillRect(x, arch(x) + 2, 1, 1); }
 }
 
-const pixBig = (k, str, x, y) => { for (const ch of str) { const g = TINY[ch]; for (let i = 0; i < 15; i++) if (g[i] === '1') k.fillRect(x + i % 3 * 2, y + (i / 3 | 0) * 2, 2, 2); x += 8; } };
+const pixBig = (k, str, x, y) => { for (const ch of str) { const g = GLYPH[ch]; for (let i = 0; i < 15; i++) if (g[i] === '1') k.fillRect(x + i % 3 * 2, y + (i / 3 | 0) * 2, 2, 2); x += 8; } };
 // Étages inférieurs : chacun est une salle de l'immeuble, coupée en façade, sous la dalle de l'étage du dessus.
 // fl 1, la salle des eaux : carrelage, bassins de cuivre, hublots, cascades. fl 2, la boutique de fleurs : bois, briques, devanture sur la rue.
 function drawRoom(k, e, s, { a0, a1, top, D, L, end }) {
