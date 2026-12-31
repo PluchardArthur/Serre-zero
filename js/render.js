@@ -260,8 +260,7 @@ function draw(s, drones, dt) {
     }
     put(sw, x - OX, y - OY);
     if (p.q) for (let j = 0; j < 4; j++) { const u = (T * .7 + j * .25 + i * .3) % 1, a = j * 1.7 + i + Math.floor(T * .7 + j * .25 + i * .3); em.globalAlpha = Math.sin(u * 3.14); em.fillStyle = '#ffffff'; const X = Math.round(x + Math.cos(a) * 11), Y = Math.round(y - 9 + Math.sin(a) * 9); em.fillRect(X, Y, 1, 1); if (u > .3 && u < .7) { em.fillStyle = VARIANTS[p.q - 1][1]; em.fillRect(X - 1, Y, 1, 1); em.fillRect(X + 1, Y, 1, 1); em.fillRect(X, Y - 1, 1, 1); em.fillRect(X, Y + 1, 1, 1); } em.globalAlpha = 1; }
-    if (p.g >= 1) { em.fillStyle = Math.sin(T * 4 + i) > 0 || calm ? '#ffffff' : P.col; em.fillRect(x - 3, y + 4, 7, 1); } // prête à récolter
-    else if (p.g < 1) { fg.fillStyle = '#0a1a26'; fg.fillRect(x - 7, y + 4, 15, 1); em.fillStyle = P.col; em.globalAlpha = .75; em.fillRect(x - 7, y + 4, Math.round(15 * p.g), 1); em.globalAlpha = 1; if (!growOk(s, i)) stuck(i, x, y); }
+    if (p.g < 1) { fg.fillStyle = '#0a1a26'; fg.fillRect(x - 7, y + 4, 15, 1); em.fillStyle = P.col; em.globalAlpha = .75; em.fillRect(x - 7, y + 4, Math.round(15 * p.g), 1); em.globalAlpha = 1; if (!growOk(s, i)) stuck(i, x, y); }
     if (p.g >= 1 && Math.random() < dt * 1.1 && R.parts.length < 260) R.parts.push({ x: x + Math.random() * 16 - 8, y: y - 8 - Math.random() * 12, vx: (Math.random() - .5) * 4, vy: -5 - Math.random() * 6, l: 1.2 + Math.random(), col: P.col, g: 0 });
   }
   if (R.guide && !R.chain) { // guide : silhouettes des plantes à poser, cuve de la naissance, plante à retirer
