@@ -4,12 +4,12 @@ let S, squads = [[], [], []], births = [{}, {}, {}], drones = squads[0], tool = 
 /* ---------- Étages : une équipe de drones et des croisements par étage ---------- */
 const FNAME = ['Toit', '1er', 'RdC'], FTEXT = ['Le toit', '1er étage, la salle des eaux : tout pousse 15 % plus vite', 'Rez-de-chaussée, la boutique de fleurs : les récoltes valent 20 % de plus'];
 function crews(fresh) { if (fresh) { ui.seen = undefined; squads = [[], [], []]; births = [{}, {}, {}]; } drones = squads[S.fl]; BR = births[S.fl]; }
-function lift(f) { // l'ascenseur : l'ancienne vue s'en va pendant que la nouvelle arrive
+function lift(f, suite) { // l'ascenseur : l'ancienne vue s'en va pendant que la nouvelle arrive
   if (f >= floorCount(S)) { if (f > floorCount(S)) return tell(`Achète d’abord le 1er étage`, '', 2500); openPanel('atelier'); const b = ui.ups.etage; b.scrollIntoView({ block: 'center' }); b.classList.add('neuf'); setTimeout(() => b.classList.remove('neuf'), 3000); return; }
-  if (R.move || f === S.fl) return; const dir = Math.sign(f - S.fl), next = S.fl + dir; startMove(S.fl); goFloor(S, next); tuto('ascenseur'); // un étage à la fois
+  if (R.move || f === S.fl) return; const dir = Math.sign(f - S.fl), next = S.fl + dir; startMove(S.fl, !suite, next === f); goFloor(S, next); tuto('ascenseur'); // un étage à la fois
   chain = null; full = false; drones.hold = null; hideCombo(); mark = -1; drag = -1; R.info = -1; R.parts = []; R.floats = []; R.arcs = []; R.waves = []; R.zaps = []; WX.bolt = null; crews(); drones.lock = breedLock(S, BR);
   Snd.tone(dir > 0 ? 420 : 210, .4, .05, 'triangle', dir > 0 ? 210 : 420); draw(S, drones, 0); refresh(); save(); tell(FTEXT[next], 'goal', 2600);
-  if (next !== f) { const go = () => R.move ? requestAnimationFrame(go) : lift(f); go(); }
+  if (next !== f) { const go = () => R.move ? requestAnimationFrame(go) : lift(f, true); go(); }
 }
 function drawFloors() {
   const box = $('floors'), n = floorCount(S), on = n > 1 || S.run > rawUp(UPGRADES.etage, 0) * .1 * priceK(S) || S.district > 0; box.hidden = !on; if (!on) return;

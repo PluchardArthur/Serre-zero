@@ -155,7 +155,11 @@ function arc(i, j) { R.arcs.push({ i, j, l: .3 }); }
 function wave(i, col) { const [x, y] = cellXY(i); R.waves.push({ x, y: y - 4, col, l: .5 }); }
 
 // À appeler juste avant de changer d'étage : garde l'image de celui qu'on quitte.
-function startMove(from) { if (calm || !buf.out) return; const c = k => { const q = mk(R.W, R.H); q.getContext('2d').drawImage(k.canvas, 0, 0); return q; }; R.move = { from, t: 0, o: c(buf.out), e: c(buf.em) }; }
+// MOVE_T : durée d'un étage. Départ et arrivée en douceur (ease in / ease out) ; sur deux étages d'affilée,
+// seuls le tout début et la toute fin ralentissent, pour ne pas marquer d'arrêt au milieu.
+const MOVE_T = .575;
+const moveEase = (t, i, o) => i && o ? (t < .5 ? 4 * t * t * t : 1 - Math.pow(2 - 2 * t, 3) / 2) : i ? t * t * t : o ? 1 - Math.pow(1 - t, 3) : t;
+function startMove(from, easeIn = true, easeOut = true) { if (calm || !buf.out) return; const c = k => { const q = mk(R.W, R.H); q.getContext('2d').drawImage(k.canvas, 0, 0); return q; }; R.move = { from, t: 0, easeIn, easeOut, o: c(buf.out), e: c(buf.em) }; }
 
 /* ---------- Une image ---------- */
 function draw(s, drones, dt) {
@@ -165,7 +169,7 @@ function draw(s, drones, dt) {
   const cityKey = [W, H, s.district, Math.round(L * 18), R.lv, floorCount(s)].join(), key = [cityKey, ...Object.keys(UPGRADES).map(k => Math.min(20, lvl(s, k))), droneCount(s), s.deco.length, s.rec.length, s.fl, s.sea.i].join();
   if (cityKey !== R.cityKey || !R.key) { buildCity(s, L); R.cityKey = cityKey; }
   if (key !== R.key) { drawRoof(s); R.key = key; }
-  const mv = R.move; if (mv && (mv.t += dt / 1.15) >= 1) R.move = null; const ease = R.move ? mv.t * mv.t * (3 - 2 * mv.t) : 1; City.d = R.move ? mv.from + (s.fl - mv.from) * ease : s.fl;
+  const mv = R.move; if (mv && (mv.t += dt / MOVE_T) >= 1) R.move = null; const ease = R.move ? moveEase(mv.t, mv.easeIn, mv.easeOut) : 1; City.d = R.move ? mv.from + (s.fl - mv.from) * ease : s.fl;
   wxTick(s, dt); const city = R.move || R.cityDone !== R.key + R.size || ++R.tick % QUALITY[R.ql].every === 0; R.cityDone = R.key + R.size; if (city) composeCity();
   const D = DISTRICTS[s.district % DISTRICTS.length], sum = s.grid.reduce((a, p) => a + (p ? glowOf(p) * (.5 + PLANTS[p.k].light) : 0), 0), expo = Math.min(1, Math.sqrt(4.5 / (sum + .01))), // exposition : une serre pleine n'éblouit pas
     glow = (1 + (s.frenzy > 0 ? .3 : 0)) * expo + R.flash * 2.5;
