@@ -551,10 +551,10 @@ function showChain() { if (chain.length < 2) return hideCombo(); combo(chainMult
 function fireChain() {
   const c = chain.filter(i => pickable(S, i)); chain = null; full = false; drones.hold = null;
   if (!c.length) return hideCombo();
-  const cut = c.findIndex((i, n) => n && !linkable(S, c[n - 1], i)), list = cut > 0 ? c.slice(0, cut) : c, q = harvestChain(S, list);
+  const cut = c.findIndex((i, n) => n && !linkable(S, c[n - 1], i)), list = cut > 0 ? c.slice(0, cut) : c, who = S.cli?.who, q = harvestChain(S, list);
   if (!q.client && S.fl === 2 && S.cli && list.length > 1) { const have = new Set(q.res.map(x => x.r && list.includes(x.i) ? S.grid[x.i]?.k : -1)), miss = S.cli.k.filter(k => !have.has(k)); if (miss.length && miss.length < S.cli.k.length) setTimeout(() => tell(`Guirlande incomplète : il manquait ${miss.map(k => PLANTS[k].name).join(' et ')} dans ce circuit`, 'warn', 3500), 80); }
   q.res.forEach(({ i, r }, n) => { const p = S.grid[i], k = p.k; if (n >= list.length) arc(list[list.length - 1], i); setTimeout(() => { if (S.grid[i] === p) { popHarvest(i, k, r, false); Snd.link(n); } }, n * 55); });
-  if (q.client) { Snd.gold(); burst(list[list.length - 1], '#ff8fd0', 40); setTimeout(() => tell(`Guirlande livrée : +${fmt(q.client.lm)} lumens et ${plur(q.client.pol, 'élément')}${q.client.caps ? ', et une capsule du cinquième client' : ''}`, 'goal', 4500), 60); }
+  if (q.client) { garland(list, who); Snd.garland(); buzz([15, 60, 15]); setTimeout(() => buzz([30, 40, 60]), 2150); setTimeout(() => tell(`Guirlande livrée : +${fmt(q.client.lm)} lumens et ${plur(q.client.pol, 'élément')}${q.client.caps ? ', et une capsule du cinquième client' : ''}`, 'goal', 4500), calm ? 60 : 2200); }
   if (list.length > 4) { cityZap(list[list.length - 1], list.length); Snd.strike(list.length); buzz([18, 30, 18 + list.length * 5]); }
   if (q.fever) setTimeout(feverOn, 420); const got = q.drops.length ? loot(q.drops) : '';
   if (list.length > 1) combo(q.m, got ? '+' + got : q.pol ? `+${plur(q.pol, 'élément')}` : `${list.length} plantes`, '+' + fmt(q.total), true);

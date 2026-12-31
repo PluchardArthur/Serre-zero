@@ -21,6 +21,7 @@ const Snd = {
   tick() { this.tone(900, .04, .02, 'square'); },
   buy() { [392, 587, 784].forEach((f, i) => this.tone(f, .18, .05, 'square', f, i * .06)); },
   no() { this.tone(140, .12, .05, 'square', 110); },
+  garland() { [523, 659, 784, 988, 1175, 1319, 1568].forEach((f, i) => this.tone(f, .22, .05, 'triangle', f, i * .1)); [784, 988, 1175, 1568].forEach(f => this.tone(f, .9, .045, 'triangle', f, 2.15)); [2093, 2637, 3136].forEach((f, i) => this.tone(f, .2, .025, 'sine', f, 2.3 + i * .09)); },
   gold() { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, .3, .06, 'triangle', f, i * .07)); },
   surge() { this.tone(60, 2.4, .16, 'sawtooth', 900); this.tone(90, 2.4, .1, 'triangle', 1400); this.tone(52, 1.6, .2, 'sine', 40, 2.4); },
 };

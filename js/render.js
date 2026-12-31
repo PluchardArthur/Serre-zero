@@ -38,7 +38,7 @@ function resize() {
   R.by = wide ? Math.round((R.H - low / R.sc - CH * n) / 2 + 8) : Math.round(t0 / R.sc + Math.max(0, room / R.sc - CH * n) * .35); // au milieu de l'écran, la verrière comptant un peu
   R.gx = R.bx - o * CW; R.gy = R.by - o * CH;
   R.edge = free * dpr / R.sc - CW * n < 44 ? 12 : 19;
-  R.hz = R.by - 14; R.key = ''; R.parts = []; R.floats = []; R.arcs = []; R.waves = []; R.ptr = null; R.move = null;
+  R.hz = R.by - 14; R.key = ''; R.parts = []; R.floats = []; R.arcs = []; R.waves = []; R.ptr = null; R.move = null; R.garl = null;
 }
 const roofX = () => [R.bx - R.edge, R.bx + CW * R.n + R.edge - 1]; // bords du toit
 const cellXY = i => [R.gx + (i % N) * CW + 15, R.gy + ((i / N) | 0) * CH + 20]; // pied de la plante
@@ -155,6 +155,31 @@ function floatText(i, str, col) { const [x, y] = cellXY(i); if (R.floats.length 
 function arc(i, j) { R.arcs.push({ i, j, l: .3 }); }
 function wave(i, col) { const [x, y] = cellXY(i); R.waves.push({ x, y: y - 4, col, l: .5 }); }
 
+/* Guirlande livrée : les ampoules s'allument le long du circuit, la guirlande s'envole vers le client, puis la fête. */
+const GARL = ['#ffd23f', '#ff4fa8', '#3df5ff', '#7dff8a', '#b78bff'], clientAt = () => [Math.min(R.bx + CW * R.n + 7, R.W - 14), R.by + CH * R.n + 2]; // jamais coupé au bord d’un téléphone
+function garland(path, who) {
+  const pts = [], c = path.map(i => { const [x, y] = cellXY(i); return [x, y - 15]; });
+  for (let k = 1; k < c.length; k++) { const [x, y] = c[k - 1], [X, Y] = c[k], n = Math.ceil(Math.hypot(X - x, Y - y)); for (let j = k > 1 ? 1 : 0; j <= n; j++) { const t = j / n; pts.push([x + (X - x) * t, y + (Y - y) * t + Math.sin(t * Math.PI) * 9]); } }
+  if (pts.length) { R.garl = { pts, who, t: 0, done: false }; path.forEach(i => { wave(i, '#ffd23f'); burst(i, '#fff0a0', 14); }); }
+}
+function garlandStep(dt) { // renvoie les points visibles à cette image
+  const g = R.garl; if (!g) return []; g.t += dt; if (g.t > (calm ? 1.8 : 3.4)) { R.garl = null; return []; }
+  const n = g.pts.length, [cx, cy] = clientAt(), out = [];
+  if (!calm && !g.done && g.t > 2.15) { g.done = true; for (let a = 0; a < 70; a++) { const d = Math.random() * 6.28, v = 20 + Math.random() * 45; R.parts.push({ x: cx + 3, y: cy - 14, vx: Math.cos(d) * v, vy: Math.sin(d) * v - 30, l: .5 + Math.random() * .8, col: GARL[a % 5], g: 55 }); } R.waves.push({ x: cx + 3, y: cy - 10, col: '#ff8fd0', l: .5 }); }
+  g.pts.forEach(([x, y], j) => {
+    if (!calm && j > g.t / .7 * n) return;
+    const u = calm ? 0 : Math.max(0, Math.min(1, (g.t - 1.1 - (1 - j / n) * .35) / .7)), e = u * u * (3 - 2 * u); if (u >= 1) return;
+    out.push({ x: x + (cx + 3 - x) * e, y: y + (cy - 12 - y) * e - Math.sin(e * Math.PI) * 28, j });
+  });
+  return out;
+}
+function garlandDraw(em, pts, T) {
+  em.fillStyle = '#8a7aa8'; for (const p of pts) em.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+  for (const p of pts) if (p.j % 8 === 0) { const x = Math.round(p.x), y = Math.round(p.y); em.fillStyle = GARL[(p.j / 8) % 5]; em.globalAlpha = calm || Math.sin(T * 12 + p.j) > -.5 ? 1 : .55; em.fillRect(x - 1, y + 1, 3, 6); em.fillRect(x - 2, y + 2, 5, 4); em.fillStyle = '#ffffff'; em.fillRect(x - 1, y + 3, 2, 2); em.globalAlpha = 1; }
+  const g = R.garl; if (!g || calm || g.t < 2.15) return; const [cx, cy] = clientAt(), a = g.t - 2.15; // des cœurs montent du client
+  em.fillStyle = '#ff8fd0'; for (let k = 0; k < 5; k++) { const t = a - k * .14; if (t < 0 || t > .8) continue; const x = Math.round(cx + (k % 2 ? -1 : 1) * (2 + k * 2) + Math.sin(t * 8 + k) * 2), y = Math.round(cy - 24 - t * 28); em.globalAlpha = 1 - t / .8; for (const [q, w, l] of [[0, 0, 2], [3, 0, 2], [0, 1, 5], [1, 2, 3], [2, 3, 1]]) em.fillRect(x + q * 2 - 5, y + w * 2, l * 2, 2); } em.globalAlpha = 1;
+}
+
 // À appeler juste avant de changer d'étage : garde l'image de celui qu'on quitte.
 // MOVE_T : durée d'un étage. Départ et arrivée en douceur (ease in / ease out) ; sur deux étages d'affilée,
 // seuls le tout début et la toute fin ralentissent, pour ne pas marquer d'arrêt au milieu.
@@ -187,6 +212,7 @@ function draw(s, drones, dt) {
   for (const q in BR) { const [i, j] = q.split('-'), [x, y] = cellXY(+i), [X, Y] = cellXY(+j); lamp((x + X) / 2, (y + Y) / 2 - 6, 30, .25 + .5 * BR[q] / BREED, '#ffffff'); }
   if (R.ptr) lamp(R.ptr[0], R.ptr[1], 34 + 3 * Math.min(10, lvl(s, 'main')), .4 + (lvl(s, 'main') ? .15 : 0), lvl(s, 'main') ? '#ffcf9a' : '#cfeaff');
   if (R.fly) lamp(R.fly.x, R.fly.y, 46, .8, '#ffd23f');
+  const gl = garlandStep(dt), glOn = s.fl === 2 ? gl : []; for (const p of glOn) if (p.j % 16 === 0) lamp(p.x, p.y + 4, 30, .6, GARL[(p.j / 8) % 5]);
   for (const w of R.waves) lamp(w.x, w.y, 40, w.l * 1.6, w.col);
   { let n = 0; for (const g of City.glows) { const y = g.y - dropY('near'); if (y + g.h < hz * .5 || y > H || n++ > 11) continue; lamp(g.x + g.w / 2, y + g.h / 2, 42 + g.h * .5, .34 + .2 * L, g.col); } } // les enseignes teintent le toit
   if (!s.fl) for (let x = R.bx; x <= R.bx + CW * R.n; x += 25) lamp(x, R.by - 36, 34, .1 + .08 * L, '#ffdf9e');
@@ -202,8 +228,8 @@ function draw(s, drones, dt) {
   if (city) { for (const q of [b.lb, b.ln]) { q.globalAlpha = 1; q.clearRect(0, 0, W, H); } liveCity(b.lb, s, T, L); liveNear(b.ln, T); }
   em.globalCompositeOperation = 'destination-out'; em.drawImage(b.st.canvas, 0, 0); em.globalCompositeOperation = 'source-over'; em.drawImage(b.stE.canvas, 0, 0); if (s.fl) roomLive(em, s, T); gearLive(em, s, T);
   const M = motifs(s);
-  if (s.fl === 2 && s.cli) { // le client patiente dans l'allée
-    const X = R.bx + CW * R.n + 7, Y = R.by + CH * R.n + 2, w = [['#3a4a7a', '#5a3a24'], ['#8a3a5a', '#1c1620'], ['#3f6a4a', '#c89a4a'], ['#5a4a7a', '#8a3a24'], ['#c8b090', '#2a2430']][s.cli.who], q = (x, y, a, b2, c) => { fg.fillStyle = c; fg.fillRect(X + x, Y + y, a, b2); em.clearRect(X + x, Y + y, a, b2); }, o = calm ? 0 : Math.round(Math.sin(T * 2.2) * .6);
+  if (s.fl === 2 && (s.cli || R.garl)) { // le client patiente dans l'allée
+    const [X, Y] = clientAt(), w = [['#3a4a7a', '#5a3a24'], ['#8a3a5a', '#1c1620'], ['#3f6a4a', '#c89a4a'], ['#5a4a7a', '#8a3a24'], ['#c8b090', '#2a2430']][s.cli ? s.cli.who : R.garl.who], q = (x, y, a, b2, c) => { fg.fillStyle = c; fg.fillRect(X + x, Y + y, a, b2); em.clearRect(X + x, Y + y, a, b2); }, o = calm ? 0 : Math.round(Math.sin(T * 2.2) * .6);
     q(1, -4, 2, 4, '#1c1824'); q(4, -4, 2, 4, '#1c1824'); q(0, -12 + o, 7, 9, w[0]); q(1, -18 + o, 5, 6, '#e8bfa4'); q(1, -19 + o, 5, 3, w[1]); q(2, -15 + o, 1, 1, '#1c1824'); q(4, -15 + o, 1, 1, '#1c1824'); em.fillStyle = '#ff8fd0'; for (const [x, y, a] of [[1, -26, 2], [4, -26, 2], [0, -25, 7], [1, -24, 5], [2, -23, 3], [3, -22, 1]]) em.fillRect(X + x, Y + y - Math.round(Math.abs(Math.sin(T * 2)) * 2), a, 1);
   }
   for (const { id, cells } of M.list) { if (id === 6) continue; // contour discret des combinaisons actives
@@ -286,6 +312,7 @@ function draw(s, drones, dt) {
     const a = 2 - z.l; if (a < z.d) continue; const t = a - z.d; em.fillStyle = z.col; if (t < .3) { em.globalAlpha = 1 - t * 2.6; let [x, y] = [z.x0, z.y0]; const n = Math.ceil(Math.hypot(z.x - x, z.y - y)); for (let q = 0; q <= n; q++) { const w = q / n, o = Math.sin(q * .9 + z.x) * 3 * Math.sin(w * 3.14) + (Math.random() - .5) * 3; em.fillRect(Math.round(x + (z.x - x) * w + o), Math.round(y + (z.y - y) * w + o), 2, 2); } }
     em.globalAlpha = Math.min(1, z.l * .9); for (let q = 0; q < 5; q++) for (let c = 0; c < 4; c++) if (t > (q + c) * .035) { em.fillStyle = t < .3 ? '#ffffff' : (q * 3 + c * 5 + z.x | 0) % 3 ? '#ffe9b0' : z.col; em.fillRect(z.x - 6 + c * 4, z.y - 8 + q * 4, 2, 2); } } em.globalAlpha = 1;
   lootDraw(em, dt);
+  if (s.fl === 2) garlandDraw(em, glOn, T);
   if (R.fly) { const f = R.fly, X = Math.round(f.x), Y = Math.round(f.y), o = Math.sin(T * 30) > 0; em.fillStyle = '#ffd23f'; em.fillRect(X - 1, Y - 1, 3, 3); em.fillStyle = '#fff'; em.fillRect(X, Y, 1, 1); em.fillStyle = '#fff4b8'; if (o) { em.fillRect(X - 4, Y - 2, 3, 1); em.fillRect(X + 2, Y - 2, 3, 1); } else { em.fillRect(X - 3, Y - 3, 2, 1); em.fillRect(X + 2, Y - 3, 2, 1); } if (Math.random() < .5) R.parts.push({ x: X, y: Y + 1, vx: 0, vy: 5, l: .8, col: '#ffd23f', g: 0 }); }
 
   wxGlow(em, T);
