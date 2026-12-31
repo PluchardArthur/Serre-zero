@@ -341,10 +341,16 @@ header{position:absolute;top:var(--t);left:var(--l)}#now{position:absolute;left:
    la barre des graines passe à 138 px, et ce qui la surplombe remonte d'autant. */
 @media (orientation:landscape) and (min-height:600px) and (pointer:fine){
 #strip{zoom:1.5;left:calc(var(--l) / 1.5);right:calc(var(--r) / 1.5);bottom:calc(var(--b) / 1.5)}
-#rail{zoom:1.5;right:calc(var(--r) / 1.5);top:calc(var(--t) / 1.5);bottom:calc((var(--b) + 150px) / 1.5);max-height:calc(100% - (var(--t) + var(--b) + 150px) / 1.5)}
-#floors{zoom:1.5;right:calc((var(--r) + 121px) / 1.5);bottom:calc((var(--b) + 150px) / 1.5)}
+#rail{zoom:1.5;right:calc(var(--r) / 1.5);top:calc(var(--t) / 1.5);bottom:calc((var(--b) + 150px) / 1.5);max-height:calc(100% - (var(--t) + var(--b) + 352px) / 1.5)}
+/* étages collés au bord droit, sous les menus et à leur largeur */
+#floors{zoom:1.5;right:calc(var(--r) / 1.5);bottom:calc((var(--b) + 150px) / 1.5)}#floors button{min-width:74px}
 #sys{zoom:1.5;left:calc(var(--l) / 1.5);top:calc(var(--t) / 1.5)}
 #left{left:calc(var(--l) + 72px);max-height:calc(100% - var(--t) - var(--b) - 150px)}
 #msg{left:calc(var(--l) + 344px);right:calc(var(--r) + 129px)}#client{right:calc(var(--r) + 125px)}
 #fiche{bottom:calc(var(--b) + 150px);max-height:max(250px,min(460px,calc(100% - var(--t) - var(--b) - 386px)))}
+}
+/* fenêtre peu haute : les étages en ligne, pour laisser la colonne aux menus */
+@media (orientation:landscape) and (min-height:600px) and (max-height:839px) and (pointer:fine){
+#floors{grid-auto-flow:column}#floors button{min-width:40px}
+#rail{max-height:calc(100% - (var(--t) + var(--b) + 222px) / 1.5)}
 }
