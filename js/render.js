@@ -20,7 +20,7 @@ function initView(c) { view = c; vk = c.getContext('2d', { alpha: false }); new 
 // bx, by : coin de la partie ouverte ; gx, gy : coin de la case 0, qui peut être hors de la serre.
 function resize() {
   const b = view.parentElement.getBoundingClientRect(), dpr = Math.min(3, devicePixelRatio || 1);
-  const w = Math.max(1, Math.round(b.width * dpr)), h = Math.max(1, Math.round(b.height * dpr)), key = [w, h, R.lv, R.ql, R.card, R.top].join();
+  const w = Math.max(1, Math.round(b.width * dpr)), h = Math.max(1, Math.round(b.height * dpr)), key = [w, h, dpr, R.lv, R.ql, R.card, R.top].join(); // dpr : au zoom du navigateur, w et h (en vrais pixels) ne changent pas
   if (key === R.size) return;
   const low = DESK.matches ? (PC.matches ? 150 : 100) * dpr : 0; // sur grand écran, la barre de graines occupe le bas
   R.size = key; const [o, z] = AREA[R.lv], n = R.n = z - o + 1;
