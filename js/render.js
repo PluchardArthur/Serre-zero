@@ -232,10 +232,6 @@ function draw(s, drones, dt) {
       for (let j = 0; j < 9; j++) { const a = calm ? j : (T * 9 | 0) + j; em.fillStyle = a % 2 ? '#ff2e7e' : '#5dff8f'; em.fillRect(X + 4 + (a * 37 + i * 11) % 20, Y + 14 + (a * 53 + i * 7) % 24, 2 + a % 4, 1); }
       continue;
     }
-    const ml = mastery(s, p.k); if (ml) { // maîtrise : coins de cuve en métal, puis veilleuses, puis étincelles d'or
-      const mc = MASTERY[ml - 1][1], tx = x - 14, ty = y - 19; em.fillStyle = mc; em.globalAlpha = .9; for (const [a, c, u, w] of [[0, 0, 1, 1], [27, 0, -1, 1], [0, 23, 1, -1], [27, 23, -1, -1]]) { em.fillRect(tx + a + (u < 0 ? -3 : 0), ty + c, 4, 1); em.fillRect(tx + a, ty + c + (w < 0 ? -3 : 0), 1, 4); }
-      if (ml > 1) { em.fillRect(tx, ty + 11, 1, 2); em.fillRect(tx + 27, ty + 11, 1, 2); } if (ml > 2) { const u = T * .9 + i; em.fillStyle = '#fffbe0'; em.fillRect(Math.round(tx + 14 + Math.cos(u) * 13), Math.round(ty + 12 + Math.sin(u) * 11), 1, 1); em.fillRect(Math.round(tx + 14 - Math.cos(u) * 13), Math.round(ty + 12 - Math.sin(u) * 11), 1, 1); } em.globalAlpha = 1;
-    }
     put(sw, x - OX, y - OY);
     if (p.q) for (let j = 0; j < 4; j++) { const u = (T * .7 + j * .25 + i * .3) % 1, a = j * 1.7 + i + Math.floor(T * .7 + j * .25 + i * .3); em.globalAlpha = Math.sin(u * 3.14); em.fillStyle = '#ffffff'; const X = Math.round(x + Math.cos(a) * 11), Y = Math.round(y - 9 + Math.sin(a) * 9); em.fillRect(X, Y, 1, 1); if (u > .3 && u < .7) { em.fillStyle = VARIANTS[p.q - 1][1]; em.fillRect(X - 1, Y, 1, 1); em.fillRect(X + 1, Y, 1, 1); em.fillRect(X, Y - 1, 1, 1); em.fillRect(X, Y + 1, 1, 1); } em.globalAlpha = 1; }
     if (p.g >= 1) { em.fillStyle = Math.sin(T * 4 + i) > 0 || calm ? '#ffffff' : P.col; em.fillRect(x - 3, y + 4, 7, 1); } // prête à récolter
