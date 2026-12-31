@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/apple-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Jersey+15&display=swap">
-<link rel="stylesheet" href="style.css?v=51">
+<link rel="stylesheet" href="style.css?v=52">
 </head>
 <body>
 <main id="app">
@@ -52,7 +52,7 @@
     <div id="rail">
       <div id="menus">
         <button class="menu" data-tab="atelier" aria-expanded="false"><span>Atelier</span><b class="dot" hidden></b></button>
-        <button class="menu" data-tab="herbier" aria-expanded="false"><span>Herbier</span></button>
+        <button class="menu" data-tab="herbier" aria-expanded="false"><span>Herbier</span><b class="dot" hidden></b></button>
         <button class="menu" data-tab="chimie" aria-expanded="false" hidden><span>Labo</span><b class="dot" hidden></b></button>
       </div>
       <div id="tools"><button id="bPlan" hidden></button><button id="bPause" hidden></button></div>
@@ -61,7 +61,7 @@
   <section id="panel" hidden>
     <nav>
       <button data-tab="atelier" aria-pressed="true">Atelier<b class="dot" hidden></b></button>
-      <button data-tab="herbier" aria-pressed="false">Herbier</button>
+      <button data-tab="herbier" aria-pressed="false">Herbier<b class="dot" hidden></b></button>
       <button data-tab="chimie" aria-pressed="false" hidden>Labo<b class="dot" hidden></b></button>
       <button data-tab="carnet" id="nCar" aria-pressed="false">Carnet</button>
       <button id="bClose" aria-label="Fermer le panneau"></button>
@@ -69,25 +69,26 @@
     <div id="atelier" class="tab"></div>
     <div id="carnet" class="tab" hidden></div>
     <div id="chimie" class="tab" hidden></div>
-    <div id="herbier" class="tab" hidden><div id="hGrid"></div><div id="hCard"></div><p id="hMore" hidden></p></div>
+    <div id="herbier" class="tab" hidden></div>
   </section>
 </main>
 <div id="born" hidden><canvas id="bCv"></canvas><div><small id="bKind"></small><h2 id="bName"></h2><p id="bInfo"></p><p id="bCount"></p></div></div>
 <div id="film" hidden><canvas id="fCv"></canvas><div id="fTxt"><small id="fSub"></small><strong id="fName"></strong></div><button id="fSkip">Passer</button>
 <div id="fEnd" hidden><h2 id="fTitle"></h2><p id="fMsg"></p><div><button id="fGo"></button><button id="fStay">Rester encore ici</button></div></div></div>
 <dialog id="dlg"></dialog>
-<script src="js/data.js?v=51"></script>
-<script src="js/core.js?v=51"></script>
-<script src="js/sprites.js?v=51"></script>
-<script src="js/city.js?v=51"></script>
-<script src="js/gear.js?v=51"></script>
-<script src="js/machines.js?v=51"></script>
-<script src="js/render.js?v=51"></script>
-<script src="js/audio.js?v=51"></script>
-<script src="js/music.js?v=51"></script>
-<script src="js/reveal.js?v=51"></script>
-<script src="js/film.js?v=51"></script>
-<script src="js/labo.js?v=51"></script>
-<script src="js/main.js?v=51"></script>
+<script src="js/data.js?v=52"></script>
+<script src="js/core.js?v=52"></script>
+<script src="js/sprites.js?v=52"></script>
+<script src="js/city.js?v=52"></script>
+<script src="js/gear.js?v=52"></script>
+<script src="js/machines.js?v=52"></script>
+<script src="js/render.js?v=52"></script>
+<script src="js/audio.js?v=52"></script>
+<script src="js/music.js?v=52"></script>
+<script src="js/reveal.js?v=52"></script>
+<script src="js/film.js?v=52"></script>
+<script src="js/labo.js?v=52"></script>
+<script src="js/herbier.js?v=52"></script>
+<script src="js/main.js?v=52"></script>
 </body>
 </html>

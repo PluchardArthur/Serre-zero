@@ -456,7 +456,8 @@ const soon = (s, k) => PLANTS[k].need.every(c => c[0] === 'city' || c[0] === 'se
 function aimOf(s) {
   if (s.aim >= 0 && !s.found.includes(s.aim)) return s.aim;
   if (s.ord && s.ord.type === 'espece' && !s.ord.need[0].d) return s.ord.need[0].k;
-  const left = HYB.filter(k => !s.found.includes(k)); if (!left.length) return -1; const can = left.filter(k => PLANTS[k].from.every(p => unlocked(s, p)));
+  const all = HYB.filter(k => !s.found.includes(k)), left = all.length > 1 ? all.filter(k => k !== s.lache) : all; if (!left.length) return -1; // lache : l'espèce que le joueur vient d'abandonner, on ne la repropose pas
+  const can = left.filter(k => PLANTS[k].from.every(p => unlocked(s, p)));
   const pay = k => PLANTS[k].from.every(p => s.grid.some(q => q && q.k === p) || seedCost(s, p) <= s.lm * 6 + 50), town = k => PLANTS[k].need.some(c => c[0] === 'city' && inTown(s, c[1])); // à portée de bourse avant tout
   return can.find(k => town(k) && pay(k)) ?? can.find(k => soon(s, k) && pay(k)) ?? can.find(town) ?? can.find(k => soon(s, k)) ?? can[0] ?? left[0]; // la plante de la ville d'abord : on n'y reviendra pas de sitôt
 }
