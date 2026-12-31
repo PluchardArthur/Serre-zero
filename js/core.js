@@ -19,7 +19,8 @@ const tech = (s, k) => lvl(s, k) >= TECH[k][0], wxIs = (s, k) => !!s.wx && s.wx.
 const mastery = (s, k) => { const n = s.xp[k] || 0; let l = 0; while (l < 3 && n >= mastNeed(k, l)) l++; return l; };
 const varCount = s => Object.values(s.vars).reduce((n, v) => n + v.filter(Boolean).length, 0);
 // Bonus permanent : par espèce créée, par palier (MILES) et par variante trouvée.
-function collBonus(s) { let m = (1 + BAL.coll * s.found.length) * (1 + BAL.vari * varCount(s)), p = 1; for (const [n, x] of MILES) if (s.found.length >= n) p = x; return m * p; }
+const GAIN_DECO = .02; // chaque décoration gagnée : +2 % sur les récoltes
+function collBonus(s) { let m = (1 + GAIN_DECO * s.deco.length) * (1 + BAL.coll * s.found.length) * (1 + BAL.vari * varCount(s)), p = 1; for (const [n, x] of MILES) if (s.found.length >= n) p = x; return m * p; }
 const unlocked = (s, k) => PLANTS[k].lab ? s.rec.includes(PLANTS[k].lab) : isBase(k) ? BASE.indexOf(k) < s.seen : s.found.includes(k);
 const goalOf = s => s.district < BAL.goals.length ? BAL.goals[s.district] : BAL.goals[BAL.goals.length - 1] * Math.pow(BAL.goalMul, s.district - BAL.goals.length + 1);
 const tal = (s, n) => s.tal === n;
@@ -116,14 +117,23 @@ function newPatterns(s) { const out = []; perFloor(s, f => { for (const m of mot
 const mood = (s, k) => { if (!has(s, 'saison')) return 0; const q = seasonOf(k); return tal(s, 9) || q === s.sea.i ? 1 : q >= 0 && (q + 2) % 4 === s.sea.i ? -1 : 0; }; // 1 de saison, -1 à contre-saison
 function stepSeason(s, dt) { if (!has(s, 'saison') || (s.sea.t -= dt) > 0) return false; s.sea = { i: (s.sea.i + 1) % 4, t: SEASON_T }; return true; }
 
-/* ---------- Clients de la boutique : un bouquet à réunir en un seul circuit, au rez-de-chaussée ---------- */
+/* ---------- Clients de la boutique : une guirlande à réunir en un seul circuit, au rez-de-chaussée ---------- */
 function stepClient(s, dt, rnd = Math.random) {
   if (floorCount(s) < 3 || !has(s, 'client')) return null;
   if (s.cli) { if ((s.cli.t -= dt) > 0) return null; s.cli = null; s.cliIn = 30 + rnd() * 30; return 'parti'; }
   if ((s.cliIn -= dt) > 0) return null;
-  const here = [...new Set(s.floors[2].filter(Boolean).map(p => p.k))]; if (here.length < 2) { s.cliIn = 10; return null; }
-  const k = []; for (let n = Math.min(here.length, chainMax(s), rnd() < .5 ? 2 : 3); n > 0; n--) k.push(here.splice(rnd() * here.length | 0, 1)[0]);
-  const slow = Math.max(...k.map(q => PLANTS[q].time)); s.cli = { k, t: 100 + slow * .5, max: 100 + slow * .5, who: rnd() * 5 | 0 }; return 'arrive';
+  const g = s.floors[2], path = clientPath(s, g, rnd() < .5 ? 2 : 3, rnd); if (!path) { s.cliIn = 10; return null; }
+  const k = [...new Set(path.map(i => g[i].k))], slow = Math.max(...k.map(q => PLANTS[q].time)); s.cli = { k, c: path, t: 100 + slow, max: 100 + slow, who: rnd() * 5 | 0 }; return 'arrive';
+}
+// Le client ne demande que ce qui peut être relié : un chemin de plantes voisines, tenu à l'écart des drones.
+function clientPath(s, g, want, rnd) {
+  const cells = g.map((p, i) => p ? i : -1).filter(i => i >= 0);
+  for (let n = want; n >= 2; n--) for (let t = 0; t < 40 && cells.length; t++) {
+    const path = [cells[rnd() * cells.length | 0]], kinds = new Set([g[path[0]].k]);
+    while (path.length < chainMax(s) && kinds.size < n) { const at = path[path.length - 1], next = cells.filter(j => !path.includes(j) && linkable(s, at, j)); if (!next.length) break; const fresh = next.filter(j => !kinds.has(g[j].k)), l = fresh.length ? fresh : next, j = l[rnd() * l.length | 0]; path.push(j); kinds.add(g[j].k); }
+    if (kinds.size === n) return path;
+  }
+  return null;
 }
 function serve(s, kinds, total) { // total : ce que le circuit vient de rapporter
   if (s.fl !== 2 || !s.cli || !s.cli.k.every(k => kinds.has(k))) return null;
@@ -178,28 +188,39 @@ function fxValue(s, i, p) {
   for (let j = 0; j < N * N; j++) { const q = s.grid[j]; if (!q || q.v) continue; const e = fxOf(q.k); if (e === NOFX) continue; if (e.auraAll || e.auraFound) all = Math.max(all, e.auraAll || e.auraFound * s.found.length); if (j === i) continue; if (e.aura && touching(i, j)) line += e.aura; if (e.row && ((j / N) | 0) === y) line += e.row; if (e.cross && (((j / N) | 0) === y || j % N === x)) line += e.cross; }
   return m * line * (1 + all);
 }
-function valueAt(s, i) {
+function valueAt(s, i, log) {
   const p = s.grid[i];
   let fib = 0;
   for (const [j, d] of NEAR[i]) if (d === 1 && s.grid[j] && s.grid[j].k === 2) fib++;
   let base = valOf(s, p.k);
-  if (p.k === 9) base *= 1 + .2 * (s.grid.filter(q => q && q.k === 9).length - 1);
+  const by = (name, x) => { base *= x; if (log && Math.abs(x - 1) > .001) log.push([name, x]); };
   if (p.k === 10) for (const [j, d] of NEAR[i]) if (d === 1 && s.grid[j] && s.grid[j].k !== 10) base = Math.max(base, valOf(s, s.grid[j].k));
   if (fxOf(p.k).mime) for (const [j, d] of NEAR[i]) if (d === 1 && s.grid[j] && !fxOf(s.grid[j].k).mime) base = Math.max(base, valOf(s, s.grid[j].k) * fxOf(p.k).mime);
-  if (p.k === 13) base *= 1 + .25 * species(s);
-  if (p.k === 14) base *= 1 + .1 * (p.s || 0);
-  if (p.k === 16) base *= 1 + Math.min(1, (p.r || 0) / 25);
-  if (p.k === 17) base *= 1 + .3 * around(s, i, q => !q);
-  if (p.k === 19 && lightX(s, i) <= 1.5) base *= 2;
-  if (s.grid.some(q => q && q.k === 23)) base *= 1 + .02 * s.found.length;
-  const ml = mastery(s, p.k); if (ml) base *= MASTERY[ml - 1][2];
-  if (p.q) base *= VARIANTS[p.q - 1][2];
-  base *= fxValue(s, i, p) * (s.fl === 2 ? 1.2 : 1) * motifs(s).v[i] * (mood(s, p.k) > 0 ? BAL.inV : 1); // au rez-de-chaussée, les fleurs se vendent sur place
-  if (tal(s, 11)) base *= 1 + .2 * around(s, i, q => q && q.k === p.k);
-  if (tal(s, 12)) base *= 1 + .25 * around(s, i, q => !q);
-  if (mod(s, 'tropiques')) base *= 1.25;
-  if (perk(s, 'zero')) base *= 1 + .04 * species(s);
-  return base * collBonus(s) * Math.pow(1 + BAL.engrais, lvl(s, 'engrais')) * Math.pow(BAL.seve, lab(s, 'seve')) * (1 + mixAt(s, i)) * (1 + BAL.fern * fib);
+  if (log) log.base = base;
+  let own = 1;
+  if (p.k === 9) own *= 1 + .2 * (s.grid.filter(q => q && q.k === 9).length - 1);
+  if (p.k === 13) own *= 1 + .25 * species(s);
+  if (p.k === 14) own *= 1 + .1 * (p.s || 0);
+  if (p.k === 16) own *= 1 + Math.min(1, (p.r || 0) / 25);
+  if (p.k === 17) own *= 1 + .3 * around(s, i, q => !q);
+  if (p.k === 19 && lightX(s, i) <= 1.5) own *= 2;
+  by('Don de l’espèce et voisines', own * fxValue(s, i, p));
+  if (s.grid.some(q => q && q.k === 23)) by('Plante rare dans la serre', 1 + .02 * s.found.length);
+  const ml = mastery(s, p.k); if (ml) by(`Maîtrise ${MASTERY[ml - 1][0].toLowerCase()}`, MASTERY[ml - 1][2]);
+  if (p.q) by(`Variante ${VARIANTS[p.q - 1][0]}`, VARIANTS[p.q - 1][2]);
+  if (s.fl === 2) by('Boutique du rez-de-chaussée', 1.2);
+  by('Combinaison', motifs(s).v[i]);
+  if (mood(s, p.k) > 0) by('De saison', BAL.inV);
+  if (tal(s, 11)) by('Ta carte', 1 + .2 * around(s, i, q => q && q.k === p.k));
+  if (tal(s, 12)) by('Ta carte', 1 + .25 * around(s, i, q => !q));
+  if (mod(s, 'tropiques')) by('Cœur tropical', 1.25);
+  if (perk(s, 'zero')) by('Avantage de la ville', 1 + .04 * species(s));
+  by('Collection et décorations', collBonus(s));
+  by('Engrais quantique', Math.pow(1 + BAL.engrais, lvl(s, 'engrais')));
+  by('Sève ancestrale', Math.pow(BAL.seve, lab(s, 'seve')));
+  by('Mélange des espèces', 1 + mixAt(s, i));
+  by('Fougères voisines', 1 + BAL.fern * fib);
+  return base;
 }
 
 const droneV = s => BAL.droneSpeed * (1 + BAL.rotor * lvl(s, 'rotor')) * (perk(s, 'akiba') ? 2 : 1);
@@ -273,13 +294,13 @@ function harvest(s, i, rnd = Math.random, mult = 1, hand = 0) {
   const p = s.grid[i];
   if (!p || p.g < 1 || p.v) return null;
   const f = fxOf(p.k), nth = (s.xp[p.k] || 0) + 1, mut = rnd() < .01 * lab(s, 'mutation'), v = valueAt(s, i) * (mut ? 8 : 1) * (tal(s, 13) ? rnd() < .04 ? 15 : .8 : 1) * mult * (p.m || 1) * (f.auto && !hand ? f.auto : 1) * (f.tenth && nth % 10 === 0 ? f.tenth : 1) * (f.every && nth % f.every[0] === 0 ? f.every[1] : 1);
-  const gr = p.m && p.m < 10; earn(s, v); s.harv++; p.r = 0; p.m = 0; p.s = hand ? Math.min(10, (p.s || 0) + 1) : 0;
+  earn(s, v); s.harv++; p.r = 0; p.m = 0; p.s = hand ? Math.min(10, (p.s || 0) + 1) : 0;
   const was = mastery(s, p.k), q = p.q || 0; let first = false; s.xp[p.k] = (s.xp[p.k] || 0) + 1; const up = mastery(s, p.k) > was ? was + 1 : 0;
   if (q) { const c = s.vars[p.k] = s.vars[p.k] || [0, 0, 0]; first = !c[q - 1]; c[q - 1]++; if (q === 2) giveEl(s, 1); if (q === 3) s.caps++; dayHit(s, 'variante', 1); }
   if (up === 3) s.caps++;
   dayHit(s, 'recolte', 1); dayHit(s, 'plante', 1, p.k); p.q = rollVariant(s, hand, rnd, (f.luck || 1) * NEAR[i].reduce((a, [j, d]) => d === 1 && s.grid[j] ? Math.max(a, fxOf(s.grid[j].k).luckAura || 1) : a, 1));
   p.g = rnd() < (p.k === 22 ? .25 : f.rebirth || 0) ? 1 : Math.max(f.again || 0, tech(s, 'nutri') ? .12 : 0);
-  if (f.pol && nth % f.pol === 0) gainEl(s, elemOf(p.k)); if (f.elem && hand) giveEl(s, 1); if (gr && mod(s, 'grelot')) p.q = rnd() < .25 ? 2 : 1;
+  if (f.pol && nth % f.pol === 0) gainEl(s, elemOf(p.k)); if (f.elem && hand) giveEl(s, 1); 
   if (f.caps && nth % f.caps === 0) s.caps++;
   if (f.mut && nth % f.mut === 0) s.mut++;
   if (f.frenzy && nth % f.frenzy[0] === 0) s.frenzy = Math.max(s.frenzy, f.frenzy[1]);
@@ -547,8 +568,8 @@ function plan(s, k, br = {}) {
     if (n === 'sync') { let d = 'Ils doivent finir de pousser en même temps'; if (a && b) { const t = [q.i, q.j].map(i => (1 - s.grid[i].g) * PLANTS[s.grid[i].k].time / Math.max(.01, speedAt(s, i))), sl = t[0] > t[1] ? 0 : 1; d = a.g >= 1 && b.g >= 1 ? 'Trop d’écart : récolte les deux, puis recommence' : Math.abs(t[0] - t[1]) <= x ? 'Bon rythme, continue' : `Touche ${nm(P.from[sl])} pour l’accélérer : ${sl === 0 ? 'il lui' : 'il lui'} reste ${dur(t[sl])}, contre ${dur(t[1 - sl])}`; } add(`Fais mûrir les deux à moins de ${x} s d’écart`, ok(c), d); }
     if (n === 'rare') add('Obtiens un parent en variante rare', ok(c), 'Récolte-les en longs circuits : l’un finira par repousser doré, holographique ou noir');
     if (n === 'bug') add('Attends qu’un des parents grésille', ok(c), 'C’est un glitch. Surtout, ne le soigne pas');
-    if (n === 'wx') add(`Attends la météo : ${WEATHER[x].name.toLowerCase()}`, ok(c), s.wx ? `En ce moment : ${WEATHER[s.wx.k].name.toLowerCase()}, encore ${dur(s.wx.t)}` : `Prochain changement dans ${dur(Math.max(1, s.wxIn))}, au hasard`);
-    if (n === 'season' || (n === 'city' && !inTown(s, x))) { const e = n === 'season' ? x : y, w = ((e - s.sea.i + 4) % 4); add(`Attends la saison : ${SEASONS[e][0].toLowerCase()}`, ok(c), w ? `Dans ${dur(s.sea.t + (w - 1) * SEASON_T)}` : `Encore ${dur(s.sea.t)}`); }
+    if (n === 'wx') add(`Attends la météo : ${WEATHER[x].name.toLowerCase()}`, ok(c), s.wx ? `En ce moment : ${WEATHER[s.wx.k].name.toLowerCase()}, encore ${dur(s.wx.t)}` : `Prochain changement dans ${dur(Math.max(1, s.wxIn))}, au hasard. Ou fais-la venir avec l’icône de saison en haut`);
+    if (n === 'season' || (n === 'city' && !inTown(s, x))) { const e = n === 'season' ? x : y, w = ((e - s.sea.i + 4) % 4); add(`Attends la saison : ${SEASONS[e][0].toLowerCase()}`, ok(c), w ? `Dans ${dur(s.sea.t + (w - 1) * SEASON_T)}, ou tout de suite avec l’icône de saison en haut` : `Encore ${dur(s.sea.t)}`); }
     if (n === 'riddle') add(`Résous l’énigme : « ${RIDDLES[x][0]} »`, ok(c), RIDDLES[x][2], { riddle: x });
   }
   const gr = track(s, k, br).grow; add(gr > 0 ? 'Naissance en cours' : 'Attends la naissance', false, gr > 0 ? `${Math.ceil(BREED * (1 - gr))} s. Ne touche plus aux parents` : `${BREED} s. Laisse la cuve «\u00a0?\u00a0» vide`, null, []); out[out.length - 1].p = gr;
@@ -612,6 +633,13 @@ function stepWeather(s, dt, rnd = Math.random) {
   const k = w ? w[1] : all[rnd() * all.length | 0]; s.wx = { k, t: WEATHER[k].time, b: 0 };
   return { start: k };
 }
+
+// Le ciel à la demande : on paie avec les éléments courants (les rares sont gardés).
+const SKY = { season: 20, wx: 30 };
+const skySum = s => s.el.slice(0, 8).reduce((a, n) => a + n, 0);
+function skyPay(s, n) { if (skySum(s) < n) return false; while (n-- > 0) { let e = 0; for (let i = 1; i < 8; i++) if (s.el[i] > s.el[e]) e = i; s.el[e]--; } return true; }
+function setSeason(s, i) { if (!has(s, 'saison') || i === s.sea.i || !SEASONS[i] || !skyPay(s, SKY.season)) return false; s.sea = { i, t: SEASON_T }; return true; }
+function callWx(s, k) { if (!has(s, 'meteo') || s.wx || !WEATHER[k] || !skyPay(s, SKY.wx)) return false; s.wx = { k, t: WEATHER[k].time, b: 0 }; return true; }
 
 /* ---------- Glitchs : bloquent une plante et sautent sur ses voisines de même espèce ---------- */
 function stepGlitch(s, dt, rnd = Math.random) {
@@ -712,7 +740,7 @@ function* chainSearch(s, ok, max, width = 220) {
 function bestChain(s, ok, max, width) { const g = chainSearch(s, ok, max, width); let r = g.next(); while (!r.done) r = g.next(); return r.value; }
 // Temps pendant lequel les drones laissent une plante mûre : davantage pour celles qui prennent de la valeur en attendant.
 const restOf = p => fxOf(p.k).aged ? fxOf(p.k).aged[1] : p.k === 16 || p.q ? 25 : PATIENCE;
-const droneReady = (s, drones, i) => pickable(s, i) && !s.grid[i].m && s.grid[i].r >= restOf(s.grid[i]) && !(drones.hold && drones.hold.includes(i)) && !(drones.lock && drones.lock.has(i));
+const droneReady = (s, drones, i) => pickable(s, i) && !(s.fl === 2 && s.cli && s.cli.c.includes(i)) && !s.grid[i].m && s.grid[i].r >= restOf(s.grid[i]) && !(drones.hold && drones.hold.includes(i)) && !(drones.lock && drones.lock.has(i));
 function stepSquad(s, drones, dt, onHarvest, onCombo) {
   const sp = droneV(s), max = droneLen(s), taken = new Set(drones.flatMap(d => d.path || []));
   drones.plan = (drones.plan || 0) - dt;
@@ -794,9 +822,6 @@ function tend(s, drones, dt, onHarvest, onCombo) {
   stepDrones(s, drones, dt, onHarvest, onCombo); machines(s, drones, dt, onHarvest, Math.random, onCombo);
 }
 /* ---------- Machines ---------- Leur état vit avec l'équipe de l'étage (st), il n'est pas enregistré. */
-const CATX = [0, 4, 6, 8];
-// Circuit du robot : la meilleure chaîne qui part de la case i, parmi les cases ok.
-const robotLen = s => lvl(s, 'bras') ? Math.min(chainMax(s), 2 + lvl(s, 'bras')) : 1;
 function chainFrom(s, i, ok, max) {
   const far = tech(s, 'bobine') ? 2 : 1, val = {}, v = j => val[j] ?? (val[j] = valueAt(s, j)); let front = [{ c: [i], v: v(i) }], best = front[0], top = v(i);
   for (let n = 1; n < max; n++) {
@@ -809,19 +834,16 @@ function machines(s, st, dt, onHarvest, rnd = Math.random, onCombo) {
   const [o, z] = AREA[lvl(s, 'terrasse')], here = [...Array(z - o + 1)].map((_, i) => o + i), cells = q => here.map(x => q * N + x); let L;
   if (L = lvl(s, 'arros')) { const j = st.jet = st.jet || { t: 6, q: -1, on: 0 }; j.on = Math.max(0, j.on - dt); if ((j.t -= dt) <= 0) { j.t = 12; const need = q => cells(q).reduce((n, i) => n + (s.grid[i] && s.grid[i].g < 1 ? 1 - s.grid[i].g : 0), 0), q = here.slice().sort((a, b) => need(b) - need(a))[0]; if (need(q) > 0) { const qs = mod(s, 'averse') ? here.slice().sort((a, b) => need(b) - need(a)).slice(0, 2) : [q]; j.q = q; j.qs = qs; j.on = 1.6; for (const i of qs.flatMap(cells)) { const p = s.grid[i]; if (p && p.g < 1 && !p.v && growOk(s, i)) p.g = Math.min(1, p.g + .12 * L); } } } } else st.jet = null;
   if (L = lvl(s, 'ruche')) { st.bee = (st.bee || 0) + dt; if (st.bee > 50 - 10 * L && s.grid.some(Boolean)) { st.bee = 0; giveEl(s, mod(s, 'miel') ? 2 : 1); if (mod(s, 'miel') && rnd() < .16) { const l = s.grid.filter(p => p && rareOf(p.k) > 7); if (l.length) gainEl(s, rareOf(l[rnd() * l.length | 0].k)); } } }
-  if (L = lvl(s, 'chat')) { const c = st.cat = st.cat || { i: -1, t: 5, x: o, y: z }, p = c.i >= 0 ? s.grid[c.i] : null; c.t -= dt;
-    if (c.i >= 0 && (!p || !p.m || c.t <= 0)) { if (p) p.m = 0; c.i = -1; c.t = 8; } // récoltée, arrachée, ou trop tard
-    else if (c.i < 0 && c.t <= 0) { const l = s.grid.map((q, i) => q && !q.v && isOpen(s, i) && growOk(s, i) ? i : -1).filter(i => i >= 0).sort((a, b) => PLANTS[s.grid[b].k].cost - PLANTS[s.grid[a].k].cost).slice(0, 6); if (l.length) { c.i = l[rnd() * l.length | 0]; s.grid[c.i].m = CATX[L]; c.t = 14 + Math.min(20, (1 - s.grid[c.i].g) * PLANTS[s.grid[c.i].k].time / Math.max(.1, speedAt(s, c.i))); } else c.t = 3; }
-    if (c.i >= 0) { const [X, Y] = xy(c.i), dx = X - c.x, dy = Y - c.y, d = Math.hypot(dx, dy), q = Math.min(1, 3 * dt / (d || 1)); c.x += dx * q; c.y += dy * q; c.walk = d > .05; } else c.walk = false; } else st.cat = null;
-  if (L = lvl(s, 'robot')) { const b = st.rob = st.rob || { q: z, x: o - 1, dir: 1, n: 0 }; if (s.pause) return;
-    const good = i => { const p = s.grid[i]; return p && p.g >= 1 && !p.v && !p.m && (p.r || 0) > 1.5 && !(st.lock && st.lock.has(i)) && !(st.hold && st.hold.includes(i)); };
-    if (b.x < o - .9 || b.x > z + .9) { const sow = i => mod(s, 'semoir') && !s.grid[i] && i !== s.spot && s.plan[s.fl][i] >= 0 && seedCost(s, s.plan[s.fl][i]) <= s.lm * .5; b.sow = sow; const r = here.map(q => [q, cells(q).filter(i => good(i) || sow(i)).length]).sort((a, c) => c[1] - a[1])[0]; if (!r[1]) return; b.q = r[0]; b.dir = b.x < o ? 1 : -1; b.n = 0; }
+  if (L = lvl(s, 'robot')) { const b = st.rob = st.rob || { q: z, x: o - 1, dir: 1 }; // le jardinier : il replante et fait pousser, il ne récolte pas
+    const sow = i => !s.grid[i] && i !== s.spot && s.plan[s.fl][i] >= 0 && seedCost(s, s.plan[s.fl][i]) <= s.lm * .5, need = i => { const p = s.grid[i]; return p ? p.v ? mod(s, 'semoir') : p.g < 1 && growOk(s, i) : sow(i); };
+    if (b.x < o - .9 || b.x > z + .9) { const r = here.map(q => [q, cells(q).filter(need).length]).sort((a, c) => c[1] - a[1])[0]; if (r[1]) { b.q = r[0]; b.dir = -b.dir; b.x = b.dir > 0 ? o - .9 : z + .9; } return; }
     const was = b.x; b.x += b.dir * dt * (1.1 + .5 * L); const x = b.dir > 0 ? Math.floor(b.x) : Math.ceil(b.x), i = b.q * N + x;
-    if ((b.dir > 0 ? was < x && x <= b.x : was > x && x >= b.x) && x >= o && x <= z && good(i)) {
-      const free = j => good(j) && !(Array.isArray(st) && st.some(d => d.path && d.path.includes(j))), c = robotLen(s) > 1 ? chainFrom(s, i, free, robotLen(s)) : [i], m = c.length > 1 ? chainMult(s, c) : 1; let total = 0;
-      for (const j of c.length > 1 ? chainList(s, c).filter(j => c.includes(j) || free(j)) : c) { const kind = s.grid[j].k, r = harvest(s, j, rnd, (m + .12 * Math.min(6, b.n++)) * (1 + .1 * (L - 1))); if (r) { total += r.v; b.arm = .35; onHarvest(j, r, true, kind); } }
-      if (c.length > 1) { b.zap = .6; if (onCombo) onCombo(c, m, total, 0); }
-    } else if (x >= o && x <= z && (b.dir > 0 ? was < x && x <= b.x : was > x && x >= b.x) && b.sow && b.sow(i) && plant(s, i, s.plan[s.fl][i])) b.arm = .35; b.zap = Math.max(0, (b.zap || 0) - dt); b.arm = Math.max(0, (b.arm || 0) - dt); } else st.rob = null;
+    if ((b.dir > 0 ? was < x && x <= b.x : was > x && x >= b.x) && x >= o && x <= z) {
+      const p = s.grid[i];
+      if (p && p.v) { if (mod(s, 'semoir')) { p.v = 0; b.arm = .35; } }
+      else if (p && p.g < 1 && growOk(s, i)) { p.g = Math.min(1, p.g + .05 + .05 * L); b.arm = .35; if (mod(s, 'grelot') && !p.q && rnd() < .02) p.q = 1; }
+      else if (sow(i) && plant(s, i, s.plan[s.fl][i])) b.arm = .35;
+    } b.arm = Math.max(0, (b.arm || 0) - dt); } else st.rob = null;
 }
 // Condensateur : les circuits le chargent, la décharge fait tout mûrir à l'étage affiché.
 const charge = (s, n) => { const L = lvl(s, 'foudre'); if (L) s.ch = Math.min(1, (s.ch || 0) + n * (.008 + .004 * L)); };
@@ -886,6 +908,8 @@ function cleanState(o) {
   }
   s.pal = Math.min(STEPS, Math.floor(num(o.pal, lit(s) * STEPS + 1e-9))); s.fev = Math.min(1, num(o.fev, 0)); s.fevN = Math.floor(num(o.fevN, 0)); s.vib = o.vib !== false;
   s.fl = Math.min(floorCount(s) - 1, Math.floor(num(o.fl, 0)));
+  // machines retirées (chat, bras du robot) : ce qu'elles ont coûté dans cette ville est rendu
+  for (const [k, c] of [['chat', [900, 8e3, 6e4]], ['bras', [4e3, 2e4, 1e5, 5e5, 2.5e6]]]) for (let n = 0; n < Math.min(c.length, num(o.up && o.up[k], 0)); n++) s.lm += Math.ceil(ladderAt(c[n]) * priceK(s));
   return s;
 }
 

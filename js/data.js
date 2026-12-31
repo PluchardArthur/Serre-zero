@@ -14,7 +14,7 @@ const BAL = {
   soft: 2, softK: .4,           // la lumière accélère à fond jusqu'à x2, puis à 40 %
   same: .03, diff: .12, prisme: .25, // maillons d'un circuit, bonus du prisme muté
   inS: 1.35, inV: 1.15, offS: .8, // de saison : vitesse et valeur ; à contre-saison : vitesse
-  client: 10,                  // un bouquet vaut tant de fois ses fleurs
+  client: 10,                  // une guirlande vaut tant de fois ses plantes
   seed: 1.26,                   // une même graine coûte 26 % de plus à chaque exemplaire
   coll: .008, secret: .6, vari: .005,        // par espèce créée, valeur des plantes de ville et des naissances secrètes, par variante trouvée
   seve: 1.35, racine: .15, halo: .12, eclair: 5, // Labo
@@ -293,13 +293,11 @@ const UPGRADES = {
   // Machines : trois niveaux chacune, visibles dans la serre (js/machines.js)
   arros: { name: 'Arroseurs', info: 'Toutes les 12 s, ils arrosent une rangée : elle pousse d’un coup de 12 % par niveau', costs: [150, 2e3, 2e4], max: 3 },
   ruche: { name: 'Ruche', info: 'Les abeilles rapportent des éléments et accélèrent les naissances de 20 % par niveau', costs: [400, 5e3, 4e4], max: 3 },
-  chat: { name: 'Chat mécanique', info: 'Il s’assoit près d’une plante : récolte-la avant qu’il parte, elle vaut x4, puis x6 et x8', costs: [900, 8e3, 6e4], max: 3 },
   brume: { name: 'Jungle', info: 'Fougères et brumisateurs : pousse +10 % et bonus de mélange +3 pts par niveau', costs: [1e3, 1e4, 8e4], max: 3 },
-  robot: { name: 'Robot jardinier', info: 'Il longe les rangées et récolte ce qui est mûr, sans rien garder. Chaque plante de la rangée vaut 12 % de plus que la précédente', costs: [2e3, 1.5e4, 1e5], max: 3 },
-  bras: { name: 'Robot : bras électrique', info: 'Le robot récolte en circuit, comme les drones : 3 plantes, puis une de plus par niveau, dans la limite de ta Bobine', costs: [4e3, 2e4, 1e5, 5e5, 2.5e6], max: 5, req: 'robot' },
+  robot: { name: 'Robot jardinier', info: 'Il longe les rangées : il replante les cuves vides et donne un coup de pousse aux plantes qu’il croise (10 %, puis 15 et 20 %)', costs: [2e3, 1.5e4, 1e5], max: 3 },
   foudre: { name: 'Condensateur', info: 'Tes circuits le chargent. Plein, un bouton éclair fait mûrir toute la serre d’un coup', costs: [5e3, 3e4, 2e5], max: 3 },
 };
-const MACH = ['arros', 'ruche', 'chat', 'brume', 'robot', 'bras', 'foudre'];
+const MACH = ['arros', 'ruche', 'brume', 'robot', 'foudre'];
 
 // L'Atelier est rangé par thème.
 const SHELVES = [['Serre', ['engrais', 'nutri', 'bobine', 'terrasse', 'etage'], 'terrasse'], ['Machines', MACH, 'robot'], ['Drones', ['drone', 'rotor'], 'drone']];
@@ -332,8 +330,8 @@ const RECIPES = [
   { id: 'arc', type: 'potion', e: [7, 4, 0], name: 'Potion arc-en-ciel', info: 'La plante devient holographique : sa récolte vaut huit fois plus', col: '#7ff0ff' },
   { id: 'miel', type: 'module', e: [2, 1, 2], m: 'ruche', name: 'Miel doré', info: 'Les abeilles rapportent deux éléments à la fois, dont parfois un rare' },
   { id: 'averse', type: 'module', e: [4, 1, 1], m: 'arros', name: 'Grande averse', info: 'Les arroseurs arrosent deux rangées à la fois' },
-  { id: 'semoir', type: 'module', e: [3, 1, 6], m: 'robot', name: 'Semoir', info: 'Le robot replante les cuves vides sur son passage' },
-  { id: 'grelot', type: 'module', e: [7, 0, 2], m: 'chat', name: 'Grelot doré', info: 'La plante du chat repousse toujours en variante rare' },
+  { id: 'semoir', type: 'module', e: [3, 1, 6], m: 'robot', name: 'Trousse de soin', info: 'Le robot soigne les glitchs qu’il croise' },
+  { id: 'grelot', type: 'module', e: [7, 0, 2], m: 'robot', name: 'Grelot doré', info: 'Le robot peut rendre dorées les plantes qu’il pousse' },
   { id: 'surcharge', type: 'module', e: [6, 5, 0], m: 'foudre', name: 'Surcharge', info: 'La décharge du condensateur lance aussi une floraison' },
   { id: 'tropiques', type: 'module', e: [5, 2, 4], m: 'brume', name: 'Cœur tropical', info: 'Avec la jungle, toute la serre vaut 25 % de plus' },
   { id: 'orage', type: 'plante', e: [6, 6, 1] }, { id: 'horloge', type: 'plante', e: [7, 4, 1] }, { id: 'miroir', type: 'plante', e: [7, 7, 0] }, { id: 'aimant', type: 'plante', e: [3, 6, 7] },
@@ -413,6 +411,8 @@ const TUTO = [
   { id: 'pollen', t: 'Croiser', d: 'Avec Croiser, touche une plante : tu sauras ce qui manque pour un croisement, ou tu le forceras avec des éléments', el: '[data-tool=croix]', ev: 1, on: s => s.found.length > 1 && elSum(s) >= 12 },
   { id: 'elem', t: 'Éléments', d: 'Tes circuits font tomber des éléments, différents selon les plantes. Garde-les : ils serviront au Labo dès la deuxième ville', el: '#pol', on: s => elSum(s) >= 2 },
   { id: 'labo2', t: 'Le Labo est ouvert', d: 'Pose trois éléments dans la machine et regarde ce qui en sort : plantes, modules, potions, décors', el: '.menu[data-tab=chimie]', on: s => labOpen(s) },
+  { id: 'detail', t: 'D’où vient la valeur', d: 'Appui long sur une plante (clic droit sur ordinateur) : tu vois tout ce qui la fait valoir plus', ev: 1, on: s => s.harv > 40 },
+  { id: 'rdc', t: 'La boutique de lumière', d: 'Des habitants viennent chercher des guirlandes au rez-de-chaussée', on: () => false },
   { id: 'arracher', t: 'Arracher', d: 'Avec Arracher, tu libères une cuve et récupères la moitié du prix payé', el: '[data-tool=arrache]', ev: 1, on: s => s.seen > 4 },
   { id: 'glitch', t: 'Glitch', d: 'Une plante grésille : elle est bloquée et contamine ses voisines identiques. Touche-la pour la soigner', ev: 1, vite: 1, on: s => s.grid.some(p => p && p.v) },
   { id: 'luciole', t: 'Luciole dorée', d: 'Attrape-la avant qu’elle ne s’envole', ev: 1, vite: 1, on: () => !!R.fly },
@@ -425,11 +425,11 @@ const TUTO = [
   { id: 'ville', core: 1, long: 1, t: 'Rallumer la ville', d: 'La jauge tout en haut montre la lumière de la ville. Un cadeau tombe tous les 5 %, et à 100 % tu pars pour la ville suivante', el: '#lum', ok: s => lit(s) >= 1 || s.district > 0, on: s => s.seen > 6 },
   { id: 'etage', long: 1, t: 'Étages', d: 'Achète l’étage inférieur : une deuxième serre, sous la première', el: '.menu[data-tab=atelier]', ok: s => floorCount(s) > 1, on: s => s.run > rawUp(UPGRADES.etage, 0) * priceK(s) * .1 },
   { id: 'ascenseur', t: 'Ascenseur', d: 'Change d’étage avec ces boutons. Tous les étages produisent en même temps', el: '#floors', ev: 1, on: s => floorCount(s) > 1 },
-  { id: 'client', t: 'Clients', d: 'Un client attend au rez-de-chaussée. Récolte toutes les fleurs de son bouquet dans un même circuit', el: '#floors', ok: s => s.served > 0, on: s => floorCount(s) > 2, r: 0 },
+  { id: 'client', t: 'Clients', d: 'Un client attend au rez-de-chaussée. Relie toutes les plantes de sa guirlande dans un même circuit, dans l’ordre que tu veux', el: '#floors', ok: s => s.served > 0, on: s => floorCount(s) > 2, r: 0 },
   { id: 'train', t: 'Le train de nuit', d: 'La ville est rallumée. Le billet est tout en haut de l’Atelier : pars pour la suivante quand tu veux', el: '.menu[data-tab=atelier]', ok: s => s.district > 0, on: s => lit(s) >= 1 },
   { id: 'talent', t: 'Ta carte', d: 'Choisis ta carte pour cette ville : elle est dans le Carnet, à côté de l’Herbier', el: '.menu[data-tab=herbier]', ok: s => s.tal >= 0, vite: 1, on: s => s.talP.length > 0 },
   { id: 'avantage', t: 'Avantage de la ville', d: s => `${perkOf(s)[0]}. ${perkOf(s)[1]}`, on: s => s.harv > 60 },
-  { id: 'machine', t: 'Machines', d: 'L’Atelier a un rayon Machines : arroseurs, ruche, chat, robot… Tu les verras travailler dans la serre', on: s => s.seen > 5 },
+  { id: 'machine', t: 'Machines', d: 'L’Atelier a un rayon Machines : arroseurs, ruche, robot… Tu les verras travailler dans la serre', on: s => s.seen > 5 },
   { id: 'eclairs', t: 'Condensateur', d: 'Fais des circuits pour le charger. Quand le bouton éclair brille, touche-le : toute la serre mûrit', on: s => lvl(s, 'foudre') > 0 },
   { id: 'labo', t: 'Pour toujours', d: 'Dépense tes graines mutantes en bas de l’Atelier, rayon « Pour toujours » : ces bonus ne se perdent jamais', el: '.menu[data-tab=atelier]', ok: s => Object.values(s.lab).some(n => n > 0), on: s => s.mut > 0 && s.district > 0 },
 ];

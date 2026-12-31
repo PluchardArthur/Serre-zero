@@ -2,7 +2,7 @@ const $ = id => document.getElementById(id), KEY = 'serre-zero';
 let S, squads = [[], [], []], births = [{}, {}, {}], drones = squads[0], tool = 0, goalT = 0, warn = null, hist = [], flyIn = 45, cloud = null, loadedAt = 0, wiped = false;
 
 /* ---------- Étages : une équipe de drones et des croisements par étage ---------- */
-const FNAME = ['Toit', '1er', 'RdC'], FTEXT = ['Le toit', '1er étage, la salle des eaux : tout pousse 15 % plus vite', 'Rez-de-chaussée, la boutique de fleurs : les récoltes valent 20 % de plus'];
+const FNAME = ['Toit', '1er', 'RdC'], FTEXT = ['Le toit', '1er étage, la salle des eaux : tout pousse 15 % plus vite', 'Rez-de-chaussée, la boutique de lumière : les récoltes valent 20 % de plus'];
 function crews(fresh) { if (fresh) { ui.seen = undefined; squads = [[], [], []]; births = [{}, {}, {}]; } drones = squads[S.fl]; BR = births[S.fl]; }
 function lift(f, suite) { // l'ascenseur : l'ancienne vue s'en va pendant que la nouvelle arrive
   if (f >= floorCount(S)) { if (f > floorCount(S)) return tell(`Achète d’abord le 1er étage`, '', 2500); openPanel('atelier'); const b = ui.ups.etage; b.scrollIntoView({ block: 'center' }); b.classList.add('neuf'); setTimeout(() => b.classList.remove('neuf'), 3000); return; }
@@ -60,6 +60,33 @@ const needy = k => has(S, 'besoin') && NEEDS[k];
 const sound = () => { Snd.on = S.snd; Mus.set(S.mus); if (S.mus) { Snd.wake(); if (Snd.c) Mus.start(Snd.c); } };
 
 /* ---------- Boîtes de dialogue ---------- */
+// Saison et météo : voir ce qui passe, et les changer contre des éléments.
+function sky() {
+  const q = SEASONS[S.sea.i], sum = skySum(S), wx = has(S, 'meteo');
+  const b = (attr, v, name, col, off) => `<button class="wide" data-${attr}="${v}" style="color:${col}" ${off ? 'disabled' : ''}>${name}</button>`;
+  const d = dialog('Saison et météo', `<p><b style="color:${q[1]}">${q[0]}</b>, encore ${Math.ceil(S.sea.t)} s. Les plantes de saison poussent plus vite et valent plus.</p>
+    <p>Changer de saison : <b>${SKY.season} éléments</b> (tu en as ${fmt(sum)}, les rares sont gardés).</p><div class="ciel">${SEASONS.map((x, i) => i === S.sea.i ? '' : b('s', i, x[0], x[1], sum < SKY.season)).join('')}</div>
+    ${wx ? `<p>${S.wx ? `En ce moment : ${WEATHER[S.wx.k].name.toLowerCase()}, encore ${Math.ceil(S.wx.t)} s.` : `Faire venir une météo : <b>${SKY.wx} éléments</b>.`}</p>${S.wx ? '' : `<div class="ciel">${Object.entries(WEATHER).map(([k, w]) => b('w', k, w.name, w.col, sum < SKY.wx)).join('')}</div>`}` : ''}<div class="row"><button data-close>Fermer</button></div>`);
+  const done = (ok, msg) => { if (!ok) return; d.close(); Snd.gold(); save(); refresh(); tell(msg, 'goal', 4000); };
+  d.querySelectorAll('[data-s]').forEach(e => e.onclick = () => done(setSeason(S, +e.dataset.s), `${SEASONS[+e.dataset.s][0]} : c’est parti`));
+  d.querySelectorAll('[data-w]').forEach(e => e.onclick = () => done(callWx(S, e.dataset.w), `${WEATHER[e.dataset.w].name} : ${WEATHER[e.dataset.w].info}`));
+}
+// Appui long (ou clic droit) sur une plante : d'où vient sa valeur.
+function detail(i) {
+  const p = S.grid[i]; if (!p) return; const log = [], v = valueAt(S, i, log), P = PLANTS[p.k];
+  if (p.m) log.push([p.m >= 10 ? 'Potion d’or' : 'Bonus en attente', p.m]);
+  const x = n => '×' + (n >= 10 ? fmt(n) : String(Math.round(n * 100) / 100).replace('.', ','));
+  tuto('detail');
+  dialog(P.name, `<p class="val"><b>${fmt(v * (p.m || 1))}</b> lumens par récolte</p><ul class="parts"><li><span>Valeur de l’espèce</span><b>${fmt(log.base)}</b></li>${log.map(([n, f]) => `<li class="${f < 1 ? 'moins' : ''}"><span>${n}</span><b>${x(f)}</b></li>`).join('')}</ul><p class="ti">${p.g >= 1 ? 'Prête à récolter' : `Poussée à ${Math.floor(p.g * 100)} %`}. Les circuits ajoutent leur bonus par-dessus.</p><div class="row"><button data-close>Fermer</button></div>`);
+}
+// La boutique du rez-de-chaussée : présentée une fois, quand l'étage est ouvert.
+function shop() {
+  if (S.tut.includes('rdc') || floorCount(S) < 3 || Film.on || Reveal.on || panel || $('dlg').open) return;
+  S.tut.push('rdc'); save();
+  dialog('La boutique de lumière', `<p>Le rez-de-chaussée est ouvert sur la rue. Tes récoltes y valent <b>20 % de plus</b>.</p>
+    <p>${has(S, 'client') ? 'Des habitants privés de courant' : 'À partir de la troisième ville, des habitants privés de courant'} viennent te demander une <b>guirlande</b> : deux ou trois plantes précises.</p>
+    <p>Relie-les d’un seul geste, dans l’ordre que tu veux. D’autres plantes peuvent être au milieu. Le circuit est alors payé <b>${BAL.client} fois</b> sa valeur, avec des éléments en plus.</p><div class="row"><button class="go" data-close>Compris</button></div>`);
+}
 function dialog(title, html) { const d = $('dlg'); d.className = ''; d.innerHTML = `<h2>${title}</h2>${html}`; d.querySelectorAll('[data-close]').forEach(b => b.onclick = () => d.close()); if (!d.open) d.showModal(); return d; }
 // Sauvegarde par code. Sur le site : code court, gardé par le serveur. Ailleurs : code long qui contient toute la partie.
 const CODE = KEY + '-code', SITE = 'serre-zero.pages.dev', online = location.hostname === SITE || location.hostname.endsWith('.' + SITE);
@@ -131,7 +158,9 @@ function build() {
   });
   POTS.forEach((q, n) => { const b = document.createElement('button'); b.className = 'seed pot'; b.dataset.tool = 'pot' + n; b.hidden = true; b.style.setProperty('--c', q.col); b.innerHTML = `${icon('fiole')}<span>${q.name.split(/ d[e’]/)[0]}</span><small></small>`; b.onclick = () => { openFiche(-1); if (pick('pot' + n)) tell(`${q.name}. ${q.info}`, 'goal', 5000); }; G.append(b); ui.pots.push(b); });
   { const b = document.createElement('button'); b.id = 'allS'; b.className = 'seed'; b.hidden = true; b.innerHTML = '<strong></strong><small></small>'; b.onclick = () => { allSeeds = !allSeeds; Snd.tick(); refresh(); }; G.append(b); } ui.off = new Set(); ui.order = BASE;
-  for (const t in TOOLS) { const b = document.createElement('button'); b.className = 'tool'; b.dataset.tool = t; b.style.setProperty('--c', TOOLS[t][1]); b.innerHTML = `${icon(t)}<span>${TOOLS[t][0]}</span>`; b.onclick = () => { if (pick(t)) tell(TIP[t] + `. Retouche ${TOOLS[t][0]} pour le désélectionner`, '', 5000); else tell(`${TOOLS[t][0]} désélectionné : tu peux récolter`, '', 2200); }; $('tools').insertBefore(b, $('bPause')); }
+  for (const t in TOOLS) { const b = document.createElement('button'); b.className = 'tool'; b.dataset.tool = t; b.style.setProperty('--c', TOOLS[t][1]); b.innerHTML = `${icon(t)}<span>${TOOLS[t][0]}</span>`; b.onclick = () => { $('tools').classList.remove('ouvert'); if (pick(t)) tell(TIP[t] + `. Retouche ${TOOLS[t][0]} pour le désélectionner`, '', 5000); else tell(`${TOOLS[t][0]} désélectionné : tu peux récolter`, '', 2200); }; $('tpop').insertBefore(b, $('bPause')); }
+  $('bTools').onclick = () => { Snd.tick(); $('tools').classList.toggle('ouvert'); };
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#tools')) $('tools').classList.remove('ouvert'); });
   $('bPlan').innerHTML = `${icon('seve')}<span>Replanter</span>`; $('bPlan').onclick = () => { const q = replant(S, tool, R.guide ? R.guide.spot : -1); tuto('replanter'); q.at.forEach(i => { const c = PLANTS[S.grid[i].k].col; wave(i, c); burst(i, c, 6); }); q.n ? Snd.buy() : Snd.no(); tell(q.n ? `${plur(q.n, 'plante')} en place${q.left ? `. Il en reste ${q.left}, la prochaine coûte ${fmt(q.need)} lumens` : ''}` : `Il te faut ${fmt(q.need)} lumens pour la prochaine plante`, q.n ? 'goal' : 'warn', 3000); save(); };
   $('bPause').onclick = () => { tuto('pause'); S.pause = !S.pause; Snd.tone(S.pause ? 500 : 330, .2, .06, 'triangle', S.pause ? 250 : 660); tell(S.pause ? 'Drones en pause : ils ne récoltent plus, même hors ligne' : 'Les drones reprennent le travail', '', 2800); save(); };
   // herbier : une fiche par hybride, avec un seul parent dévoilé tant qu'il n'est pas trouvé
@@ -161,8 +190,8 @@ function build() {
   document.querySelectorAll('nav [data-tab]').forEach(b => b.onclick = () => openPanel(panel === b.dataset.tab ? null : b.dataset.tab));
   // toucher à côté du panneau le referme ; sur la serre, ce premier appui ne fait que ça
   document.addEventListener('pointerdown', e => { if (!panel || e.target.closest('#panel, .menu, #pol, #lum, #now, #floors, dialog, #born, #film')) return; if (e.target.id === 'view') { e.stopPropagation(); e.preventDefault(); } openPanel(null); }, true);
-  $('sea').onclick = () => { const q = SEASONS[S.sea.i]; tell(`${q[0]}, encore ${Math.ceil(S.sea.t)} s. Les plantes de saison poussent plus vite et valent plus`, 'goal', 4000); };
-  $('client').onclick = () => S.cli && tell(`Bouquet demandé : ${bouquet(S.cli)}, dans un même circuit`, 'goal', 5000);
+  $('sea').onclick = () => sky();
+  $('client').onclick = () => S.cli && tell(`Guirlande demandée : ${bouquet(S.cli)}, dans un même circuit, dans l’ordre que tu veux`, 'goal', 5000);
   $('tOk').onclick = () => { if (nowG && nowG.f) nowG.f(); goals(); }; $('tStop').onclick = unfollow; $('tX').onclick = () => { more = !more; Snd.tick(); goals(); fitCard(); };
   $('bClose').innerHTML = icon('arrache'); $('bClose').onclick = () => openPanel(null);
   if (document.fullscreenEnabled) { const f = $('bFull'); f.hidden = false; f.innerHTML = icon('plein'); f.onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (matchMedia('(pointer:coarse)').matches && screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } } catch (e) { } }; }
@@ -171,7 +200,7 @@ function build() {
   $('bSet').onclick = savePanel; $('bSet').innerHTML = icon('reglage'); $('bGift').innerHTML = icon('cadeau') + '<b hidden></b>'; $('bGift').onclick = gifts; $('bZap').innerHTML = icon('eclair'); $('bZap').onclick = zapAll; $('perk').onclick = () => { const q = perkOf(S); tell(`${q[0]} : ${q[1][0].toLowerCase() + q[1].slice(1)}`, 'goal', 5000); };
 }
 // Achat : la ligne s'illumine, l'icône saute, le nouveau niveau claque et des étincelles partent vers le prix.
-const GAIN = { bras: '+1 plante', engrais: '+12 % récoltes', nutri: '+7 % pousse', bobine: '+1 plante', rotor: '+15 % vitesse, +1 plante',  drone: '+1 drone', terrasse: 'serre agrandie', etage: 'nouvel étage', seve: '+25 % récoltes', racine: '+12 % pousse', halo: '+12 % lumière', mutation: '+1 % chance', memoire: '+1 drone', eclair: 'départ x5' };
+const GAIN = { engrais: '+12 % récoltes', nutri: '+7 % pousse', bobine: '+1 plante', rotor: '+15 % vitesse, +1 plante',  drone: '+1 drone', terrasse: 'serre agrandie', etage: 'nouvel étage', seve: '+25 % récoltes', racine: '+12 % pousse', halo: '+12 % lumière', mutation: '+1 % chance', memoire: '+1 drone', eclair: 'départ x5' };
 function bought(b, k, big) {
   const n = lvl(S, k) || lab(S, k); b.classList.remove('achat', 'mute'); void b.offsetWidth; b.classList.add('achat'); if (big) b.classList.add('mute');
   const f = document.createElement('span'); f.className = 'plus'; f.textContent = big ? big.name : GAIN[k] || `niveau ${n}`; b.append(f); setTimeout(() => f.remove(), 1100);
@@ -246,6 +275,7 @@ function refresh() {
   });
   const crea = S.found.length + LABP.filter(k => unlocked(S, k)).length; if (!crea) seedTab = 0; $('swap').hidden = !crea; const sk0 = seedTab + '|' + crea; if ($('swap').dataset.k !== sk0) { $('swap').dataset.k = sk0; $('swap').innerHTML = `<b class="${seedTab ? '' : 'on'}">Graines</b><b class="${seedTab ? 'on' : ''}">Créées</b>`; $('swap').setAttribute('aria-label', seedTab ? 'Montrer les graines' : 'Montrer les espèces créées'); }
   document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', tool === b.dataset.tool));
+  { const b = $('bTools'), t = TOOLS[tool] ? tool : droneCount(S) && S.pause ? 'pause' : '', any = [...$('tpop').children].some(e => !e.hidden); b.hidden = !any; if (b.dataset.k !== t) { b.dataset.k = t; b.innerHTML = icon(t || 'bobine') + `<span>${TOOLS[t] ? TOOLS[t][0] : t ? 'En pause' : 'Outils'}</span>`; } b.setAttribute('aria-pressed', !!t); }
   if (ui.seen !== undefined && S.seen > ui.seen) { seedTab = 0; const b = ui.seeds[BASE[S.seen - 1]]; b.hidden = false; $('strip').scrollTo({ left: b.offsetLeft - $('strip').clientWidth + b.offsetWidth + 8, top: b.offsetTop - $('strip').clientHeight + b.offsetHeight + 8, behavior: calm ? 'auto' : 'smooth' }); b.classList.add('neuf'); setTimeout(() => b.classList.remove('neuf'), 4000); const Q = PLANTS[BASE[S.seen - 1]]; seedFound(BASE[S.seen - 1], Q); } ui.seen = S.seen;
   let any = false, anyL = false;
   for (const k in ui.ups) { const b = ui.ups[k], c = upCost(S, k), n = lvl(S, k); b.hidden = !!UPGRADES[k].req && !lvl(S, UPGRADES[k].req); b.disabled = c > S.lm; any = any || c <= S.lm; set(b.querySelector('i'), 'niv. ' + n); set(b.querySelector('em'), c === Infinity ? 'Max' : fmt(c)); pips(b, n, k); const T = techsOf(k), t = T.find(q => q.at > n); if (T.length) { set(b.querySelector('small'), UPGRADES[k].info + (t ? ` · niv. ${t.at} : ${t.info}` : '')); b.classList.toggle('tech', T.some(q => q.at <= n)); } }
@@ -304,7 +334,7 @@ function gifts() {
   const D = S.day, g = dayPrize(S);
   const d = dialog('Défi et capsules', `<div class="day"><strong>${DAY[D.type](D)}</strong><i class="mb"><b style="width:${D.p / D.n * 100}%"></b></i><p>${D.done ? 'Réussi ! Un nouveau défi arrive demain.' : `${fmt(D.p)} sur ${fmt(D.n)}. À gagner\u00a0: ${plur(g.caps, 'capsule')} et ${g.pol} éléments.`}</p><p class="ti">${S.streak ? `${S.streak > 1 ? S.streak + ' défis réussis' : 'Un défi réussi'}. ` : ''}La récompense grandit à chaque réussite, et rater un jour ne retire rien.</p></div>
     <button class="wide" id="oCap" ${S.caps ? '' : 'disabled'}>${S.caps ? `Ouvrir une capsule (${S.caps})` : 'Aucune capsule'}</button>${S.caps > 1 ? `<button class="wide all" id="oAll">Tout ouvrir d’un coup (${S.caps})</button>` : ''}<p class="ti">Les capsules se gagnent avec les quêtes, le défi du jour, la maîtrise d’or et les variantes noires.</p>
-    <p>Décorations\u00a0: ${S.deco.length} sur ${DECOS.length}</p><div class="dc"></div><div class="row"><button data-close>Fermer</button></div>`);
+    <p>Décorations\u00a0: ${S.deco.length} sur ${DECOS.length}. Chacune ajoute 2 % à tes récoltes${S.deco.length ? ` (+${2 * S.deco.length} %)` : ''}.</p><div class="dc"></div><div class="row"><button data-close>Fermer</button></div>`);
   DECOS.forEach((n, i) => { const c = mk(9, 10), got = S.deco.includes(i); drawDeco(c.getContext('2d'), null, i, 0, 0); c.className = got ? '' : 'non'; c.title = got ? n : 'À découvrir'; d.querySelector('.dc').append(c); });
   const all = d.querySelector('#oAll'); if (all) all.onclick = () => { d.close(); openEvery(); };
   d.querySelector('#oCap').onclick = () => { const p = openCapsule(S); if (!p) return; tuto('capsule'); d.close(); save(); Reveal.show(undefined, { kind: 'capsule', top: 'Capsule', count: S.caps ? `Encore ${plur(S.caps, 'capsule')}` : 'C’était la dernière', ...PRIZE[p.type](p) }); };
@@ -397,7 +427,7 @@ function nowGoal(now) {
   if (T && T.vite && !stepOld[T.id]) return step(T);
   const n = mutGain(S); if (n && S.film === S.district) return { id: 'train', lab: 'Ville rallumée', t: 'Prends le train', d: `Pars pour ${Film.where(S.district + 1)} : +${plur(n, 'graine')} mutante${n > 1 ? 's' : ''}`, b: 'Partir', f: askSurge, p: 1 };
   if (S.aim >= 0 && !S.found.includes(S.aim)) return follow(S.aim);
-  if (S.cli) return { id: 'client', lab: 'Client', t: bouquet(S.cli), d: S.fl === 2 ? 'Relie ces fleurs dans un même circuit' : 'Il attend au rez-de-chaussée', b: S.fl === 2 ? '' : 'Descendre', f: () => lift(2), p: S.cli.t / S.cli.max };
+  if (S.cli) return { id: 'client', lab: 'Client', t: bouquet(S.cli), d: S.fl === 2 ? 'Relie-les d’un seul geste, dans l’ordre que tu veux. Les points roses montrent un chemin' : 'Il attend au rez-de-chaussée', b: S.fl === 2 ? '' : 'Descendre', f: () => lift(2), p: S.cli.t / S.cli.max };
   if (T && !T.long && !stepOld[T.id]) return step(T);
   let live = null; for (const q in BR) if (!live || BR[q] > live[1]) live = [q, BR[q]];
   if (live) { const [i, j] = live[0].split('-').map(Number), k = S.grid[i] && S.grid[j] ? pairKind(S, i, j) : -1; return { id: 'nait', lab: 'Naissance', t: k >= 0 && S.found.includes(k) ? PLANTS[k].name : 'Espèce inconnue', d: 'Elle arrive : ne récolte pas ses parents', p: live[1] / BREED }; }
@@ -522,8 +552,9 @@ function fireChain() {
   const c = chain.filter(i => pickable(S, i)); chain = null; full = false; drones.hold = null;
   if (!c.length) return hideCombo();
   const cut = c.findIndex((i, n) => n && !linkable(S, c[n - 1], i)), list = cut > 0 ? c.slice(0, cut) : c, q = harvestChain(S, list);
+  if (!q.client && S.fl === 2 && S.cli && list.length > 1) { const have = new Set(q.res.map(x => x.r && list.includes(x.i) ? S.grid[x.i]?.k : -1)), miss = S.cli.k.filter(k => !have.has(k)); if (miss.length && miss.length < S.cli.k.length) setTimeout(() => tell(`Guirlande incomplète : il manquait ${miss.map(k => PLANTS[k].name).join(' et ')} dans ce circuit`, 'warn', 3500), 80); }
   q.res.forEach(({ i, r }, n) => { const p = S.grid[i], k = p.k; if (n >= list.length) arc(list[list.length - 1], i); setTimeout(() => { if (S.grid[i] === p) { popHarvest(i, k, r, false); Snd.link(n); } }, n * 55); });
-  if (q.client) { Snd.gold(); burst(list[list.length - 1], '#ff8fd0', 40); setTimeout(() => tell(`Bouquet livré : +${fmt(q.client.lm)} lumens et ${plur(q.client.pol, 'élément')}${q.client.caps ? ', et une capsule du cinquième client' : ''}`, 'goal', 4500), 60); }
+  if (q.client) { Snd.gold(); burst(list[list.length - 1], '#ff8fd0', 40); setTimeout(() => tell(`Guirlande livrée : +${fmt(q.client.lm)} lumens et ${plur(q.client.pol, 'élément')}${q.client.caps ? ', et une capsule du cinquième client' : ''}`, 'goal', 4500), 60); }
   if (list.length > 4) { cityZap(list[list.length - 1], list.length); Snd.strike(list.length); buzz([18, 30, 18 + list.length * 5]); }
   if (q.fever) setTimeout(feverOn, 420); const got = q.drops.length ? loot(q.drops) : '';
   if (list.length > 1) combo(q.m, got ? '+' + got : q.pol ? `+${plur(q.pol, 'élément')}` : `${list.length} plantes`, '+' + fmt(q.total), true);
@@ -554,7 +585,7 @@ function born(r, far) {
 }
 function life(dt) { // saisons et clients
   if (stepSeason(S, dt)) { const [n, , ic] = SEASONS[S.sea.i]; R.key = ''; tell(`${n} : ${BASE.filter(k => unlocked(S, k) && seasonOf(k) === S.sea.i).map(k => PLANTS[k].name).slice(-4).join(', ') || 'aucune de tes graines n’est'}${BASE.some(k => unlocked(S, k) && seasonOf(k) === S.sea.i) ? ' : c’est leur saison' : ' de saison'}`, 'goal', 5000); Snd.link(2); }
-  const c = stepClient(S, dt); if (c === 'arrive') { Snd.buy(); tell(`Un client attend à la boutique : ${bouquet(S.cli)}`, 'goal', 4500); } else if (c === 'parti' && S.fl === 2) tell('Le client est reparti sans son bouquet', 'warn', 2500);
+  const c = stepClient(S, dt); if (c === 'arrive') { Snd.buy(); tell(`Un client vient chercher de la lumière : une guirlande ${bouquet(S.cli)}`, 'goal', 4500); } else if (c === 'parti' && S.fl === 2) tell('Le client est reparti sans sa guirlande', 'warn', 2500);
 }
 const bouquet = c => c.k.map(k => PLANTS[k].name).join(' + ');
 function forms() { // combinaisons formées pour la première fois
@@ -602,11 +633,13 @@ function bind() {
   // Un geste = un étage : l'élan d'un pavé tactile ne compte pas deux fois.
   let rolled = 0;
   addEventListener('wheel', e => { if (e.ctrlKey || Film.on || Reveal.on || !e.target.closest('#view, #floors') || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; e.preventDefault(); const again = e.timeStamp - rolled < 200; rolled = e.timeStamp; const f = S.fl + Math.sign(e.deltaY); if (!again && !R.move && f >= 0 && f < floorCount(S)) lift(f); }, { passive: false });
-  v.addEventListener('pointerdown', e => { Snd.wake(); if (fiche >= 0 && !DESK.matches) openFiche(-1); const p = pos(e), q = low(p); R.ptr = q; try { v.setPointerCapture(e.pointerId); } catch (x) { } if (R.fly && Math.hypot(q[0] - R.fly.x, q[1] - R.fly.y) < 14) return catchFly(); drag = cellAt(...p); if (!Film.on && drag >= 0 && (tool === null || typeof tool === 'number') && isOpen(S, drag) && pickable(S, drag)) { chain = [drag]; full = false; hideCombo(); drones.hold = chain; Snd.link(0); wave(drag, PLANTS[S.grid[drag].k].col); } else touch(drag, true); refresh(); });
-  v.addEventListener('pointermove', e => { const p = pos(e); R.ptr = low(p); if (!e.buttons) return; const i = cellAt(...p); if (chain) { // seul le coeur de la case accroche, pour pouvoir passer en diagonale
+  let held = 0, heldAt = -1; const unhold = () => { clearTimeout(held); held = 0; };
+  v.addEventListener('contextmenu', e => { e.preventDefault(); if (e.pointerType === 'touch' || Film.on) return; const i = cellAt(...pos(e)); if (i >= 0 && S.grid[i]) detail(i); });
+  v.addEventListener('pointerdown', e => { if (e.button === 2) return; Snd.wake(); unhold(); heldAt = cellAt(...pos(e)); if (!Film.on && heldAt >= 0 && S.grid[heldAt] && (tool === null || typeof tool === 'number')) held = setTimeout(() => { held = 0; if (chain && chain.length > 1) return; chain = null; full = false; drones.hold = null; hideCombo(); drag = -1; detail(heldAt); }, 550); if (fiche >= 0 && !DESK.matches) openFiche(-1); const p = pos(e), q = low(p); R.ptr = q; try { v.setPointerCapture(e.pointerId); } catch (x) { } if (R.fly && Math.hypot(q[0] - R.fly.x, q[1] - R.fly.y) < 14) return catchFly(); drag = cellAt(...p); if (!Film.on && drag >= 0 && (tool === null || typeof tool === 'number') && isOpen(S, drag) && pickable(S, drag)) { chain = [drag]; full = false; hideCombo(); drones.hold = chain; Snd.link(0); wave(drag, PLANTS[S.grid[drag].k].col); } else touch(drag, true); refresh(); });
+  v.addEventListener('pointermove', e => { const p = pos(e); R.ptr = low(p); if (!e.buttons) return; const i = cellAt(...p); if (held && i !== heldAt) unhold(); if (chain) { // seul le coeur de la case accroche, pour pouvoir passer en diagonale
     for (const ev of e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]) { const o = pos(ev), j = cellAt(...o); if (j < 0) continue; const [cx, cy] = cellXY(j), [lx, ly] = low(o); if (Math.abs(lx - cx) < 11 && Math.abs(ly - (cy - 7)) < 10) linkChain(j); } return; }
     if (i !== drag) { drag = i; touch(i, false); } });
-  const end = e => { if (chain) { if (e.type === 'pointerup') fireChain(); else if (e.type === 'pointercancel') { chain = null; full = false; drones.hold = null; hideCombo(); } else return; } if (e.type !== 'pointerup' || e.pointerType !== 'mouse') R.ptr = null; drag = -1; };
+  const end = e => { unhold(); if (chain) { if (e.type === 'pointerup') fireChain(); else if (e.type === 'pointercancel') { chain = null; full = false; drones.hold = null; hideCombo(); } else return; } if (e.type !== 'pointerup' || e.pointerType !== 'mouse') R.ptr = null; drag = -1; };
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) v.addEventListener(t, end);
   addEventListener('keydown', e => { if ($('dlg').open || e.ctrlKey || e.metaKey) return; if (e.key === 'Escape' && panel && !Reveal.on && !Film.on) { if (panel === 'herbier' && Herb.one >= 0) Herb.close(); else openPanel(null); return; } const n = +e.key; const vis = ui.order.filter(k => !ui.off.has(k)); if (n >= 1 && n <= 9 && vis[n - 1] !== undefined) pick(vis[n - 1]); else if (e.key === 'x') pick('arrache'); else if (e.key === 'c') pick('croix'); else if (e.key === 'p' && droneCount(S)) $('bPause').click(); else if (e.key === 'Escape') openPanel(null); });
   addEventListener('visibilitychange', () => { if (document.hidden) save(true); }); addEventListener('pagehide', () => save(true));
@@ -636,7 +669,7 @@ function frame(now) {
   if (R.fly) { R.fly.t += dt; R.fly.x += dt * R.fly.v; R.fly.y = R.fly.y0 + Math.sin(R.fly.t * 1.6) * 14; if (R.fly.x < -20 || R.fly.x > R.W + 20) R.fly = null; }
   else if (S.harv > 15 && (flyIn -= dt) < 0) { flyIn = (60 + Math.random() * 60) / (1 + .3 * lvl(S, 'luciole')); const l = Math.random() < .5; R.fly = { x: l ? -10 : R.W + 10, y: 0, y0: R.by + 6 + Math.random() * 45, v: (l ? 1 : -1) * (R.W / 11), t: 0 }; }
   if (!(Reveal.on || Film.on || panel) || ++skipDraw % (Reveal.on || Film.on ? 6 : 20) === 0) draw(S, drones, dt); // la révélation a priorité ; un menu plein écran cache la serre
-  if ((uiT += gap) > .2) { uiT = 0; if (rescue(S)) tell('Un voisin t’offre une Lumiherbe pour repartir', 'goal', 4000); goals(); district(); daily(); hist.push([now, S.all]); while (hist.length > 60) hist.shift(); refresh(); }
+  if ((uiT += gap) > .2) { uiT = 0; if (rescue(S)) tell('Un voisin t’offre une Lumiherbe pour repartir', 'goal', 4000); goals(); district(); daily(); shop(); hist.push([now, S.all]); while (hist.length > 60) hist.shift(); refresh(); }
   if ((saveT += gap) > 10) { saveT = 0; save(); } if ((farT += gap) > 60) { farT = 0; save(true); }
 }
 S = load(); crews(true); Snd.on = S.snd; Mus.on = S.mus; build(); bind(); Gfx.init(); safeArea(); initView($('view')); addEventListener('resize', () => { safeArea(); fitCard(); }); refresh();

@@ -385,3 +385,10 @@ header{position:absolute;top:var(--t);left:var(--l)}#now{position:absolute;left:
 #herbier .sg{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}#herbier .spec strong{font-size:25px}#herbier .spec small{font-size:14.5px}#hAll h3{font-size:34px}
 #hTx{padding:22px max(28px,calc((100% - 820px) / 2)) 32px}#hNom h2{font-size:54px}
 }
+/* bouton Outils : ailleurs que sur un téléphone debout, les outils restent tous visibles */
+#tpop{display:contents}#bTools{display:none!important}
+.ciel{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:8px 0}.ciel .wide{margin:0;background:#143243}.ciel .wide:disabled{opacity:.4}
+.val{font-size:16px}.val b{font:400 34px/1 var(--px);color:var(--ye)}.parts{list-style:none;margin:8px 0;padding:0;display:grid;gap:3px}.parts li{display:flex;justify-content:space-between;gap:12px;background:var(--pan2);padding:7px 10px;font-size:14.5px}.parts b{font:400 20px/1 var(--px);color:#9dffb0}.parts li:first-child b{color:#fff}.parts .moins b{color:#ffb0c8}
+#view{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+@media(orientation:portrait){#bTools{display:flex!important}#bTools[hidden]{display:none!important}#bTools,#tpop button{position:relative;background:#15303fd9;color:var(--ink);font-size:12.5px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}#bTools svg{width:20px;height:20px;color:var(--cy)}#bTools[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--cy)}
+#tpop{display:none;position:absolute;right:4px;bottom:calc(100% + 6px);gap:5px;padding:6px;background:#071724f2;box-shadow:0 0 0 1px var(--line);z-index:5}#tools.ouvert #tpop{display:flex}#tpop button{width:76px;min-height:66px;flex:none}#tpop [hidden]{display:none}}
