@@ -354,3 +354,34 @@ header{position:absolute;top:var(--t);left:var(--l)}#now{position:absolute;left:
 #floors{grid-auto-flow:column}#floors button{min-width:40px}
 #rail{max-height:calc(100% - (var(--t) + var(--b) + 222px) / 1.5)}
 }
+/* le labo et le carnet se rangent en colonnes sur ordinateur ; sur téléphone ces enveloppes s'effacent */
+#cG,#cD,#carnet .ct,#carnet .ct section{display:contents}
+/* ORDINATEUR : atelier, herbier, labo et carnet occupent toute la page */
+@media(orientation:landscape) and (min-height:600px){
+#panel,#panel:has(#herbier:not([hidden])){inset:0;width:auto;height:auto;z-index:4;background:#0a1a26}
+#panel nav{position:relative;justify-content:center;gap:6px;padding:0 84px}#panel nav button{flex:0 1 240px}#panel nav button:not(#bClose){min-height:66px;font-size:26px}#panel nav button[aria-pressed=true]{box-shadow:inset 0 -4px var(--cy);background:#14303f}
+#panel nav #bClose{position:absolute;right:14px;top:9px;width:56px;height:48px;background:#3a1a30}#bClose svg{width:20px;height:20px}
+.tab{--bord:max(24px,calc((100% - 1440px) / 2));padding:18px var(--bord) 32px;gap:12px}
+/* atelier : les améliorations en grille */
+#atelier{grid-template-columns:repeat(auto-fill,minmax(370px,1fr));padding-top:0}#atelier>h4,#rayons,#ticket,#labo{grid-column:1/-1}#atelier h4{margin-top:18px;font-size:32px}#atelier h4 small{font-size:15px}
+#rayons{margin:0;padding:14px 0 10px;background:#0a1a26;grid-template-columns:repeat(4,minmax(0,220px));justify-content:center;gap:8px}#rayons button{height:58px;font-size:15px}#rayons svg{width:22px;height:22px}
+#labo{grid-template-columns:repeat(auto-fill,minmax(370px,1fr));gap:12px}#labo>.surge,#labo>.mut{grid-column:1/-1}
+#ticket{min-height:60px;font-size:19px;text-align:center}
+#panel .up{grid-template-columns:66px 1fr auto;gap:4px 16px;padding:14px 18px 14px 14px;min-height:104px;align-content:center}#panel .up .ic2{width:66px;height:66px}#panel .up .ic2 svg{width:38px;height:38px}#panel .up strong{font-size:19px}#panel .up small{font-size:15px;line-height:1.3}#panel .up em{font-size:28px}#panel .up i{font-size:21px}#panel .up .pips{height:7px}
+/* labo : l'alambic à gauche, les recettes à droite, chaque colonne défile seule */
+#chimie:not([hidden]){display:grid;grid-template-columns:minmax(380px,44%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:28px;overflow:hidden;padding-bottom:0}
+#cG,#cD{display:grid;grid-auto-rows:max-content;gap:12px;align-content:start;overflow-y:auto;min-height:0;padding-bottom:24px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#cLab{max-height:42vh;object-fit:contain}#cSlots{grid-template-columns:repeat(3,minmax(48px,72px)) minmax(150px,1fr);gap:10px}#cSlots button{height:66px}#cSlots .el svg{width:38px;height:38px}#cSlots #cGo{font-size:clamp(24px,2.2vw,32px)}#cSay{font-size:17px}
+#cEls{gap:8px}#cEls button{grid-template-columns:30px 1fr;padding:10px;min-height:64px}#cEls svg{width:28px;height:28px}#cEls b{font-size:28px}#cEls small{font-size:14px}
+#chimie h4{margin:4px 0 0;font-size:28px}#cPot,#cRec{grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px}
+#panel .rec{grid-template-columns:58px 1fr auto;padding:12px 14px 12px 12px;min-height:84px}#panel .rec .ri,#panel .rec canvas{width:58px;height:58px}#panel .rec .ri svg{width:34px;height:34px}#panel .rec strong{font-size:18px}#panel .rec small{font-size:14.5px}#panel .rec .es svg{width:24px;height:24px}
+/* carnet : saison, avantage et carte côte à côte, puis les combinaisons en grille */
+#carnet{grid-template-columns:repeat(auto-fill,minmax(400px,1fr))}#carnet .ct{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));align-items:start;gap:16px}#carnet .ct section{display:flex;flex-direction:column;gap:10px}#carnet>h4{grid-column:1/-1}#carnet h4{font-size:28px}#carnet p{font-size:16px}
+#carnet .tal{padding:16px;grid-template-columns:48px 1fr}#carnet .tal svg{width:40px;height:40px}#carnet .tal strong{font-size:28px}#carnet .tal small{font-size:16px}
+#carnet .pat{grid-template-columns:96px 1fr;padding:14px;gap:4px 18px}#carnet .pat canvas{width:96px;height:96px}#carnet .pat strong{font-size:28px}#carnet .pat small{font-size:15.5px}#carnet .pat em{font-size:15px}
+/* herbier : des vitrines plus grandes, un hall centré */
+#hAll{--bord:max(24px,calc((100% - 1440px) / 2));padding:0 var(--bord) 32px}#hHall{margin:0 calc(-1 * var(--bord))}#hVit{height:min(36vh,330px)}#hFil{margin:0 calc(-1 * var(--bord));padding:14px var(--bord);grid-template-columns:repeat(3,minmax(0,260px));justify-content:center}#hFil button{min-height:48px;font-size:17px}
+#hNb{max-width:900px;margin:14px auto 0}#hNb b{font-size:34px}#hRang h2{font-size:48px}#hNext{max-width:900px;margin:16px auto 0}
+#herbier .sg{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}#herbier .spec strong{font-size:25px}#herbier .spec small{font-size:14.5px}#hAll h3{font-size:34px}
+#hTx{padding:22px max(28px,calc((100% - 820px) / 2)) 32px}#hNom h2{font-size:54px}
+}

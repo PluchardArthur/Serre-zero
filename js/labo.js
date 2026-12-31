@@ -4,7 +4,7 @@ const TYPES = { potion: 'Potion', module: 'Module', plante: 'Plante de labo', de
 const Labo = {
   slots: [], fx: null, parts: [], key: '', T: 0, last: 0, on: false, W: 150, H: 84,
   build() {
-    const C = $('chimie'); C.innerHTML = `<canvas id="cLab" width="${this.W}" height="${this.H}" aria-hidden="true"></canvas><div id="cSlots">${[0, 1, 2].map(i => `<button data-i="${i}"></button>`).join('')}<button id="cGo">Assembler</button></div><p id="cSay" role="status"></p><div id="cEls"></div><h4 id="cPotH">Potions</h4><div id="cPot"></div><h4>Recettes <b id="cN"></b></h4><div id="cRec"></div><p id="cMore"></p>`;
+    const C = $('chimie'); C.innerHTML = `<div id="cG"><canvas id="cLab" width="${this.W}" height="${this.H}" aria-hidden="true"></canvas><div id="cSlots">${[0, 1, 2].map(i => `<button data-i="${i}"></button>`).join('')}<button id="cGo">Assembler</button></div><p id="cSay" role="status"></p><div id="cEls"></div></div><div id="cD"><h4 id="cPotH">Potions</h4><div id="cPot"></div><h4>Recettes <b id="cN"></b></h4><div id="cRec"></div><p id="cMore"></p></div>`;
     $('cSlots').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { if (this.busy()) return; this.slots.splice(+b.dataset.i, 1); Snd.tick(); this.draw(); });
     $('cEls').innerHTML = ELEMS.map((e, i) => `<button data-e="${i}" style="--e:${e[1]}">${icon('el' + i)}<b></b><small>${e[0]}</small></button>`).join('');
     $('cEls').querySelectorAll('button').forEach(b => b.onclick = () => this.add(+b.dataset.e));
