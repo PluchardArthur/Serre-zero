@@ -1,6 +1,14 @@
 // Affichage : tout est dessiné en basse résolution, puis agrandi.
 // Lumière = nuit + halos colorés, multipliée sur la matière ; le bloom est ajouté à la fin en pleine résolution.
 const CW = 30, CH = 27; // une case, vue de face et d'en haut
+// Minuteur sous une plante qui pousse, en chiffres de 3 x 5 pixels : « 8s », « 4:05 », « 1h45 ».
+const TINY = { 0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111', 4: '101101111001001', 5: '111100111001111', 6: '111100111101111', 7: '111001001001001', 8: '111101111101111', 9: '111101111001111', s: '000111110011111', h: '100100111101101', ':': '01010' };
+function countdown(fg, em, x, y, sec, col) {
+  const pad = n => String(n).padStart(2, '0'), t = Math.ceil(sec), m = Math.ceil(sec / 60), txt = t < 60 ? t + 's' : t < 3600 ? Math.floor(t / 60) + ':' + pad(t % 60) : Math.floor(m / 60) + 'h' + pad(m % 60);
+  const w = [...txt].reduce((a, c) => a + TINY[c].length / 5 + 1, -1); let X = x - (w >> 1);
+  fg.fillStyle = 'rgba(6,18,28,.85)'; fg.fillRect(X - 1, y - 1, w + 2, 7); em.clearRect(X - 1, y - 1, w + 2, 7); em.globalAlpha = 1; em.fillStyle = col;
+  for (const c of txt) { const G = TINY[c], n = G.length / 5; for (let i = 0; i < G.length; i++) if (G[i] === '1') em.fillRect(X + i % n, y + (i / n | 0), 1, 1); X += n + 1; }
+}
 let BR = {}; // croisements en cours à l'étage affiché
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const R = { lv: 0, n: 3, W: 0, H: 0, sc: 1, gx: 0, gy: 0, hz: 0, key: '', time: 0, parts: [], floats: [], arcs: [], waves: [], zaps: [], guide: null, ptr: null, info: -1, infoT: 0, fly: null, flash: 0, dark: 0, pulse: 0 };
@@ -108,7 +116,7 @@ function drawRoof(s) {
   if (!fl) for (let x = x0 + 6; x < x1 - 3; x += 12) { e.fillStyle = '#ffdf9e'; e.fillRect(x, arch(x) + 3, 1, 1); k.fillStyle = '#6d8496'; k.fillRect(x, arch(x) + 2, 1, 1); }
 }
 
-const pixBig = (k, str, x, y) => { for (const ch of str) { const g = GLYPH[ch]; for (let i = 0; i < 15; i++) if (g[i] === '1') k.fillRect(x + i % 3 * 2, y + (i / 3 | 0) * 2, 2, 2); x += 8; } };
+const pixBig = (k, str, x, y) => { for (const ch of str) { const g = TINY[ch]; for (let i = 0; i < 15; i++) if (g[i] === '1') k.fillRect(x + i % 3 * 2, y + (i / 3 | 0) * 2, 2, 2); x += 8; } };
 // Étages inférieurs : chacun est une salle de l'immeuble, coupée en façade, sous la dalle de l'étage du dessus.
 // fl 1, la salle des eaux : carrelage, bassins de cuivre, hublots, cascades. fl 2, la boutique de fleurs : bois, briques, devanture sur la rue.
 function drawRoom(k, e, s, { a0, a1, top, D, L, end }) {
@@ -260,7 +268,7 @@ function draw(s, drones, dt) {
     }
     put(sw, x - OX, y - OY);
     if (p.q) for (let j = 0; j < 4; j++) { const u = (T * .7 + j * .25 + i * .3) % 1, a = j * 1.7 + i + Math.floor(T * .7 + j * .25 + i * .3); em.globalAlpha = Math.sin(u * 3.14); em.fillStyle = '#ffffff'; const X = Math.round(x + Math.cos(a) * 11), Y = Math.round(y - 9 + Math.sin(a) * 9); em.fillRect(X, Y, 1, 1); if (u > .3 && u < .7) { em.fillStyle = VARIANTS[p.q - 1][1]; em.fillRect(X - 1, Y, 1, 1); em.fillRect(X + 1, Y, 1, 1); em.fillRect(X, Y - 1, 1, 1); em.fillRect(X, Y + 1, 1, 1); } em.globalAlpha = 1; }
-    if (p.g < 1) { fg.fillStyle = '#0a1a26'; fg.fillRect(x - 7, y + 4, 15, 1); em.fillStyle = P.col; em.globalAlpha = .75; em.fillRect(x - 7, y + 4, Math.round(15 * p.g), 1); em.globalAlpha = 1; if (!growOk(s, i)) stuck(i, x, y); }
+    if (p.g < 1) { const v = speedAt(s, i) * (s.frenzy > 0 ? 3 : 1); if (v > 0) countdown(fg, em, x, y + 3, (1 - p.g) * PLANTS[p.k].time / v, P.col); else stuck(i, x, y); }
     if (p.g >= 1 && Math.random() < dt * 1.1 && R.parts.length < 260) R.parts.push({ x: x + Math.random() * 16 - 8, y: y - 8 - Math.random() * 12, vx: (Math.random() - .5) * 4, vy: -5 - Math.random() * 6, l: 1.2 + Math.random(), col: P.col, g: 0 });
   }
   if (R.guide && !R.chain) { // guide : silhouettes des plantes à poser, cuve de la naissance, plante à retirer
