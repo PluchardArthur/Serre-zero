@@ -167,7 +167,7 @@ function build() {
   const icn = (k, w, h) => { const c = mk(w, h); c.getContext('2d').drawImage(SPR[k][STAGES - 1][2].A, (w - PW) / 2, h - OY - 2); return c; };
   const gens = ['Première', 'Deuxième', 'Troisième', 'Quatrième'].map((n, i) => [n + ' génération', HYB.filter(k => genOf(k) === i + 1 && k < 90)]).concat([['Plantes des villes', HYB.filter(k => PLANTS[k].need.some(c => c[0] === 'city'))], ['Naissances secrètes', HYB.filter(k => k >= 90 && !PLANTS[k].need.some(c => c[0] === 'city'))], ['Plantes de labo', LABP], ['Graines', BASE]]);
   Herb.build(gens); HYB.forEach(k => { const s = icn(k, 26, 26); s.style.setProperty('--c', PLANTS[k].col); $('coll').append(s); ui.coll[k] = s; });
-  $('aim').onclick = () => { const k = aimOf(S); openPanel(panel === 'herbier' ? null : 'herbier'); if (panel && k >= 0) Herb.open(k); }; $('born').onclick = () => Reveal.tap();
+  $('aim').onclick = () => { const k = aimOf(S, setElsewhere(S)); openPanel(panel === 'herbier' ? null : 'herbier'); if (panel && k >= 0) Herb.open(k); }; $('born').onclick = () => Reveal.tap();
   $('ordX').innerHTML = icon('arrache'); let skip = 0;
   $('ordX').onclick = () => { if (performance.now() - skip < 3000) { endOrder(S, 25); tell('Quête passée, une autre arrive bientôt'); } else { skip = performance.now(); tell('Touche encore la croix pour passer cette quête'); } };
   $('ordN').onclick = () => { if (S.ord) tell(`${HOW[S.ord.type](S.ord)}. Récompense : ${prize(S.ord)}`, 'goal', 8000); };
@@ -305,7 +305,7 @@ function refresh() {
 // Objectif permanent : l'espèce visée en ombre chinoise, ses étapes cochées en direct, et toute la collection.
 const stepsHtml = t => t.steps.map(o => `<span class="${o.ok ? 'ok' : ''}">${o.t}</span>`).join('');
 function drawAim() {
-  const k = aimOf(S), n = S.found.length, t = k >= 0 ? track(S, k, BR) : null, live = t && t.grow > 0, key = k + '|' + S.aim + '|' + !!S.ord + '|' + n + '|' + (t ? stepsHtml(t) : '') + live;
+  const k = aimOf(S, setElsewhere(S)), n = S.found.length, t = k >= 0 ? track(S, k, BR) : null, live = t && t.grow > 0, key = k + '|' + S.aim + '|' + !!S.ord + '|' + n + '|' + (t ? stepsHtml(t) : '') + live;
   $('aBar').style.width = (t ? live ? t.grow * 100 : t.done / t.steps.length * 100 : 100) + '%'; $('aim').classList.toggle('live', !!live);
   if (key !== aimKey) {
     aimKey = key; const c = $('aCv').getContext('2d'); c.clearRect(0, 0, 30, 28); if (k >= 0) c.drawImage(SPR[k][STAGES - 1][2].A, 0, 28 - OY - 1);
@@ -429,17 +429,21 @@ function drawSteps(g) {
   if (!same) el.innerHTML = l.map(() => '<li><button><b></b><span><strong></strong><small></small></span></button></li>').join('');
   l.forEach((q, i) => { const li = el.children[i], b = li.firstChild; li.className = (q.ok ? 'ok' : i === g.n ? 'now' : '') + (q.act && !q.ok ? ' tap' : ''); set(b.querySelector('b'), q.ok ? '✓' : String(i + 1)); set(b.querySelector('strong'), q.t); set(b.querySelector('small'), q.ok ? '' : q.d); b.onclick = () => { if (!q.ok) doStep(q); }; });
 }
+// Le croisement voulu est déjà posé à un autre étage : on le dit, au lieu de le faire poser une seconde fois.
+const WHERE = ['sur le toit', 'au 1er étage', 'au rez-de-chaussée'];
+const elsewhere = (k, f, lab, stop) => ({ id: 'ailleurs' + k, lab, t: PLANTS[k].from.map(p => PLANTS[p].name.split(/[- ]/)[0]).join(' + '), d: `Déjà en place ${WHERE[f]} : inutile de le refaire ici`, b: 'Y aller', f: () => lift(f), stop });
 function nowGoal(now) {
+  const away = setElsewhere(S);
   const T = !S.tutOff && now, step = e => ({ id: 't-' + e.id, lab: `Tutoriel ${coreDone(S) + 1}/${CORE.length}`, t: e.t, d: e.d, el: e.el, b: e.lu ? 'Compris' : e.id === 'capsule' ? 'Ouvrir' : e.id === 'atelier' ? 'Ouvrir l’Atelier' : '', f: () => e.id === 'capsule' ? gifts() : e.id === 'atelier' ? openPanel('atelier') : tuto(e.id) });
   if (T && T.vite && !stepOld[T.id]) return step(T);
   const n = mutGain(S); if (n && S.film === S.district) return { id: 'train', lab: 'Ville rallumée', t: 'Prends le train', d: `Pars pour ${Film.where(S.district + 1)} : +${plur(n, 'graine')} mutante${n > 1 ? 's' : ''}`, b: 'Partir', f: askSurge, p: 1 };
-  if (S.aim >= 0 && !S.found.includes(S.aim)) return follow(S.aim);
+  if (S.aim >= 0 && !S.found.includes(S.aim)) return away.has(S.aim) ? elsewhere(S.aim, away.get(S.aim), 'Espèce suivie', 1) : follow(S.aim);
   if (S.cli) return { id: 'client', lab: 'Client', t: '', kinds: S.cli.k, d: S.fl === 2 ? 'Relie-les d’un seul geste, dans l’ordre que tu veux. Les points roses montrent un chemin' : 'Il attend au rez-de-chaussée', b: S.fl === 2 ? '' : 'Descendre', f: () => lift(2), p: S.cli.t / S.cli.max };
   if (T && !T.long && !stepOld[T.id]) return step(T);
   let live = null; for (const q in BR) if (!live || BR[q] > live[1]) live = [q, BR[q]];
   if (live) { const [i, j] = live[0].split('-').map(Number), k = S.grid[i] && S.grid[j] ? pairKind(S, i, j) : -1; return { id: 'nait', lab: 'Naissance', t: k >= 0 && S.found.includes(k) ? PLANTS[k].name : 'Espèce inconnue', d: 'Elle arrive : ne récolte pas ses parents', p: live[1] / BREED }; }
   const o = S.ord; if (o && o.type !== 'espece') return { id: 'quete', lab: `Quête · ${clock(Math.ceil(o.end))}`, t: { recolte: 'Commande', circuit: 'Longs circuits', glitch: 'Nettoyage', gain: 'Coup de feu', pose: 'Nouvelle pousse', amelio: 'Mise à niveau' }[o.type], d: `${HOW[o.type](o)}. Tu gagnes ${fmt(o.lm * (tal(S, 2) ? 2 : 1))} lumens`, b: o.type === 'amelio' ? 'Ouvrir l’Atelier' : '', f: () => openPanel('atelier'), p: o.need.reduce((a, q) => a + q.d / q.n, 0) / o.need.length };
-  const k = aimOf(S), pin = k >= 0 && (S.aim === k || o); if (k >= 0 && PLANTS[k].from.every(p => unlocked(S, p)) && (pin || soon(S, k))) {
+  const k = aimOf(S, away), pin = k >= 0 && (S.aim === k || o); if (o && away.has(k)) return elsewhere(k, away.get(k), `Quête · ${clock(Math.ceil(o.end))}`); if (k >= 0 && PLANTS[k].from.every(p => unlocked(S, p)) && (pin || soon(S, k))) {
     const g = guide(S, k), lab = S.aim === k ? 'Espèce suivie' : o ? `Quête · ${clock(Math.ceil(o.end))}` : 'Nouvelle espèce';
     if (g && (g.cells.length || g.clear >= 0)) { const c = guideCost(S, g), out = g.cells.filter(q => S.grid[q.i]).length + g.clears.length; if (pin || c <= S.lm * 8 + 50) return { id: 'pose' + k, lab, guide: g, t: c <= S.lm ? 'Un croisement possible' : 'Prépare un croisement', d: `${g.cells.length ? `Pose ${names(g.cells)} sur les cuves vertes` : 'Libère la cuve rouge'}${c > S.lm ? `. Il te faut ${fmt(c)} lumens` : ''}`, b: c <= S.lm ? `Placer${c ? ' · ' + fmt(c) : ''}${out ? `, en retire ${out}` : ''}` : '', f: () => autoPose(g), p: Math.min(1, c ? S.lm / c : 1) }; }
     else { const t = track(S, k, BR), w = t.steps.find(q => !q.ok); if (w) return { id: 'cond' + k, lab, t: PLANTS[k].from.map(p => PLANTS[p].name.split(/[- ]/)[0]).join(' + '), d: g && g.ok && /^Lumière|mûres$/.test(w.t) ? 'Tout est en place : laisse-les pousser' : `Il manque : ${w.t[0].toLowerCase() + w.t.slice(1)}`, p: t.done / t.steps.length }; }

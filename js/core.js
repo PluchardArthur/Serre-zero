@@ -473,11 +473,22 @@ function pollinate(s, br, i) {
 
 // Peut-elle naître dans les minutes qui viennent, sans attendre un hasard ou une autre ville ?
 const soon = (s, k) => PLANTS[k].need.every(c => c[0] === 'city' || c[0] === 'season' ? (c[0] === 'city' && inTown(s, c[1]) || has(s, 'saison')) && EXTRA[c[0]].ok(s, c[1], c[2]) : c[0] === 'wx' ? has(s, 'meteo') : c[0] === 'floor' ? floorCount(s) > c[1] : !['rare', 'bug', 'riddle'].includes(c[0]));
+// Croisements déjà posés sur les autres étages (espèce -> étage) : on ne les repropose pas ailleurs.
+// Comme pour le guide, les plantes sont jugées mûres : seuls comptent le placement et l'étage.
+function setElsewhere(s) {
+  const out = new Map();
+  for (let f = 0; f < floorCount(s); f++) if (f !== s.fl) onFloor(s, f, () => {
+    const G0 = s.grid; s.grid = G0.map(p => p && { ...p, g: 1, v: 0 });
+    try { for (const [x, y] of PAIRS) { if (!s.grid[x] || !s.grid[y]) continue; const k = pairKind(s, x, y); if (k < 0 || out.has(k)) continue; const c = recipe(k).filter(q => FIXED.includes(q[0]) || q[0] === 'floor'); if ([[x, y], [y, x]].some(([i, j]) => c.every(q => condOk(s, q, i, j)))) out.set(k, f); } }
+    finally { s.grid = G0; }
+  });
+  return out;
+}
 // Espèce visée : celle que le joueur suit passe toujours devant, puis celle de la quête, puis la plus accessible.
-function aimOf(s) {
+function aimOf(s, away) { // away : croisements posés ailleurs, à sauter
   if (s.aim >= 0 && !s.found.includes(s.aim)) return s.aim;
   if (s.ord && s.ord.type === 'espece' && !s.ord.need[0].d) return s.ord.need[0].k;
-  const all = HYB.filter(k => !s.found.includes(k)), left = all.length > 1 ? all.filter(k => k !== s.lache) : all; if (!left.length) return -1; // lache : l'espèce que le joueur vient d'abandonner, on ne la repropose pas
+  const all = HYB.filter(k => !s.found.includes(k) && !(away && away.has(k))), left = all.length > 1 ? all.filter(k => k !== s.lache) : all; if (!left.length) return -1; // lache : l'espèce que le joueur vient d'abandonner, on ne la repropose pas
   const can = left.filter(k => PLANTS[k].from.every(p => unlocked(s, p)));
   const pay = k => PLANTS[k].from.every(p => s.grid.some(q => q && q.k === p) || seedCost(s, p) <= s.lm * 6 + 50), town = k => PLANTS[k].need.some(c => c[0] === 'city' && inTown(s, c[1])); // à portée de bourse avant tout
   return can.find(k => town(k) && pay(k)) ?? can.find(k => soon(s, k) && pay(k)) ?? can.find(town) ?? can.find(k => soon(s, k)) ?? can[0] ?? left[0]; // la plante de la ville d'abord : on n'y reviendra pas de sitôt
