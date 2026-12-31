@@ -337,14 +337,14 @@ header{position:absolute;top:var(--t);left:var(--l)}#now{position:absolute;left:
 @media(orientation:landscape) and (max-height:599px){#cSlots,#cEls{width:100%;max-width:640px;margin-inline:auto}#cSay{text-align:center}}
 /* PC : la plante survolée grossit dans la barre des graines, puis reprend sa taille */
 @media (hover:hover) and (pointer:fine){.seed canvas,.seed.pot svg{transform-origin:50% 85%;transition:transform .16s ease-out}.seed:not(.lock):hover canvas{transform:translateX(-50%) scale(1.4)}.seed.pot:hover svg{transform:scale(1.3)}}
-/* PC : boutons 20 % plus grands. zoom agrandit aussi les marges de l'élément, d'où les divisions par 1.2 ;
-   la barre des graines passe à 110 px, et ce qui la surplombe remonte d'autant. */
+/* PC : boutons 50 % plus grands. zoom agrandit aussi les marges de l'élément, d'où les divisions par 1.5 ;
+   la barre des graines passe à 138 px, et ce qui la surplombe remonte d'autant. */
 @media (orientation:landscape) and (min-height:600px) and (pointer:fine){
-#strip{zoom:1.2;left:calc(var(--l) / 1.2);right:calc(var(--r) / 1.2);bottom:calc(var(--b) / 1.2)}
-#rail{zoom:1.2;right:calc(var(--r) / 1.2);top:calc(var(--t) / 1.2);bottom:calc((var(--b) + 120px) / 1.2);max-height:calc(100% - (var(--t) + var(--b) + 120px) / 1.2)}
-#floors{zoom:1.2;right:calc((var(--r) + 99px) / 1.2);bottom:calc((var(--b) + 120px) / 1.2)}
-#sys{zoom:1.2;left:calc(var(--l) / 1.2);top:calc(var(--t) / 1.2)}
-#left{left:calc(var(--l) + 50px);max-height:calc(100% - var(--t) - var(--b) - 120px)}
-#msg{left:calc(var(--l) + 322px);right:calc(var(--r) + 107px)}#client{right:calc(var(--r) + 103px)}
-#fiche{bottom:calc(var(--b) + 120px);max-height:max(250px,min(460px,calc(100% - var(--t) - var(--b) - 356px)))}
+#strip{zoom:1.5;left:calc(var(--l) / 1.5);right:calc(var(--r) / 1.5);bottom:calc(var(--b) / 1.5)}
+#rail{zoom:1.5;right:calc(var(--r) / 1.5);top:calc(var(--t) / 1.5);bottom:calc((var(--b) + 150px) / 1.5);max-height:calc(100% - (var(--t) + var(--b) + 150px) / 1.5)}
+#floors{zoom:1.5;right:calc((var(--r) + 121px) / 1.5);bottom:calc((var(--b) + 150px) / 1.5)}
+#sys{zoom:1.5;left:calc(var(--l) / 1.5);top:calc(var(--t) / 1.5)}
+#left{left:calc(var(--l) + 72px);max-height:calc(100% - var(--t) - var(--b) - 150px)}
+#msg{left:calc(var(--l) + 344px);right:calc(var(--r) + 129px)}#client{right:calc(var(--r) + 125px)}
+#fiche{bottom:calc(var(--b) + 150px);max-height:max(250px,min(460px,calc(100% - var(--t) - var(--b) - 386px)))}
 }

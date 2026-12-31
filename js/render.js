@@ -6,7 +6,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const R = { lv: 0, n: 3, W: 0, H: 0, sc: 1, gx: 0, gy: 0, hz: 0, key: '', time: 0, parts: [], floats: [], arcs: [], waves: [], zaps: [], guide: null, ptr: null, info: -1, infoT: 0, fly: null, flash: 0, dark: 0, pulse: 0 };
 let view, vk;
 const DESK = matchMedia('(orientation:landscape) and (min-height:600px)'); // ordinateur ou tablette couchée
-const PC = matchMedia('(orientation:landscape) and (min-height:600px) and (pointer:fine)'); // à la souris : boutons et barre 20 % plus grands
+const PC = matchMedia('(orientation:landscape) and (min-height:600px) and (pointer:fine)'); // à la souris : boutons et barre 50 % plus grands
 const buf = {}; // calques basse résolution
 const LAYERS = ['bg', 'bgE', 'st', 'stE', 'fg', 'msk', 'pl', 'lit', 'em', 'far', 'sp', 'city', 'nr', 'nrE', 'cn', 'lb', 'ln', 'bd', 'out', 'b1', 'b2', 'b3', 'mvO', 'mvE'];
 // Qualité. out : pixels de sortie par pixel du jeu (le navigateur agrandit le reste), every : la ville est recomposée une image sur tant.
@@ -22,7 +22,7 @@ function resize() {
   const b = view.parentElement.getBoundingClientRect(), dpr = Math.min(3, devicePixelRatio || 1);
   const w = Math.max(1, Math.round(b.width * dpr)), h = Math.max(1, Math.round(b.height * dpr)), key = [w, h, R.lv, R.ql, R.card, R.top].join();
   if (key === R.size) return;
-  const low = DESK.matches ? (PC.matches ? 120 : 100) * dpr : 0; // sur grand écran, la barre de graines occupe le bas
+  const low = DESK.matches ? (PC.matches ? 150 : 100) * dpr : 0; // sur grand écran, la barre de graines occupe le bas
   R.size = key; const [o, z] = AREA[R.lv], n = R.n = z - o + 1;
   // La serre reste au milieu de l'écran. side : place prise par le panneau le plus large, à gauche.
   const wide = w > h, side = DESK.matches ? 322 : wide ? 246 : 0, free = Math.max(1, b.width - side * 2), st = dpr < 1.5 || R.card ? 2 : 1; // pas de zoom plus fins quand la place manque
