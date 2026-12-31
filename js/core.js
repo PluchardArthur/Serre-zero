@@ -477,15 +477,18 @@ function pollinate(s, br, i) {
 
 // Peut-elle naître dans les minutes qui viennent, sans attendre un hasard ou une autre ville ?
 const soon = (s, k) => PLANTS[k].need.every(c => c[0] === 'city' || c[0] === 'season' ? (c[0] === 'city' && inTown(s, c[1]) || has(s, 'saison')) && EXTRA[c[0]].ok(s, c[1], c[2]) : c[0] === 'wx' ? has(s, 'meteo') : c[0] === 'floor' ? floorCount(s) > c[1] : !['rare', 'bug', 'riddle'].includes(c[0]));
-// Croisements déjà posés sur les autres étages (espèce -> étage) : on ne les repropose pas ailleurs.
-// Comme pour le guide, les plantes sont jugées mûres : seuls comptent le placement et l'étage.
+// Croisements déjà posés à l'étage affiché. Comme pour le guide, les plantes sont jugées mûres : seuls comptent le placement et l'étage.
+function setHere(s) {
+  const out = new Set(), G0 = s.grid; s.grid = G0.map(p => p && { ...p, g: 1, v: 0 });
+  try { for (const [x, y] of PAIRS) { if (!s.grid[x] || !s.grid[y]) continue; const k = pairKind(s, x, y); if (k < 0 || out.has(k)) continue; const c = recipe(k).filter(q => FIXED.includes(q[0]) || q[0] === 'floor'); if ([[x, y], [y, x]].some(([i, j]) => c.every(q => condOk(s, q, i, j)))) out.add(k); } }
+  finally { s.grid = G0; }
+  return out;
+}
+// Ceux qui ne sont posés qu'ailleurs (espèce -> étage) : on ne les repropose pas ici. S'il est aussi posé ici, on reste :
+// sinon deux étages prêts se renverraient la balle sans fin.
 function setElsewhere(s) {
-  const out = new Map();
-  for (let f = 0; f < floorCount(s); f++) if (f !== s.fl) onFloor(s, f, () => {
-    const G0 = s.grid; s.grid = G0.map(p => p && { ...p, g: 1, v: 0 });
-    try { for (const [x, y] of PAIRS) { if (!s.grid[x] || !s.grid[y]) continue; const k = pairKind(s, x, y); if (k < 0 || out.has(k)) continue; const c = recipe(k).filter(q => FIXED.includes(q[0]) || q[0] === 'floor'); if ([[x, y], [y, x]].some(([i, j]) => c.every(q => condOk(s, q, i, j)))) out.set(k, f); } }
-    finally { s.grid = G0; }
-  });
+  const here = setHere(s), out = new Map();
+  for (let f = 0; f < floorCount(s); f++) if (f !== s.fl) for (const k of onFloor(s, f, () => setHere(s))) if (!here.has(k) && !out.has(k)) out.set(k, f);
   return out;
 }
 // Espèce visée : celle que le joueur suit passe toujours devant, puis celle de la quête, puis la plus accessible.
