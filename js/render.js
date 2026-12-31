@@ -313,9 +313,10 @@ function draw(s, drones, dt) {
   const w = W * R.q, h = H * R.q; vk.globalCompositeOperation = 'source-over'; vk.globalAlpha = 1; // profondeur de champ : lointain flou, tours proches légèrement adoucies, serre parfaitement nette
   const bd = b.bd; if (city) bd.globalCompositeOperation = 'copy'; bd.imageSmoothingEnabled = true; bd.imageSmoothingQuality = 'medium'; if (city) bd.drawImage(b.city.canvas, 0, 0, bd.canvas.width, bd.canvas.height);
   vk.imageSmoothingEnabled = true; vk.imageSmoothingQuality = 'low';   vk.drawImage(bd.canvas, 0, 0, w, h); vk.imageSmoothingEnabled = false; vk.drawImage(b.cn.canvas, 0, 0, w, h);
+  vk.fillStyle = 'rgba(0,0,0,.28)'; vk.fillRect(0, 0, w, h); // voile sombre sur la ville seule : la serre, dessinée ensuite, s'en détache
   vk.imageSmoothingEnabled = false; vk.drawImage(oc, 0, 0, w, h);
   const fa = b.far; if (city) { fa.globalCompositeOperation = 'copy'; fa.drawImage(b.bgE.canvas, 0, 0); fa.globalCompositeOperation = 'source-over'; for (const q of [b.lb, b.nrE, b.ln]) fa.drawImage(q.canvas, 0, 0); fa.globalCompositeOperation = 'destination-out'; fa.drawImage(R.move ? oc : b.st.canvas, 0, 0); } // la ville cachée par le toit ne brille pas
-  let src = ec; for (const n of ['b1', 'b2', 'b3']) { const c = b[n]; c.globalCompositeOperation = 'copy'; c.imageSmoothingEnabled = true; c.drawImage(src, 0, 0, c.canvas.width, c.canvas.height); if (n === 'b1') { c.globalCompositeOperation = 'lighter'; c.drawImage(fa.canvas, 0, 0, c.canvas.width, c.canvas.height); } src = c.canvas; }
+  let src = ec; for (const n of ['b1', 'b2', 'b3']) { const c = b[n]; c.globalCompositeOperation = 'copy'; c.imageSmoothingEnabled = true; c.drawImage(src, 0, 0, c.canvas.width, c.canvas.height); if (n === 'b1') { c.globalCompositeOperation = 'lighter'; c.globalAlpha = .75; c.drawImage(fa.canvas, 0, 0, c.canvas.width, c.canvas.height); c.globalAlpha = 1; } src = c.canvas; }
   vk.imageSmoothingEnabled = true; vk.imageSmoothingQuality = 'low'; vk.globalCompositeOperation = 'lighter';
   for (const [n, a, d] of [['b1', .22, 2], ['b2', .42, 4], ['b3', .8, 8]]) { vk.globalAlpha = Math.min(1, a * glow); const c = b[n].canvas; vk.drawImage(c, 0, 0, c.width * d * R.q, c.height * d * R.q); }
   vk.globalAlpha = .2 * glow * ease; vk.drawImage(pl.canvas, 0, 0, pl.canvas.width * 2 * R.q, pl.canvas.height * 2 * R.q);
