@@ -586,6 +586,10 @@ function catchFly() {
 }
 function bind() {
   const v = $('view'), pos = e => { const b = v.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }, low = p => p.map(a => a * R.dpr / R.sc);
+  // Molette (PC) : vers le haut on monte, vers le bas on descend, seulement entre les étages achetés.
+  // Un geste = un étage : l'élan d'un pavé tactile ne compte pas deux fois.
+  let rolled = 0;
+  addEventListener('wheel', e => { if (e.ctrlKey || Film.on || Reveal.on || !e.target.closest('#view, #floors') || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; e.preventDefault(); const again = e.timeStamp - rolled < 200; rolled = e.timeStamp; const f = S.fl + Math.sign(e.deltaY); if (!again && !R.move && f >= 0 && f < floorCount(S)) lift(f); }, { passive: false });
   v.addEventListener('pointerdown', e => { Snd.wake(); if (fiche >= 0 && !DESK.matches) openFiche(-1); const p = pos(e), q = low(p); R.ptr = q; try { v.setPointerCapture(e.pointerId); } catch (x) { } if (R.fly && Math.hypot(q[0] - R.fly.x, q[1] - R.fly.y) < 14) return catchFly(); drag = cellAt(...p); if (!Film.on && drag >= 0 && (tool === null || typeof tool === 'number') && isOpen(S, drag) && pickable(S, drag)) { chain = [drag]; full = false; hideCombo(); drones.hold = chain; Snd.link(0); wave(drag, PLANTS[S.grid[drag].k].col); } else touch(drag, true); refresh(); });
   v.addEventListener('pointermove', e => { const p = pos(e); R.ptr = low(p); if (!e.buttons) return; const i = cellAt(...p); if (chain) { // seul le coeur de la case accroche, pour pouvoir passer en diagonale
     for (const ev of e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]) { const o = pos(ev), j = cellAt(...o); if (j < 0) continue; const [cx, cy] = cellXY(j), [lx, ly] = low(o); if (Math.abs(lx - cx) < 11 && Math.abs(ly - (cy - 7)) < 10) linkChain(j); } return; }
