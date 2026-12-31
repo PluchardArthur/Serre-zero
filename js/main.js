@@ -553,10 +553,10 @@ function combo(m, line, gain, end) {
   el.style.setProperty('--z', Math.min(1.35, .85 + m * .14)); el.className = ''; void el.offsetWidth; el.className = end ? 'end' : full ? 'full' : 'hit';
   if (end) comboT = setTimeout(hideCombo, 1500);
 }
-function hideCombo() { clearTimeout(comboT); $('combo').hidden = true; $('app').classList.remove('combo'); }
-function showChain() { if (chain.length < 2) return hideCombo(); combo(chainMult(S, chain), full ? `${chain.length} plantes, maximum` : `${chain.length} plantes`, '+' + fmt(chainValue(S, chain))); }
+function hideCombo() { clearTimeout(comboT); $('combo').hidden = true; $('app').classList.remove('combo'); markKinds(); }
+function showChain() { markKinds(); if (chain.length < 2) return hideCombo(); combo(chainMult(S, chain), full ? `${chain.length} plantes, maximum` : `${chain.length} plantes`, '+' + fmt(chainValue(S, chain))); }
 function fireChain() {
-  const c = chain.filter(i => pickable(S, i)); chain = null; full = false; drones.hold = null;
+  const c = chain.filter(i => pickable(S, i)); chain = null; full = false; drones.hold = null; markKinds();
   if (!c.length) return hideCombo();
   const cut = c.findIndex((i, n) => n && !linkable(S, c[n - 1], i)), list = cut > 0 ? c.slice(0, cut) : c, who = S.cli?.who, q = harvestChain(S, list);
   if (!q.client && S.fl === 2 && S.cli && list.length > 1) { const have = new Set(q.res.map(x => x.r && list.includes(x.i) ? S.grid[x.i]?.k : -1)), miss = S.cli.k.filter(k => !have.has(k)); if (miss.length && miss.length < S.cli.k.length) setTimeout(() => tell(`Guirlande incomplète : il manquait ${miss.map(k => PLANTS[k].name).join(' et ')} dans ce circuit`, 'warn', 3500), 80); }
@@ -616,8 +616,11 @@ function chooseTalent() {
 function drawKinds(kinds) {
   const el = $('tK'), key = kinds ? kinds.join() : ''; el.hidden = !kinds; $('tT').hidden = !!kinds; if (el.dataset.k === key) return; el.dataset.k = key; el.textContent = '';
   if (!kinds) return; el.setAttribute('aria-label', `Guirlande demandée : ${bouquet(S.cli)}`);
-  kinds.forEach(k => { const q = mk(30, 33); q.getContext('2d').drawImage(SPR[k][STAGES - 1][2].A, 0, -7); el.append(q); });
+  kinds.forEach(k => { const q = mk(30, 33); q.dataset.k = k; q.getContext('2d').drawImage(SPR[k][STAGES - 1][2].A, 0, -7); el.append(q); });
+  markKinds();
 }
+// Une plante demandée grossit dès que le circuit passe par elle.
+function markKinds() { const on = new Set((chain || []).map(i => String(S.grid[i]?.k))); for (const q of $('tK').children) q.classList.toggle('pris', on.has(q.dataset.k)); }
 let wxFly = 0;
 function weather(dt) {
   const e = stepWeather(S, dt); if (S.wx && S.wx.k === 'essaim' && !R.fly && (wxFly -= dt) < 0) { wxFly = 1.2; flyIn = 0; }
