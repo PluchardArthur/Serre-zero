@@ -187,9 +187,12 @@ function build() {
   document.querySelectorAll('.menu').forEach(b => b.insertAdjacentHTML('afterbegin', icon({ atelier: 'main', herbier: 'livre', chimie: 'fiole' }[b.dataset.tab]))); $('lIc').innerHTML = icon('ampoule');
   $('lum').onclick = () => { const L = lit(S), to = Film.where(S.district + 1); tell(L < 1 ? `Ville rallumée à ${Math.floor(L * 100)} %. Chaque récolte rallume des immeubles. À 100 %, le train part pour ${to}` : `La ville brille à 100 % : prends le train pour ${to} dans l’Atelier`, 'goal', 6000); };
   document.querySelectorAll('.menu').forEach(b => b.onclick = () => openPanel(panel === b.dataset.tab ? null : b.dataset.tab));
+  // Téléphone debout : un seul bouton. Il ouvre l'onglet qui a du nouveau, sinon le dernier vu.
+  $('bMenu').insertAdjacentHTML('afterbegin', icon('livre'));
+  $('bMenu').onclick = () => { const vu = k => { const b = document.querySelector(`nav [data-tab=${k}]`); return b && !b.hidden; }, neuf = [...document.querySelectorAll('.menu')].find(b => !b.hidden && !b.querySelector('.dot').hidden); openPanel(neuf ? neuf.dataset.tab : vu(dernier) ? dernier : 'atelier'); };
   document.querySelectorAll('nav [data-tab]').forEach(b => b.onclick = () => openPanel(panel === b.dataset.tab ? null : b.dataset.tab));
   // toucher à côté du panneau le referme ; sur la serre, ce premier appui ne fait que ça
-  document.addEventListener('pointerdown', e => { if (!panel || e.target.closest('#panel, .menu, #pol, #lum, #now, #floors, dialog, #born, #film')) return; if (e.target.id === 'view') { e.stopPropagation(); e.preventDefault(); } openPanel(null); }, true);
+  document.addEventListener('pointerdown', e => { if (!panel || e.target.closest('#panel, .menu, #bMenu, #pol, #lum, #now, #floors, dialog, #born, #film')) return; if (e.target.id === 'view') { e.stopPropagation(); e.preventDefault(); } openPanel(null); }, true);
   $('sea').onclick = () => sky();
   $('client').onclick = () => S.cli && tell(`Guirlande demandée : ${bouquet(S.cli)}, dans un même circuit, dans l’ordre que tu veux`, 'goal', 5000);
   $('tOk').onclick = () => { if (nowG && nowG.f) nowG.f(); goals(); }; $('tStop').onclick = unfollow; $('tX').onclick = () => { more = !more; Snd.tick(); goals(); fitCard(); };
@@ -221,9 +224,12 @@ function drawFiche() {
   $('fX').onclick = () => { openFiche(-1); Snd.tick(); };
   el.querySelectorAll('.use.r0').forEach(b => b.onclick = () => { const h = +b.dataset.h; if (S.aim === h) return unfollow(), openFiche(h); S.aim = h; Snd.tick(); save(); if (S.aim === h) openFiche(-1); goals(); refresh(true); });
 }
+let dernier = 'atelier';
+// Un bouton rangé dans « Menu » est désigné par ce dernier.
+const visible = q => { const e = document.querySelector(q); return e && e.matches('.menu') && !e.offsetParent ? $('bMenu') : e; };
 function openPanel(k) {
   if (k === 'carnet') tuto('carnet');
-  panel = k; $('panel').hidden = !k; Snd.tick();
+  panel = k; if (k) dernier = k; $('panel').hidden = !k; Snd.tick();
   document.querySelectorAll('.menu').forEach(b => b.setAttribute('aria-expanded', b.dataset.tab === k));
   if (k) document.querySelectorAll('nav [data-tab]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.tab === k); $(b.dataset.tab).hidden = b.dataset.tab !== k; });
   refresh(); if (k === 'chimie') Labo.open(); if (k === 'herbier') Herb.enter();
@@ -275,6 +281,7 @@ function refresh() {
   });
   const crea = S.found.length + LABP.filter(k => unlocked(S, k)).length; if (!crea) seedTab = 0; $('swap').hidden = !crea; const sk0 = seedTab + '|' + crea; if ($('swap').dataset.k !== sk0) { $('swap').dataset.k = sk0; $('swap').innerHTML = `<b class="${seedTab ? '' : 'on'}">Graines</b><b class="${seedTab ? 'on' : ''}">Créées</b>`; $('swap').setAttribute('aria-label', seedTab ? 'Montrer les graines' : 'Montrer les espèces créées'); }
   document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', tool === b.dataset.tool));
+  { const l = [...document.querySelectorAll('.menu')].filter(b => !b.hidden); $('menus').classList.toggle('groupe', l.length > 1); $('bMenu').querySelector('.dot').hidden = !l.some(b => !b.querySelector('.dot').hidden); }
   { const b = $('bTools'), t = TOOLS[tool] ? tool : droneCount(S) && S.pause ? 'pause' : '', any = [...$('tpop').children].some(e => !e.hidden); b.hidden = !any; if (b.dataset.k !== t) { b.dataset.k = t; b.innerHTML = icon(t || 'bobine') + `<span>${TOOLS[t] ? TOOLS[t][0] : t ? 'En pause' : 'Outils'}</span>`; } b.setAttribute('aria-pressed', !!t); }
   if (ui.seen !== undefined && S.seen > ui.seen) { seedTab = 0; const b = ui.seeds[BASE[S.seen - 1]]; b.hidden = false; $('strip').scrollTo({ left: b.offsetLeft - $('strip').clientWidth + b.offsetWidth + 8, top: b.offsetTop - $('strip').clientHeight + b.offsetHeight + 8, behavior: calm ? 'auto' : 'smooth' }); b.classList.add('neuf'); setTimeout(() => b.classList.remove('neuf'), 4000); const Q = PLANTS[BASE[S.seen - 1]]; seedFound(BASE[S.seen - 1], Q); } ui.seen = S.seen;
   let any = false, anyL = false;
@@ -448,7 +455,7 @@ let hintAt = 0;
 function hints() {
   if (S.tutOff || tutQuiet || document.hidden || panel || Film.on || Reveal.on || $('dlg').open || warn && performance.now() < warn.t) return;
   const T = performance.now(), h = hintStep(S, T < hintAt); if (!h) return; hintAt = T + 45e3; tell(`${h.t}. ${h.d}`, 'goal', 9000); save();
-  const el = h.el && document.querySelector(h.el); if (el) { el.classList.add('vu'); setTimeout(() => el.classList.remove('vu'), 6000); }
+  const el = h.el && visible(h.el); if (el) { el.classList.add('vu'); setTimeout(() => el.classList.remove('vu'), 6000); }
 }
 // Condensateur et avantages de ville : ce qu'on voit quand ils agissent
 function zapAll() {
@@ -463,7 +470,7 @@ function goals() {
   const key = g.id + S.tutOff + S.tut.length; if (key !== tutKey) { tutKey = key; if (!calm) { el.classList.remove('neuve'); void el.offsetWidth; el.classList.add('neuve'); } }
   set($('tN'), g.lab); set($('tT'), g.t); set($('tD'), g.d); set($('tOk'), g.b || ''); $('tOk').hidden = !g.b; el.querySelector('i').hidden = g.p === undefined; $('tP').style.width = (g.p || 0) * 100 + '%';
   drawSteps(g); $('more').hidden = !more; if (more || R.card) fitCard(); $('tX').setAttribute('aria-expanded', more);
-  const t = g.el ? document.querySelector(g.el) : null; for (const q of document.querySelectorAll('.look')) if (q !== t) q.classList.remove('look'); if (t) t.classList.add('look');
+  const t = g.el ? visible(g.el) : null; for (const q of document.querySelectorAll('.look')) if (q !== t) q.classList.remove('look'); if (t) t.classList.add('look');
 }
 
 /* ---------- Surcharge ---------- */

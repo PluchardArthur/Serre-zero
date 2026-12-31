@@ -392,3 +392,7 @@ header{position:absolute;top:var(--t);left:var(--l)}#now{position:absolute;left:
 #view{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 @media(orientation:portrait){#bTools{display:flex!important}#bTools[hidden]{display:none!important}#bTools,#tpop button{position:relative;background:#15303fd9;color:var(--ink);font-size:12.5px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}#bTools svg{width:20px;height:20px;color:var(--cy)}#bTools[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--cy)}
 #tpop{display:none;position:absolute;right:4px;bottom:calc(100% + 6px);gap:5px;padding:6px;background:#071724f2;box-shadow:0 0 0 1px var(--line);z-index:5}#tools.ouvert #tpop{display:flex}#tpop button{width:76px;min-height:66px;flex:none}#tpop [hidden]{display:none}}
+
+/* Téléphone debout : Atelier, Herbier et Labo derrière un seul bouton « Menu ». */
+#bMenu{display:none}
+@media(orientation:portrait){#menus.groupe .menu{display:none}#menus.groupe #bMenu{display:flex;position:relative;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--ink);line-height:1;background:var(--pan2)}#bMenu svg{width:20px;height:20px;color:var(--ye)}#bMenu .dot{position:absolute;margin:0;top:5px;right:5px}}
