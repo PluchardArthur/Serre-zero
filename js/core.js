@@ -122,21 +122,24 @@ function stepClient(s, dt, rnd = Math.random) {
   if (floorCount(s) < 3 || !has(s, 'client')) return null;
   if (s.cli) { if ((s.cli.t -= dt) > 0) return null; s.cli = null; s.cliIn = 30 + rnd() * 30; return 'parti'; }
   if ((s.cliIn -= dt) > 0) return null;
-  const g = s.floors[2], path = clientPath(s, g, rnd() < .5 ? 2 : 3, rnd); if (!path) { s.cliIn = 10; return null; }
-  const k = [...new Set(path.map(i => g[i].k))], slow = Math.max(...k.map(q => PLANTS[q].time)); s.cli = { k, c: path, t: 100 + slow, max: 100 + slow, who: rnd() * 5 | 0 }; return 'arrive';
+  const path = clientPath(s, s.floors[2], rnd); if (!path) { s.cliIn = 10; return null; }
+  const k = path.map(i => s.floors[2][i].k), slow = Math.max(...k.map(q => PLANTS[q].time)); s.cli = { k, c: path, t: 150 + slow, max: 150 + slow, who: rnd() * 5 | 0 }; return 'arrive';
 }
 // Le client ne demande que ce qui peut être relié : un chemin de plantes voisines, tenu à l'écart des drones.
-function clientPath(s, g, want, rnd) {
-  const cells = g.map((p, i) => p ? i : -1).filter(i => i >= 0);
-  for (let n = want; n >= 2; n--) for (let t = 0; t < 40 && cells.length; t++) {
+// Les espèces différentes sont préférées.
+function clientPath(s, g, rnd) {
+  const cells = g.map((p, i) => p ? i : -1).filter(i => i >= 0), n = BAL.cliLen;
+  for (let t = 0; t < 200 && cells.length >= n; t++) {
     const path = [cells[rnd() * cells.length | 0]], kinds = new Set([g[path[0]].k]);
-    while (path.length < chainMax(s) && kinds.size < n) { const at = path[path.length - 1], next = cells.filter(j => !path.includes(j) && linkable(s, at, j)); if (!next.length) break; const fresh = next.filter(j => !kinds.has(g[j].k)), l = fresh.length ? fresh : next, j = l[rnd() * l.length | 0]; path.push(j); kinds.add(g[j].k); }
-    if (kinds.size === n) return path;
+    while (path.length < n) { const at = path[path.length - 1], next = cells.filter(j => !path.includes(j) && linkable(s, at, j)); if (!next.length) break; const fresh = next.filter(j => !kinds.has(g[j].k)), l = fresh.length && rnd() < .8 ? fresh : next, j = l[rnd() * l.length | 0]; path.push(j); kinds.add(g[j].k); }
+    if (path.length === n) return path;
   }
   return null;
 }
+// Ce qu'il manque au circuit (liste d'espèces) pour faire la guirlande demandée : chaque plante compte une fois.
+function cliMiss(s, kinds) { const have = [...kinds]; return s.cli.k.filter(k => { const n = have.indexOf(k); if (n < 0) return true; have.splice(n, 1); return false; }); }
 function serve(s, kinds, total) { // total : ce que le circuit vient de rapporter
-  if (s.fl !== 2 || !s.cli || !s.cli.k.every(k => kinds.has(k))) return null;
+  if (s.fl !== 2 || !s.cli || cliMiss(s, kinds).length) return null;
   const lm = total * (BAL.client - 1) * (tal(s, 2) ? 2 : 1); earn(s, lm); const pol = giveEl(s, 2); s.served++; const caps = s.served % 5 === 0 ? 1 : 0; s.caps += caps; s.cli = null; s.cliIn = 40 + Math.random() * 45; return { lm, pol, caps };
 }
 
@@ -347,7 +350,8 @@ function replant(s, tool, skip) {
 }
 
 /* ---------- Circuits : récolter d'un geste une chaîne de plantes mûres voisines ---------- */
-const chainMax = s => 4 + lvl(s, 'bobine') + (tal(s, 1) ? 2 : 0);
+// Tant qu'un client attend au rez-de-chaussée, le circuit peut toujours être assez long pour sa guirlande.
+const chainMax = s => Math.max(s.fl === 2 && s.cli ? s.cli.k.length : 0, 4 + lvl(s, 'bobine') + (tal(s, 1) ? 2 : 0));
 const pickable = (s, i) => { const p = s.grid[i]; return !!p && p.g >= 1 && !p.v; };
 const touching = (i, j, far = 1) => NEAR[i].some(([a, d]) => a === j && d <= far);
 const linkable = (s, i, j) => touching(i, j, tech(s, 'bobine') ? 2 : 1);
@@ -368,12 +372,12 @@ function chainList(s, chain) {
 }
 const chainValue = (s, chain) => chainList(s, chain).reduce((a, i) => a + valueAt(s, i), 0) * chainMult(s, chain); // gain annoncé, hors mutations
 function harvestChain(s, chain, rnd = Math.random) {
-  const m = chainMult(s, chain), kinds = new Set(chain.map(i => s.grid[i].k)), list = chainList(s, chain);
+  const m = chainMult(s, chain), sp = chain.map(i => s.grid[i].k), kinds = new Set(sp), list = chainList(s, chain);
   let pol = 0; const got = list.map(i => ({ i, k: s.grid[i].k }));
   const res = list.map(i => { const k = s.grid[i].k; if (k === 12 || (k === 18 && list.length > 1)) pol++; const r = harvest(s, i, rnd, m, chain.length); return r && { i, r }; }).filter(Boolean);
   if (pol) giveEl(s, pol); const drops = dropChain(s, got, rnd); pol += drops.length; if (s.day && chain.length >= s.day.len) dayHit(s, 'circuit', 1); s.best = Math.max(s.best, chain.length);
   if (s.ord && s.ord.type === 'circuit') { const q = s.ord.need[0]; if (chain.length >= q.len && kinds.size >= q.kinds && q.d < q.n) q.d++; }
-  charge(s, chain.length); const total = res.reduce((a, q) => a + q.r.v, 0), fever = chain.length > 2 && heat(s, (chain.length - 2) * BAL.fever * (tal(s, 10) ? 2 : 1)); return { m, pol, drops, res, total, fever, client: chain.length > 1 ? serve(s, kinds, total) : null };
+  charge(s, chain.length); const total = res.reduce((a, q) => a + q.r.v, 0), fever = chain.length > 2 && heat(s, (chain.length - 2) * BAL.fever * (tal(s, 10) ? 2 : 1)); return { m, pol, drops, res, total, fever, client: chain.length > 1 ? serve(s, sp, total) : null };
 }
 
 /* ---------- Naissances : deux espèces voisines dont les conditions sont réunies ---------- */

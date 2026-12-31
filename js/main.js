@@ -84,7 +84,7 @@ function shop() {
   if (S.tut.includes('rdc') || floorCount(S) < 3 || Film.on || Reveal.on || panel || $('dlg').open) return;
   S.tut.push('rdc'); save();
   dialog('La boutique de lumière', `<p>Le rez-de-chaussée est ouvert sur la rue. Tes récoltes y valent <b>20 % de plus</b>.</p>
-    <p>${has(S, 'client') ? 'Des habitants privés de courant' : 'À partir de la troisième ville, des habitants privés de courant'} viennent te demander une <b>guirlande</b> : deux ou trois plantes précises.</p>
+    <p>${has(S, 'client') ? 'Des habitants privés de courant' : 'À partir de la troisième ville, des habitants privés de courant'} viennent te demander une <b>guirlande</b> : ${BAL.cliLen} plantes précises.</p>
     <p>Relie-les d’un seul geste, dans l’ordre que tu veux. D’autres plantes peuvent être au milieu. Le circuit est alors payé <b>${BAL.client} fois</b> sa valeur, avec des éléments en plus.</p><div class="row"><button class="go" data-close>Compris</button></div>`);
 }
 function dialog(title, html) { const d = $('dlg'); d.className = ''; d.innerHTML = `<h2>${title}</h2>${html}`; d.querySelectorAll('[data-close]').forEach(b => b.onclick = () => d.close()); if (!d.open) d.showModal(); return d; }
@@ -562,8 +562,8 @@ function showChain() { markKinds(); if (chain.length < 2) return hideCombo(); co
 function fireChain() {
   const c = chain.filter(i => pickable(S, i)); chain = null; full = false; drones.hold = null; markKinds();
   if (!c.length) return hideCombo();
-  const cut = c.findIndex((i, n) => n && !linkable(S, c[n - 1], i)), list = cut > 0 ? c.slice(0, cut) : c, who = S.cli?.who, q = harvestChain(S, list);
-  if (!q.client && S.fl === 2 && S.cli && list.length > 1) { const have = new Set(q.res.map(x => x.r && list.includes(x.i) ? S.grid[x.i]?.k : -1)), miss = S.cli.k.filter(k => !have.has(k)); if (miss.length && miss.length < S.cli.k.length) setTimeout(() => tell(`Guirlande incomplète : il manquait ${miss.map(k => PLANTS[k].name).join(' et ')} dans ce circuit`, 'warn', 3500), 80); }
+  const cut = c.findIndex((i, n) => n && !linkable(S, c[n - 1], i)), list = cut > 0 ? c.slice(0, cut) : c, who = S.cli?.who, asked = list.map(i => S.grid[i].k), q = harvestChain(S, list);
+  if (!q.client && S.fl === 2 && S.cli && list.length > 1) { const miss = cliMiss(S, asked); if (miss.length && miss.length < S.cli.k.length) setTimeout(() => tell(`Guirlande incomplète : il manquait ${names(miss.map(k => ({ k })))} dans ce circuit`, 'warn', 3500), 80); }
   q.res.forEach(({ i, r }, n) => { const p = S.grid[i], k = p.k; if (n >= list.length) arc(list[list.length - 1], i); setTimeout(() => { if (S.grid[i] === p) { popHarvest(i, k, r, false); Snd.link(n); } }, n * 55); });
   if (q.client) { garland(list, who); Snd.garland(); buzz([15, 60, 15]); setTimeout(() => buzz([30, 40, 60]), 2150); setTimeout(() => tell(`Guirlande livrée : +${fmt(q.client.lm)} lumens et ${plur(q.client.pol, 'élément')}${q.client.caps ? ', et une capsule du cinquième client' : ''}`, 'goal', 4500), calm ? 60 : 2200); }
   if (list.length > 4) { cityZap(list[list.length - 1], list.length); Snd.strike(list.length); buzz([18, 30, 18 + list.length * 5]); }
@@ -598,7 +598,7 @@ function life(dt) { // saisons et clients
   if (stepSeason(S, dt)) { const [n, , ic] = SEASONS[S.sea.i]; R.key = ''; tell(`${n} : ${BASE.filter(k => unlocked(S, k) && seasonOf(k) === S.sea.i).map(k => PLANTS[k].name).slice(-4).join(', ') || 'aucune de tes graines n’est'}${BASE.some(k => unlocked(S, k) && seasonOf(k) === S.sea.i) ? ' : c’est leur saison' : ' de saison'}`, 'goal', 5000); Snd.link(2); }
   const c = stepClient(S, dt); if (c === 'arrive') { Snd.buy(); tell('Un client vient chercher de la lumière', 'goal', 3000); } else if (c === 'parti' && S.fl === 2) tell('Le client est reparti sans sa guirlande', 'warn', 2500);
 }
-const bouquet = c => c.k.map(k => PLANTS[k].name).join(' + ');
+const bouquet = c => names(c.k.map(k => ({ k })));
 function forms() { // combinaisons formées pour la première fois
   const l = newPatterns(S); if (!l.length) return; save(); l.forEach((m, n) => { const P = PATTERNS[m.id], k = S.floors[m.f][m.gain[0]].k; if (m.f === S.fl) m.cells.forEach(i => { wave(i, P.col); burst(i, P.col, 10); });
   Reveal.show(k, { kind: 'motif', col: P.col, top: 'Combinaison découverte', name: P.name, info: P.info, count: `${S.pats.length - l.length + n + 1} sur ${PATTERNS.length} dans ton Carnet. Des éléments et une capsule` }); });
@@ -618,13 +618,13 @@ function chooseTalent() {
 }
 // Les plantes demandées par le client : montrées en images dans sa carte, leurs noms au toucher.
 function drawKinds(kinds) {
-  const el = $('tK'), key = kinds ? kinds.join() : ''; el.hidden = !kinds; $('tT').hidden = !!kinds; if (el.dataset.k === key) return; el.dataset.k = key; el.textContent = '';
+  const el = $('tK'), key = kinds ? kinds.join() : ''; el.hidden = !kinds; $('tT').hidden = !!kinds; $('app').classList.toggle('cli', !!kinds); if (el.dataset.k === key) return; el.dataset.k = key; el.textContent = '';
   if (!kinds) return; el.setAttribute('aria-label', `Guirlande demandée : ${bouquet(S.cli)}`);
   kinds.forEach(k => { const q = mk(30, 33); q.dataset.k = k; q.getContext('2d').drawImage(SPR[k][STAGES - 1][2].A, 0, -7); el.append(q); });
   markKinds();
 }
 // Une plante demandée grossit dès que le circuit passe par elle.
-function markKinds() { const on = new Set((chain || []).map(i => String(S.grid[i]?.k))); for (const q of $('tK').children) q.classList.toggle('pris', on.has(q.dataset.k)); }
+function markKinds() { const on = (chain || []).map(i => String(S.grid[i]?.k)); for (const q of $('tK').children) { const n = on.indexOf(q.dataset.k); q.classList.toggle('pris', n >= 0); if (n >= 0) on.splice(n, 1); } }
 let wxFly = 0;
 function weather(dt) {
   const e = stepWeather(S, dt); if (S.wx && S.wx.k === 'essaim' && !R.fly && (wxFly -= dt) < 0) { wxFly = 1.2; flyIn = 0; }

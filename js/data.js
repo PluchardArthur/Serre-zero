@@ -15,6 +15,7 @@ const BAL = {
   same: .03, diff: .12, prisme: .25, // maillons d'un circuit, bonus du prisme muté
   inS: 1.35, inV: 1.15, offS: .8, // de saison : vitesse et valeur ; à contre-saison : vitesse
   client: 10,                  // une guirlande vaut tant de fois ses plantes
+  cliLen: 5,                   // nombre de plantes d’une guirlande
   seed: 1.26,                   // une même graine coûte 26 % de plus à chaque exemplaire
   coll: .008, secret: .6, vari: .005,        // par espèce créée, valeur des plantes de ville et des naissances secrètes, par variante trouvée
   seve: 1.35, racine: .15, halo: .12, eclair: 5, // Labo
