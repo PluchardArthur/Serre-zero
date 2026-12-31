@@ -133,7 +133,6 @@ dialog ul{margin:0;padding-left:18px;font-size:14px;color:#d5e8eb}dialog .large 
 /* saison, clients, carnet, talents */
 #sea{pointer-events:auto;width:26px;height:22px;display:grid;place-items:center;margin:-4px 0}#sea svg{width:15px;height:15px}
 .seed.sais::after{content:'';position:absolute;right:5px;top:6px;width:7px;height:7px;background:var(--s);box-shadow:0 0 6px var(--s)}
-#client{position:absolute;z-index:1;display:grid;justify-items:center;gap:2px;width:52px;padding:4px 3px 5px;background:#3a1a30ee;border:2px solid #ff8fd0;cursor:pointer}#client canvas{width:34px;height:37px;image-rendering:pixelated}#client i{width:100%;height:5px;background:#ffffff2e}#client i b{display:block;height:100%;background:#ff8fd0}
 #floors .client{color:#fff;border-color:#ff8fd0}#floors .client i{background:#ff8fd0;box-shadow:0 0 8px #ff8fd0}
 #carnet h4{margin:8px 0 0;font:400 21px/1 var(--px);color:#d5e8eb;border-bottom:2px solid var(--line);padding-bottom:5px;display:flex;justify-content:space-between}#carnet h4:first-child{margin-top:2px;justify-content:flex-start;gap:6px}#carnet h4 b{font-weight:400;color:var(--ye)}#carnet p{margin:0;font-size:14px;color:#c4d8dc}
 .pat{display:grid;grid-template-columns:52px 1fr;gap:1px 12px;align-items:center;background:var(--pan2);padding:8px}.pat canvas{grid-row:1/4;width:52px;height:52px;image-rendering:pixelated}.pat strong{font:400 21px/1 var(--px);color:#8fb0b8}.pat small{font-size:13px;line-height:1.25;color:#93b5bd}.pat.got strong{color:var(--c)}.pat.got small{color:#d5e8eb}.pat em{font-style:normal;font-size:13px;color:#9dffb0}
@@ -190,7 +189,7 @@ dialog ul{margin:0;padding-left:18px;font-size:14px;color:#d5e8eb}dialog .large 
 #sys{left:var(--l);top:var(--t)}
 #left{position:absolute;top:var(--t);left:calc(var(--l) + 42px);width:204px;display:flex;flex-direction:column;gap:6px;align-items:stretch;max-height:calc(100% - var(--t) - var(--b))}.combo #now{visibility:hidden}
 #combo{left:calc(var(--l) + 6px);top:38%}
-#msg{top:var(--t);left:calc(var(--l) + 254px);right:calc(var(--r) + 148px)}#client{right:calc(var(--r) + 144px);top:calc(var(--t) + 74px)}
+#msg{top:var(--t);left:calc(var(--l) + 254px);right:calc(var(--r) + 148px)}
 #floors{right:calc(var(--r) + 144px);bottom:var(--b)}
 #panel{top:0;right:0;bottom:0;width:min(350px,50vw);padding-right:env(safe-area-inset-right,0px)}
 }
@@ -213,7 +212,7 @@ dialog ul{margin:0;padding-left:18px;font-size:14px;color:#d5e8eb}dialog .large 
 #sys{top:var(--t);right:var(--r)}#floors{top:var(--t);right:calc(var(--r) + 42px)}#floors button{min-width:40px;height:38px;font-size:18px}.money span{display:none}.money strong{font-size:30px}.money em{font-size:17px}
 header{position:absolute;top:var(--t);left:var(--l)}#now{position:absolute;left:var(--l);right:var(--r);bottom:calc(107px + var(--sab))}#aCv{width:38px;height:35px}.ah{grid-template-columns:38px 1fr auto}
 #combo{left:0;right:0;top:calc(var(--t) + 82px);justify-items:center}.combo #msg{visibility:hidden}
-#msg{top:calc(var(--t) + 84px);left:12px;right:12px}#msg{margin-left:0;text-align:left}#client{right:var(--r);top:calc(var(--t) + 134px);z-index:2}
+#msg{top:calc(var(--t) + 84px);left:12px;right:12px}#msg{margin-left:0;text-align:left}
 #panel{left:0;right:0;bottom:0;height:min(58%,460px)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -241,7 +240,7 @@ header{position:absolute;top:var(--t);left:var(--l)}#now{position:absolute;left:
 #strip .seed{flex:0 0 92px;height:auto}#strip #swap{flex:0 0 78px;height:auto;position:sticky;left:0;z-index:2}.seed span{font-size:11.5px}.seed canvas{height:calc(100% - 27px)}
 .seed em{display:block;position:absolute;left:4px;top:4px;min-width:19px;padding:2px 4px;background:#3a2c08;color:var(--ye);font:400 15px/1 var(--px);text-align:center}.seed em:empty{display:none}
 #rail{position:absolute;right:var(--r);top:var(--t);bottom:calc(var(--b) + 100px);width:74px;padding:5px;background:#050e1899;height:max-content;max-height:calc(100% - var(--t) - var(--b) - 100px)}
-#floors{right:calc(var(--r) + 84px);bottom:calc(var(--b) + 100px)}#msg{right:calc(var(--r) + 92px)}#client{right:calc(var(--r) + 88px)}
+#floors{right:calc(var(--r) + 84px);bottom:calc(var(--b) + 100px)}#msg{right:calc(var(--r) + 92px)}
 #left{max-height:calc(100% - var(--t) - var(--b) - 100px)}
 #fiche{left:var(--l);top:auto;bottom:calc(var(--b) + 100px);width:320px;max-height:max(250px,min(460px,calc(100% - var(--t) - var(--b) - 336px)))}
 }
@@ -346,7 +345,7 @@ header{position:absolute;top:var(--t);left:var(--l)}#now{position:absolute;left:
 #floors{zoom:1.5;right:calc(var(--r) / 1.5);bottom:calc((var(--b) + 150px) / 1.5)}#floors button{min-width:74px}
 #sys{zoom:1.5;left:calc(var(--l) / 1.5);top:calc(var(--t) / 1.5)}
 #left{left:calc(var(--l) + 72px);max-height:calc(100% - var(--t) - var(--b) - 150px)}
-#msg{left:calc(var(--l) + 344px);right:calc(var(--r) + 129px)}#client{right:calc(var(--r) + 125px)}
+#msg{left:calc(var(--l) + 344px);right:calc(var(--r) + 129px)}
 #fiche{bottom:calc(var(--b) + 150px);max-height:max(250px,min(460px,calc(100% - var(--t) - var(--b) - 386px)))}
 }
 /* fenêtre peu haute : les étages en ligne, pour laisser la colonne aux menus */
@@ -396,3 +395,7 @@ header{position:absolute;top:var(--t);left:var(--l)}#now{position:absolute;left:
 /* Téléphone debout : Atelier, Herbier et Labo derrière un seul bouton « Menu ». */
 #bMenu{display:none}
 @media(orientation:portrait){#menus.groupe .menu{display:none}#menus.groupe #bMenu{display:flex;position:relative;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--ink);line-height:1;background:var(--pan2)}#bMenu svg{width:20px;height:20px;color:var(--ye)}#bMenu .dot{position:absolute;margin:0;top:5px;right:5px}}
+
+/* La guirlande demandée, en images, dans la carte du client. */
+#tK{grid-column:1/-1;display:flex;gap:6px;margin-top:3px;cursor:pointer}#tK[hidden],#tT[hidden]{display:none}#tK canvas{width:40px;height:44px;image-rendering:pixelated;background:#3a1a30;box-shadow:inset 0 0 0 2px #ff8fd0}
+@media(orientation:landscape) and (max-height:430px){#tK canvas{width:30px;height:33px}}

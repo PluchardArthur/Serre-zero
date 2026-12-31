@@ -194,7 +194,7 @@ function build() {
   // toucher à côté du panneau le referme ; sur la serre, ce premier appui ne fait que ça
   document.addEventListener('pointerdown', e => { if (!panel || e.target.closest('#panel, .menu, #bMenu, #pol, #lum, #now, #floors, dialog, #born, #film')) return; if (e.target.id === 'view') { e.stopPropagation(); e.preventDefault(); } openPanel(null); }, true);
   $('sea').onclick = () => sky();
-  $('client').onclick = () => S.cli && tell(`Guirlande demandée : ${bouquet(S.cli)}, dans un même circuit, dans l’ordre que tu veux`, 'goal', 5000);
+  $('tK').onclick = () => S.cli && tell(`Guirlande demandée : ${bouquet(S.cli)}`, 'goal', 4000);
   $('tOk').onclick = () => { if (nowG && nowG.f) nowG.f(); goals(); }; $('tStop').onclick = unfollow; $('tX').onclick = () => { more = !more; Snd.tick(); goals(); fitCard(); };
   $('bClose').innerHTML = icon('arrache'); $('bClose').onclick = () => openPanel(null);
   if (document.fullscreenEnabled) { const f = $('bFull'); f.hidden = false; f.innerHTML = icon('plein'); f.onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (matchMedia('(pointer:coarse)').matches && screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } } catch (e) { } }; }
@@ -294,7 +294,7 @@ function refresh() {
   set($('mTxt'), `Tu as ${S.mut} graine${S.mut > 1 ? 's' : ''} mutante${S.mut > 1 ? 's' : ''}. Ces bonus te suivent de ville en ville.`);
   { const n = elSum(S), top = S.el.map((c, e) => [c, e]).filter(q => q[0]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(q => q[1]).sort((a, b) => a - b), key = n + '|' + top; $('pol').hidden = !S.elS; if ($('pol').dataset.n !== key) { $('pol').dataset.n = key; $('pol').innerHTML = (top.length ? top : [0]).map(e => elIcon(e)).join('') + `<b>${fmt(n)}</b>`; } }
   { const on = labOpen(S); document.querySelectorAll('[data-tab=chimie]').forEach(b => { b.hidden = !on; }); $('panel').classList.toggle('avecLabo', on); if (panel === 'chimie') Labo.draw(); dots('chimie', on && RECIPES.some(q => !made(S, q.id) && (S.near[q.id] || {}).n === 2) && panel !== 'chimie' && elSum(S) > 60); ui.pots.forEach((b, n) => { b.hidden = !S.pot[n]; set(b.lastChild, 'x' + S.pot[n]); }); if (typeof tool === 'string' && tool.startsWith('pot') && !S.pot[+tool[3]]) { tool = null; document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', false)); } }
-  drawFloors(); drawClient(); drawAim(); if (panel === 'carnet') drawCarnet();
+  drawFloors(); drawAim(); if (panel === 'carnet') drawCarnet();
   { const q = SEASONS[S.sea.i]; if ($('sea').dataset.k !== q[2]) { $('sea').dataset.k = q[2]; $('sea').innerHTML = icon(q[2]); $('sea').style.color = q[1]; $('sea').setAttribute('aria-label', 'Saison : ' + q[0]); } }
   { const b = $('bPause'), k = droneCount(S) ? S.pause ? 'pause' : 'drone' : ''; if (b.dataset.k !== k) { b.dataset.k = k; b.hidden = !k; if (k) { b.innerHTML = icon(k) + `<span>${S.pause ? 'En pause' : 'Drones'}</span>`; b.setAttribute('aria-pressed', S.pause); } } }
   drawOrder();
@@ -434,7 +434,7 @@ function nowGoal(now) {
   if (T && T.vite && !stepOld[T.id]) return step(T);
   const n = mutGain(S); if (n && S.film === S.district) return { id: 'train', lab: 'Ville rallumée', t: 'Prends le train', d: `Pars pour ${Film.where(S.district + 1)} : +${plur(n, 'graine')} mutante${n > 1 ? 's' : ''}`, b: 'Partir', f: askSurge, p: 1 };
   if (S.aim >= 0 && !S.found.includes(S.aim)) return follow(S.aim);
-  if (S.cli) return { id: 'client', lab: 'Client', t: bouquet(S.cli), d: S.fl === 2 ? 'Relie-les d’un seul geste, dans l’ordre que tu veux. Les points roses montrent un chemin' : 'Il attend au rez-de-chaussée', b: S.fl === 2 ? '' : 'Descendre', f: () => lift(2), p: S.cli.t / S.cli.max };
+  if (S.cli) return { id: 'client', lab: 'Client', t: '', kinds: S.cli.k, d: S.fl === 2 ? 'Relie-les d’un seul geste, dans l’ordre que tu veux. Les points roses montrent un chemin' : 'Il attend au rez-de-chaussée', b: S.fl === 2 ? '' : 'Descendre', f: () => lift(2), p: S.cli.t / S.cli.max };
   if (T && !T.long && !stepOld[T.id]) return step(T);
   let live = null; for (const q in BR) if (!live || BR[q] > live[1]) live = [q, BR[q]];
   if (live) { const [i, j] = live[0].split('-').map(Number), k = S.grid[i] && S.grid[j] ? pairKind(S, i, j) : -1; return { id: 'nait', lab: 'Naissance', t: k >= 0 && S.found.includes(k) ? PLANTS[k].name : 'Espèce inconnue', d: 'Elle arrive : ne récolte pas ses parents', p: live[1] / BREED }; }
@@ -468,7 +468,7 @@ function goals() {
   const { now, won } = tutoStep(S, stepOld); if (now && nowG && nowG.id === 't-' + now.id && !document.hidden && (stepAge[now.id] = (stepAge[now.id] || 0) + 1) > 300) stepOld[now.id] = 1; if (won.length) { if (tutQuiet) save(); else won.forEach(tutoWin); } hints(); tutQuiet = false; // au chargement, ce qui est déjà acquis est coché en silence
   const g = nowG = nowGoal(now), el = $('tuto'), busy = warn && performance.now() < warn.t; $('msg').hidden = !busy; R.guide = g.guide || null;
   const key = g.id + S.tutOff + S.tut.length; if (key !== tutKey) { tutKey = key; if (!calm) { el.classList.remove('neuve'); void el.offsetWidth; el.classList.add('neuve'); } }
-  set($('tN'), g.lab); set($('tT'), g.t); set($('tD'), g.d); set($('tOk'), g.b || ''); $('tOk').hidden = !g.b; el.querySelector('i').hidden = g.p === undefined; $('tP').style.width = (g.p || 0) * 100 + '%';
+  set($('tN'), g.lab); set($('tT'), g.t); drawKinds(g.kinds); set($('tD'), g.d); set($('tOk'), g.b || ''); $('tOk').hidden = !g.b; el.querySelector('i').hidden = g.p === undefined; $('tP').style.width = (g.p || 0) * 100 + '%';
   drawSteps(g); $('more').hidden = !more; if (more || R.card) fitCard(); $('tX').setAttribute('aria-expanded', more);
   const t = g.el ? visible(g.el) : null; for (const q of document.querySelectorAll('.look')) if (q !== t) q.classList.remove('look'); if (t) t.classList.add('look');
 }
@@ -592,7 +592,7 @@ function born(r, far) {
 }
 function life(dt) { // saisons et clients
   if (stepSeason(S, dt)) { const [n, , ic] = SEASONS[S.sea.i]; R.key = ''; tell(`${n} : ${BASE.filter(k => unlocked(S, k) && seasonOf(k) === S.sea.i).map(k => PLANTS[k].name).slice(-4).join(', ') || 'aucune de tes graines n’est'}${BASE.some(k => unlocked(S, k) && seasonOf(k) === S.sea.i) ? ' : c’est leur saison' : ' de saison'}`, 'goal', 5000); Snd.link(2); }
-  const c = stepClient(S, dt); if (c === 'arrive') { Snd.buy(); tell(`Un client vient chercher de la lumière : une guirlande ${bouquet(S.cli)}`, 'goal', 4500); } else if (c === 'parti' && S.fl === 2) tell('Le client est reparti sans sa guirlande', 'warn', 2500);
+  const c = stepClient(S, dt); if (c === 'arrive') { Snd.buy(); tell('Un client vient chercher de la lumière', 'goal', 3000); } else if (c === 'parti' && S.fl === 2) tell('Le client est reparti sans sa guirlande', 'warn', 2500);
 }
 const bouquet = c => c.k.map(k => PLANTS[k].name).join(' + ');
 function forms() { // combinaisons formées pour la première fois
@@ -612,10 +612,11 @@ function chooseTalent() {
   if (!S.talP.length) return; const nw = has(S, 'motif') && NEWS[S.district], d = dialog('Choisis une carte', `<p class="avant">${icon(perkOf(S)[2])}<span><b>Avantage de la ville : ${perkOf(S)[0]}</b>${perkOf(S)[1]}</span></p><p>Ta carte s’y ajoute, jusqu’au prochain train.</p><div class="cards">${S.talP.map((n, i) => `<button class="card${n >= RARE ? ' rare' : ''}" style="--i:${i}" data-n="${n}"><em>${n >= RARE ? 'Rare' : 'Talent'}</em>${icon(TALENTS[n][2])}<strong>${TALENTS[n][0]}</strong><small>${TALENTS[n][1]}</small></button>`).join('')}</div>${nw ? `<h3>Nouveau dans cette ville</h3><ul>${nw.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}`); d.classList.add('large');
   d.querySelectorAll('.card').forEach(b => b.onclick = () => { const n = +b.dataset.n; if (!pickTalent(S, n)) return; d.close(); Snd.gold(); buzz(40); save(); refresh(); tell(`${TALENTS[n][0]}. ${TALENTS[n][1]}`, 'goal', 4500); });
 }
-let cliKey = '';
-function drawClient() {
-  const c = S.cli, el = $('client'), show = !!c && S.fl === 2; el.hidden = !show; if (!show) return; el.lastChild.firstChild.style.width = c.t / c.max * 100 + '%'; const key = c.k.join(); if (key === cliKey && el.children.length > 1) return; cliKey = key;
-  el.querySelectorAll('canvas').forEach(q => q.remove()); c.k.forEach(k => { const q = mk(30, 33); q.getContext('2d').drawImage(SPR[k][STAGES - 1][2].A, 0, -7); el.insertBefore(q, el.lastChild); });
+// Les plantes demandées par le client : montrées en images dans sa carte, leurs noms au toucher.
+function drawKinds(kinds) {
+  const el = $('tK'), key = kinds ? kinds.join() : ''; el.hidden = !kinds; $('tT').hidden = !!kinds; if (el.dataset.k === key) return; el.dataset.k = key; el.textContent = '';
+  if (!kinds) return; el.setAttribute('aria-label', `Guirlande demandée : ${bouquet(S.cli)}`);
+  kinds.forEach(k => { const q = mk(30, 33); q.getContext('2d').drawImage(SPR[k][STAGES - 1][2].A, 0, -7); el.append(q); });
 }
 let wxFly = 0;
 function weather(dt) {
