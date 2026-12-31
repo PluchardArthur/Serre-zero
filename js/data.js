@@ -235,7 +235,8 @@ const MASTERY = [['Bronze', '#e0955a', 1.1], ['Argent', '#e3eef7', 1.25], ['Or',
 const mastNeed = (k, l) => Math.max(3, Math.round([25, 120, 400][l] * Math.min(1, Math.sqrt(10 / PLANTS[k].time))));
 // Variantes rares : [nom, couleur, gain, une chance sur]
 const VARIANTS = [['dorée', '#ffd84a', 3, 60], ['holographique', '#7ff0ff', 8, 180], ['noire', '#9a4dff', 25, 600]];
-const DECOS = ['Maneki-neko', 'Lanterne', 'Daruma', 'Carillon', 'Bocal', 'Borne d’arcade', 'Bol de ramen', 'Torii'];
+const DECOS = ['Maneki-neko', 'Lanterne', 'Daruma', 'Carillon', 'Bocal', 'Borne d’arcade', 'Bol de ramen', 'Torii',
+  'Bonsaï', 'Kokeshi', 'Koinobori', 'Grue en papier', 'Parapluie', 'Grenouille', 'Distributeur', 'Onigiri'];
 const MILES = [[8, 1.05], [18, 1.1], [30, 1.2], [42, 1.35], [54, 1.5], [66, 1.8], [78, 2.3], [90, 3]]; // paliers de collection
 
 // Combinaisons : des formes à découvrir dans la serre. shape se lit sur 5 x 5. v : valeur, s : vitesse, pour les cases concernées.

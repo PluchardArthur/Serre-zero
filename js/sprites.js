@@ -394,7 +394,15 @@ function varSpr(k, st, sw, q, tilt = .7) {
 }
 // Décorations 9x10, une lettre par couleur ; les majuscules brillent dans le noir.
 const DPAL = { r: '#c8283c', w: '#f2ece0', k: '#20242e', y: '#d9a020', Y: '#ffd84a', R: '#ff4a5a', b: '#2f6fae', B: '#7fe0ff', o: '#d96a28', O: '#ffb04a', g: '#3f9a52', p: '#e88aa8', P: '#ff7ad0', n: '#7a4a30', G: '#8dff9a', s: '#8ea4b4' };
-const DECO = ['..w...w..|.wpw.wpw.|.wwwwwww.|ywkwwwkw.|wwwwpwww.|w.wwwww..|w.rrYrr..|wwwwwwww.|.wwwwwwww|.www.www.', '...kkk...|....s....|..rRRRr..|.rRYYYRr.|.RRYYYRR.|.RRYYYRR.|.rRYYYRr.|..rRRRr..|...kkk...|....Y....', '.........|...rrr...|..rrrrr..|.rrwwwrr.|.rwkwkwr.|rrwwwwwrr|rrwkkkwrr|rrryyyrrr|.rrrrrrr.|..rrrrr..', 'kkkkkkkkk|k...k...k|....b....|...BBB...|..BwBwB..|..BBBBB..|....k....|....w....|...www...|...wrw...', '.........|..BBBBB..|.B.....B.|B..OO...B|B.OOOOO.B|B..OO...B|Bb.....bB|BbbbbbbbB|.BgbbgbB.|..BBBBB..', '.kkkkkkk.|.kPPPPPk.|.kkkkkkk.|.kBBBBBk.|.kBYBBBk.|.kBBGBBk.|.kkkkkkk.|kkRkkYkkk|.kbbbbbk.|.kbbbbbk.', '..w...w..|...w...w.|..w...w..|.......k.|.wOOoOkw.|rrYwOkOrr|rrrrrrrrr|.rwrwrwr.|..rrrrr..|...rrr...', 'rrrrrrrrr|kRRRRRRRk|..r...r..|.rrrrrrr.|..r.r.r..|..r...r..|..r...r..|..r...r..|..r...r..|.kkk.kkk.'];
+const DECO = ['..w...w..|.wpw.wpw.|.wwwwwww.|ywkwwwkw.|wwwwpwww.|w.wwwww..|w.rrYrr..|wwwwwwww.|.wwwwwwww|.www.www.', '...kkk...|....s....|..rRRRr..|.rRYYYRr.|.RRYYYRR.|.RRYYYRR.|.rRYYYRr.|..rRRRr..|...kkk...|....Y....', '.........|...rrr...|..rrrrr..|.rrwwwrr.|.rwkwkwr.|rrwwwwwrr|rrwkkkwrr|rrryyyrrr|.rrrrrrr.|..rrrrr..', 'kkkkkkkkk|k...k...k|....b....|...BBB...|..BwBwB..|..BBBBB..|....k....|....w....|...www...|...wrw...', '.........|..BBBBB..|.B.....B.|B..OO...B|B.OOOOO.B|B..OO...B|Bb.....bB|BbbbbbbbB|.BgbbgbB.|..BBBBB..', '.kkkkkkk.|.kPPPPPk.|.kkkkkkk.|.kBBBBBk.|.kBYBBBk.|.kBBGBBk.|.kkkkkkk.|kkRkkYkkk|.kbbbbbk.|.kbbbbbk.', '..w...w..|...w...w.|..w...w..|.......k.|.wOOoOkw.|rrYwOkOrr|rrrrrrrrr|.rwrwrwr.|..rrrrr..|...rrr...', 'rrrrrrrrr|kRRRRRRRk|..r...r..|.rrrrrrr.|..r.r.r..|..r...r..|..r...r..|..r...r..|..r...r..|.kkk.kkk.',
+  '..ggg....|.gGgggg..|ggggggGg.|.ggnggg..|....n.ggg|....nnnGg|...nn....|...nn....|bbbbbbbbb|.bbbbbbb.',
+  '..kkkkk..|.kkkkkkk.|.kwwwwwk.|.kwkwkwk.|..wwRww..|...rrr...|..rrYrr..|..rYYYr..|..rrYrr..|..rrrrr..',
+  'YY.......|nPPPPPP..|nPwPPPPPP|nPPPPPP..|n........|nBBBBB...|nBwBBBBB.|nBBBBB...|n........|n........',
+  '.........|w.......w|ww..s..ww|wwwsss.w.|.wwwwsww.|..wwwww..|...wsw...|....w....|....k....|..kkkkk..',
+  '....k....|..RRRRR..|.RRwRwRR.|RRRwRwRRR|R.R.R.R.R|....n....|....n....|....n....|..n.n....|..nnn....',
+  '.........|.........|.gg...gg.|gkwg.gkwg|ggggggggg|ggrrrrrgg|gggyyyggg|.gyyyyyg.|gg.ggg.gg|ggg...ggg',
+  'kkkkkkkkk|kBBBBBBBk|kBRBYBGBk|kBRBYBGBk|kBBBBBBBk|kBPBOBBBk|kBPBOBBBk|kssssskwk|kskkkskkk|kkkkkkkkk',
+  '.........|....w....|...www...|..wwwww..|..wkwkw..|.wwwPwww.|.wwkkkww.|wwwkkkwww|wwwkkkwww|.wwkkkww.'];
 function drawDeco(a, e, i, x, y, z = 1) { DECO[i].split('|').forEach((l, r) => [...l].forEach((ch, c) => { if (ch === '.') return; a.fillStyle = DPAL[ch]; a.fillRect(x + c * z, y + r * z, z, z); if (e) { if (ch < 'a') { e.fillStyle = DPAL[ch]; e.fillRect(x + c * z, y + r * z, z, z); } else e.clearRect(x + c * z, y + r * z, z, z); } })); }
 const stageOf = g => g >= 1 ? STAGES - 1 : Math.min(STAGES - 2, Math.floor(g * (STAGES - 1)));
 

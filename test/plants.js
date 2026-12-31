@@ -74,7 +74,7 @@ vm.runInThisContext(['data', 'core'].map(f => fs.readFileSync(path.join(__dirnam
  s=newState();const b0=collBonus(s);s.found=HYB.slice(0,8);const b5=collBonus(s);s.found=HYB.slice();assert(b0===1&&Math.abs(b5-(1+8*BAL.coll)*MILES[0][1])<1e-9&&collBonus(s)>5);
  for(let d=1;d<=60;d++){s=newState();s.harv=999;s.seen=10;s.streak=d;assert(ensureDay(s,'2027-01-'+d)&&!ensureDay(s,'2027-01-'+d)&&!DAY[s.day.type](s.day).includes('undefined'));assert(!claimDay(s));dayHit(s,s.day.type,9999,s.day.type==='plante'?s.day.k:undefined);const g=claimDay(s);assert(g&&g.caps<=3&&s.streak===d+1&&!claimDay(s))}
  s=newState();s.caps=200;const pz=new Set();while(s.caps)pz.add(openCapsule(s).type);assert(pz.size===6&&s.deco.length===DECOS.length&&!openCapsule(s));
- const rt=cleanState(JSON.parse(JSON.stringify(s)));assert(rt.deco.length===8&&elSum(rt)===elSum(s));
+ const rt=cleanState(JSON.parse(JSON.stringify(s)));assert(rt.deco.length===DECOS.length&&elSum(rt)===elSum(s));
  // combos de drones : comparés au meilleur circuit possible, calculé en essayant tout
  {let worst=1,exact=0,runs=0;const all=[...BASE,...LABP,...HYB];for(let t=0;t<60;t++){s=newState();s.up.terrasse=2+t%2;s.up.bobine=t%3?0:4;s.up.prisme=t%4?0:4;for(let i=0;i<36;i++)if(isOpen(s,i)&&Math.random()<.8){s.grid[i]=P(all[Math.random()*(t%2?6:PLANTS.length)|0]);s.grid[i].r=60}
   const L=tech(s,'bobine')?4:5,ok=i=>pickable(s,i);let top=0;const go=c=>{top=Math.max(top,chainValue(s,c));if(c.length<L)for(const[j,d]of NEAR[c[c.length-1]])if(d<=(tech(s,'bobine')?2:1)&&ok(j)&&!c.includes(j))go([...c,j])};for(let i=0;i<36;i++)if(ok(i))go([i]);
