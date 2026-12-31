@@ -335,3 +335,5 @@ header{position:absolute;top:var(--t);left:var(--l)}#now{position:absolute;left:
 @media(orientation:landscape) and (max-height:599px){#hVit{height:150px}#hFil button{min-height:38px}}
 #panel nav .dot{right:auto;left:calc(50% + 38px)}.stt b{font-size:21px}
 @media(orientation:landscape) and (max-height:599px){#cSlots,#cEls{width:100%;max-width:640px;margin-inline:auto}#cSay{text-align:center}}
+/* PC : la plante survolée grossit dans la barre des graines, puis reprend sa taille */
+@media (hover:hover) and (pointer:fine){.seed canvas,.seed.pot svg{transform-origin:50% 85%;transition:transform .16s ease-out}.seed:not(.lock):hover canvas{transform:translateX(-50%) scale(1.4)}.seed.pot:hover svg{transform:scale(1.3)}}
