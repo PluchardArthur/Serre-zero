@@ -715,7 +715,7 @@ function bind() {
   v.addEventListener('contextmenu', e => { e.preventDefault(); if (e.pointerType === 'touch' || Film.on) return; const i = cellAt(...pos(e)); if (i >= 0 && S.grid[i]) detail(i); });
   v.addEventListener('pointerdown', e => { if (e.button === 2) return; Snd.wake(); unhold(); heldAt = cellAt(...pos(e)); if (!Film.on && heldAt >= 0 && S.grid[heldAt] && (tool === null || typeof tool === 'number')) held = setTimeout(() => { held = 0; if (chain && chain.length > 1) return; chain = null; full = false; drones.hold = null; hideCombo(); drag = -1; detail(heldAt); }, 550); if (fiche >= 0 && !DESK.matches) openFiche(-1); const p = pos(e), q = low(p); R.ptr = q; try { v.setPointerCapture(e.pointerId); } catch (x) { } if (R.fly && Math.hypot(q[0] - R.fly.x, q[1] - R.fly.y) < 14) return catchFly(); drag = cellAt(...p); if (!Film.on && drag >= 0 && (tool === null || typeof tool === 'number') && isOpen(S, drag) && pickable(S, drag)) { chain = [drag]; full = false; hideCombo(); drones.hold = chain; Snd.link(0); wave(drag, PLANTS[S.grid[drag].k].col); } else touch(drag, true); refresh(); });
   v.addEventListener('pointermove', e => { const p = pos(e); R.ptr = low(p); if (!e.buttons) return; const i = cellAt(...p); if (held && i !== heldAt) unhold(); if (chain) { // seul le coeur de la case accroche, pour pouvoir passer en diagonale
-    for (const ev of e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]) { const o = pos(ev), j = cellAt(...o); if (j < 0) continue; const [cx, cy] = cellXY(j), [lx, ly] = low(o); if (ISO ? Math.abs(lx - cx) / 13 + Math.abs(ly - (cy - 5)) / 9 < 1 : Math.abs(lx - cx) < 11 && Math.abs(ly - (cy - 7)) < 10) linkChain(j); } return; }
+    for (const ev of e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]) { const o = pos(ev), j = cellAt(...o); if (j < 0) continue; const [cx, cy] = cellXY(j), [lx, ly] = low(o); if (ISO ? Math.abs(lx - cx) < 11 && Math.abs(ly - cy) < 11 : Math.abs(lx - cx) < 11 && Math.abs(ly - (cy - 7)) < 10) linkChain(j); } return; }
     if (i !== drag) { drag = i; touch(i, false); } });
   const end = e => { unhold(); if (chain) { if (e.type === 'pointerup') fireChain(); else if (e.type === 'pointercancel') { chain = null; full = false; drones.hold = null; hideCombo(); } else return; } if (e.type !== 'pointerup' || e.pointerType !== 'mouse') R.ptr = null; drag = -1; };
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) v.addEventListener(t, end);
@@ -751,7 +751,7 @@ function frame(now) {
   if ((saveT += gap) > 10) { saveT = 0; save(); } if ((farT += gap) > 60) { farT = 0; save(true); }
 }
 S = load(); crews(true); Snd.on = S.snd; Mus.on = S.mus; build(); bind(); Gfx.init(); safeArea(); initView($('view')); addEventListener('resize', () => { safeArea(); fitCard(); }); refresh();
-if (ISO && location.hostname.startsWith('isometrie.') && !loadedAt) { // adresse d'essai : une serre déjà garnie, pour juger la vue
+if (ISO && location.hostname.startsWith('vue-dessus.') && !loadedAt) { // adresse d'essai : une serre déjà garnie, pour juger la vue
   Object.assign(S, { lm: 54000, seen: 6, harv: 40, tutOff: true, film: S.district, up: { terrasse: 3, drone: 2 } }); for (let i = 0; i < 36; i++) S.grid[i] = { k: [0, 1, 2, 0, 3, 1, 4, 0, 2, 1, 0, 2, 5, 1, 0][(i * 7) % 15], g: [1, .7, 1, .3, 1, .5][i % 6] }; crews(true); refresh(true);
 }
 ensureDay(S, today()); if (loadedAt) back((Date.now() - loadedAt) / 1000);

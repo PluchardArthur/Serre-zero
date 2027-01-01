@@ -1,7 +1,7 @@
 // Essai de direction artistique en vue isométrique (branche « isometrie »). ?iso=0 rend la vue d'avant.
 const ISO = !/[?&]iso=0/.test(location.search), TW = 36, TH = 18; // une case : un losange de 36 sur 18
 // Point de la grille (u : colonne, v : ligne, en cases) vers l'écran, z pixels au-dessus du sol.
-const isoP = (u, v, z = 0) => [R.ix + (u - v) * TW / 2, R.iy + (u + v) * TH / 2 - z];
+let isoP = (u, v, z = 0) => [R.ix + (u - v) * TW / 2, R.iy + (u + v) * TH / 2 - z];
 const cellUV = i => [i % N, (i / N) | 0];
 
 // Polygone plein en pixels nets (sans lissage), ligne par ligne.

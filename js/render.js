@@ -31,7 +31,7 @@ function resize() {
   const w = Math.max(1, Math.round(b.width * dpr)), h = Math.max(1, Math.round(b.height * dpr)), key = [w, h, dpr, R.lv, R.ql, R.card, R.top].join(); // dpr : au zoom du navigateur, w et h (en vrais pixels) ne changent pas
   if (key === R.size) return;
   const low = DESK.matches ? (PC.matches ? 150 : 100) * dpr : 0; // sur grand écran, la barre de graines occupe le bas
-  if (ISO) return isoSize(b, w, h, dpr, low, key);
+  if (ISO) return topSize(b, w, h, dpr, low, key);
   R.size = key; const [o, z] = AREA[R.lv], n = R.n = z - o + 1;
   // La serre reste au milieu de l'écran. side : place prise par le panneau le plus large, à gauche.
   const wide = w > h, side = DESK.matches ? 322 : wide ? 246 : 0, free = Math.max(1, b.width - side * 2), st = dpr < 1.5 || R.card ? 2 : 1; // pas de zoom plus fins quand la place manque
@@ -49,6 +49,18 @@ function resize() {
   R.edge = free * dpr / R.sc - CW * n < 44 ? 12 : 19;
   R.hz = R.by - 14; R.key = ''; R.parts = []; R.floats = []; R.arcs = []; R.waves = []; R.ptr = null; R.move = null; R.garl = null;
 }
+function topSize(b, w, h, dpr, low, key) {
+  R.size = key; const [o, z] = AREA[R.lv], n = R.n = z - o + 1, wide = w > h, side = DESK.matches ? 322 : wide ? 210 : 0, free = Math.max(1, b.width - side * 2) * dpr, st = 2;
+  const t0 = (118 + (R.top || 0)) * dpr, bot = wide ? low : Math.max(128, R.card || 0) * dpr, room = h - (wide ? 0 : t0) - bot;
+  const fit = Math.min(free / (CS * n + 34), room / (CS * n + (wide ? 54 : 50)), (dpr < 1.5 ? 96 : 80) * dpr / CS);
+  R.sc = Math.max(1, Math.floor(fit * st) / st); R.dpr = dpr; R.W = Math.ceil(w / R.sc); R.H = Math.ceil(h / R.sc); R.q = Math.min(R.sc, QUALITY[R.ql].out);
+  { const a = R.W * R.q, c = R.H * R.q; if (view.width !== a || view.height !== c) { view.width = a; view.height = c; } view.style.width = R.W * R.sc / dpr + 'px'; view.style.height = R.H * R.sc / dpr + 'px'; }
+  for (const k of LAYERS) { const d = k === 'b1' ? 2 : k === 'b2' ? 4 : k === 'b3' ? 8 : k === 'bd' ? 1.2 : k === 'pl' ? 2 : 1; const c = mk(Math.ceil(R.W / d), Math.ceil(R.H / d)); buf[k] = c.getContext('2d'); }
+  R.cx = Math.round(w / 2 / R.sc); R.bx = Math.round(R.cx - CS * n / 2);
+  R.by = Math.round(wide ? (R.H - low / R.sc - CS * n) / 2 + 2 : t0 / R.sc + Math.max(0, room / R.sc - CS * n) * .45);
+  R.ix = R.bx - o * CS; R.iy = R.by - o * CS; R.gx = R.ix; R.gy = R.iy;
+  R.edge = 14; R.hz = R.by - 14; R.key = ''; R.parts = []; R.floats = []; R.arcs = []; R.waves = []; R.ptr = null; R.move = null; R.garl = null;
+}
 // Même chose en isométrie : le losange de la serre, ses parois au-dessus, l'immeuble en dessous.
 function isoSize(b, w, h, dpr, low, key) {
   R.size = key; const [o, z] = AREA[R.lv], n = R.n = z - o + 1, wide = w > h, side = DESK.matches ? 322 : wide ? 210 : 0, free = Math.max(1, b.width - side * 2) * dpr, st = 2;
@@ -62,12 +74,12 @@ function isoSize(b, w, h, dpr, low, key) {
   R.ix = R.cx; R.iy = R.by - o * TH; R.gx = R.bx - o * CW; R.gy = R.by - o * CH;
   R.edge = 14; R.hz = R.by - 14; R.key = ''; R.parts = []; R.floats = []; R.arcs = []; R.waves = []; R.ptr = null; R.move = null; R.garl = null;
 }
-const roofX = () => [R.bx - R.edge, R.bx + (ISO ? TW : CW) * R.n + R.edge - 1]; // bords du toit
-const cellXY = i => { if (!ISO) return [R.gx + (i % N) * CW + 15, R.gy + ((i / N) | 0) * CH + 20]; const [x, y] = isoP(i % N + .5, ((i / N) | 0) + .5, 5); return [Math.round(x), Math.round(y) + 2]; }; // pied de la plante
-const droneXY = d => ISO ? isoP(d.x + .5, d.y + .5, 8) : [R.gx + d.x * CW + 15, R.gy + d.y * CH + 8];
+const roofX = () => [R.bx - R.edge, R.bx + CW * R.n + R.edge - 1]; // bords du toit
+const cellXY = i => { if (!ISO) return [R.gx + (i % N) * CW + 15, R.gy + ((i / N) | 0) * CH + 20]; const [x, y] = isoP(i % N + .5, ((i / N) | 0) + .5); return [Math.round(x), Math.round(y)]; }; // centre de la case
+const droneXY = d => ISO ? isoP(d.x + .5, d.y + .5) : [R.gx + d.x * CW + 15, R.gy + d.y * CH + 8];
 function cellAt(px, py) {
   if (ISO) { // un toucher un peu au-dessus de la case (sur la plante) compte pour elle
-    const X = (px * R.dpr / R.sc - R.ix) / (TW / 2), Y = (py * R.dpr / R.sc - R.iy + 11) / (TH / 2), x = Math.floor((X + Y) / 2), y = Math.floor((Y - X) / 2);
+    const x = Math.floor((px * R.dpr / R.sc - R.ix) / CS), y = Math.floor((py * R.dpr / R.sc - R.iy) / CS);
     return x >= 0 && y >= 0 && x < N && y < N ? y * N + x : -1;
   }
   const x = Math.floor((px * R.dpr / R.sc - R.gx) / CW), y = Math.floor((py * R.dpr / R.sc - R.gy) / CH);
@@ -76,7 +88,7 @@ function cellAt(px, py) {
 
 /* ---------- Décor : le toit et la serre ---------- */
 function drawRoof(s) {
-  if (ISO) return isoDrawRoof(s);
+  if (ISO) return topDrawRoof(s);
   const k = buf.st, e = buf.stE, { W, H, bx: gx, by: gy, hz, n } = R, r = rng(5), D = DISTRICTS[s.district % DISTRICTS.length], L = lit(s), GW = CW * n, x0 = gx - 7, x1 = gx + GW + 6;
   k.clearRect(0, 0, W, H); e.clearRect(0, 0, W, H);
   const [a0, a1] = roofX(), end = gy + CH * n + 9, RW = a1 - a0;
@@ -243,7 +255,7 @@ function draw(s, drones, dt) {
   const gl = garlandStep(dt), glOn = s.fl === 2 ? gl : []; for (const p of glOn) if (p.j % 16 === 0) lamp(p.x, p.y + 4, 30, .6, GARL[(p.j / 8) % 5]);
   for (const w of R.waves) lamp(w.x, w.y, 40, w.l * 1.6, w.col);
   { let n = 0; for (const g of City.glows) { const y = g.y - dropY('near'); if (y + g.h < hz * .5 || y > H || n++ > 11) continue; lamp(g.x + g.w / 2, y + g.h / 2, 42 + g.h * .5, .34 + .2 * L, g.col); } } // les enseignes teintent le toit
-  if (!s.fl) for (let x = R.bx; x <= R.bx + (ISO ? TW : CW) * R.n; x += 25) lamp(x, ISO ? R.by - 34 + Math.abs(x - R.cx) / 2 : R.by - 36, 34, .1 + .08 * L, '#ffdf9e');
+  if (!s.fl) for (let x = R.bx; x <= R.bx + CW * R.n; x += 25) lamp(x, ISO ? R.by - 14 : R.by - 36, 34, .1 + .08 * L, '#ffdf9e');
 
   // 2. nuit + lumières
   const li = b.lit, night = mix('#182a3e', mix('#486482', D.sky[2], .2), Math.min(1, L * 1.15)); li.globalCompositeOperation = 'source-over'; li.fillStyle = night; li.fillRect(0, 0, W, H);
@@ -278,10 +290,10 @@ function draw(s, drones, dt) {
     em.globalAlpha = 1;
   }
   for (let i = 0; i < N * N; i++) {
-    const p = s.grid[i]; if (!p) continue; const [x, y] = cellXY(i), P = PLANTS[p.k], st = stageOf(p.g), si = calm ? 2 : Math.round(2 + 1.7 * Math.sin(T * 1.1 + (i % N) * .7 + i * .13)), sw = p.q ? varSpr(p.k, st, si, p.q) : SPR[p.k][st][si];
+    const p = s.grid[i]; if (!p) continue; const [x, y] = cellXY(i), P = PLANTS[p.k], st = stageOf(p.g), si = calm ? 2 : Math.round(2 + 1.7 * Math.sin(T * 1.1 + (i % N) * .7 + i * .13)), sw0 = p.q ? varSpr(p.k, st, si, p.q) : SPR[p.k][st][si], sw = ISO ? topSpr(p.q ? sw0 : SPR[p.k][st][2], p.k) : sw0;
     // reflet dans l'eau
-    em.save(); em.beginPath(); em.rect(x - 9, y - 1, 19, 6); em.clip(); em.globalAlpha = .5 * glowOf(p); em.translate(Math.round(Math.sin(T * 2 + i)), 2 * y + 1); em.scale(1, -1); em.drawImage(sw.E, x - OX, y - OY + 14); em.restore(); em.globalAlpha = 1;
-    fg.fillStyle = 'rgba(0,10,20,.5)'; fg.fillRect(x - 5, y, 11, 1); fg.fillRect(x - 3, y + 1, 7, 1);
+    if (!ISO) { em.save(); em.beginPath(); em.rect(x - 9, y - 1, 19, 6); em.clip(); em.globalAlpha = .5 * glowOf(p); em.translate(Math.round(Math.sin(T * 2 + i)), 2 * y + 1); em.scale(1, -1); em.drawImage(sw.E, x - OX, y - OY + 14); em.restore(); em.globalAlpha = 1;
+    fg.fillStyle = 'rgba(0,10,20,.5)'; fg.fillRect(x - 5, y, 11, 1); fg.fillRect(x - 3, y + 1, 7, 1); }
     if (p.v) { // glitch : l'image se déchire et vire au rose et vert
       const X = x - OX, Y = y - OY; for (let h = 0; h < PH; h += 4) { const o = calm ? (h % 8 ? 1 : -1) : Math.round(Math.sin(T * 23 + h * 5 + i) * 2.4); fg.drawImage(sw.A, 0, h, PW, 4, X + o, Y + h, PW, 4); em.globalAlpha = .35; em.drawImage(sw.E, 0, h, PW, 4, X - o, Y + h, PW, 4); em.globalAlpha = 1; }
       for (let j = 0; j < 9; j++) { const a = calm ? j : (T * 9 | 0) + j; em.fillStyle = a % 2 ? '#ff2e7e' : '#5dff8f'; em.fillRect(X + 4 + (a * 37 + i * 11) % 20, Y + 14 + (a * 53 + i * 7) % 24, 2 + a % 4, 1); }
@@ -289,19 +301,19 @@ function draw(s, drones, dt) {
     }
     put(sw, x - OX, y - OY);
     if (p.q) for (let j = 0; j < 4; j++) { const u = (T * .7 + j * .25 + i * .3) % 1, a = j * 1.7 + i + Math.floor(T * .7 + j * .25 + i * .3); em.globalAlpha = Math.sin(u * 3.14); em.fillStyle = '#ffffff'; const X = Math.round(x + Math.cos(a) * 11), Y = Math.round(y - 9 + Math.sin(a) * 9); em.fillRect(X, Y, 1, 1); if (u > .3 && u < .7) { em.fillStyle = VARIANTS[p.q - 1][1]; em.fillRect(X - 1, Y, 1, 1); em.fillRect(X + 1, Y, 1, 1); em.fillRect(X, Y - 1, 1, 1); em.fillRect(X, Y + 1, 1, 1); } em.globalAlpha = 1; }
-    if (p.g < 1) { const v = speedAt(s, i) * (s.frenzy > 0 ? 3 : 1); if (v > 0) countdown(fg, em, x, y + 3, (1 - p.g) * PLANTS[p.k].time / v, P.col); else stuck(i, x, y); }
+    if (p.g < 1) { const v = speedAt(s, i) * (s.frenzy > 0 ? 3 : 1); if (v > 0) countdown(fg, em, x, y + (ISO ? 8 : 3), (1 - p.g) * PLANTS[p.k].time / v, P.col); else stuck(i, x, y); }
     if (p.g >= 1 && Math.random() < dt * 1.1 && R.parts.length < 260) R.parts.push({ x: x + Math.random() * 16 - 8, y: y - 8 - Math.random() * 12, vx: (Math.random() - .5) * 4, vy: -5 - Math.random() * 6, l: 1.2 + Math.random(), col: P.col, g: 0 });
   }
   if (R.guide && !R.chain) { // guide : silhouettes des plantes à poser, cuve de la naissance, plante à retirer
     const u = calm ? .7 : .5 + .3 * Math.sin(T * 4), cor = (i, col, a) => { if (ISO) { em.globalAlpha = a; isoCorners(em, i, col, .02, 2); return; } const x = gx + (i % N) * CW, y = gy + ((i / N) | 0) * CH; em.fillStyle = col; em.globalAlpha = a; for (const [q, w, e, h] of [[1, 1, 9, 2], [1, 1, 2, 9], [CW - 11, 1, 9, 2], [CW - 4, 1, 2, 9], [1, CH - 5, 9, 2], [1, CH - 12, 2, 9], [CW - 11, CH - 5, 9, 2], [CW - 4, CH - 12, 2, 9]]) em.fillRect(x + q, y + w, e, h); };
     const M2 = R.guide.marks, num = (i, col) => { if (!M2 || !M2.has(i)) return; const t = String(M2.get(i)), c0 = cellXY(i), x = ISO ? c0[0] - 14 : gx + (i % N) * CW + 1, y = ISO ? c0[1] - 20 : gy + ((i / N) | 0) * CH, w = t.length * 8 + 2; fg.fillStyle = '#06121c'; fg.fillRect(x, y, w, 13); em.clearRect(x, y, w, 13); em.globalAlpha = 1; em.fillStyle = col; pixBig(em, t, x + 2, y + 2); }, red = R.guide.red || [], done = new Set(red); // numéros : ceux des étapes de la carte
     for (const i of red) { const [x, y] = cellXY(i); cor(i, '#ff5a78', u); em.globalAlpha = u + .2; for (let q = -4; q <= 4; q++) { em.fillRect(x + q, y - 8 + q, 2, 2); em.fillRect(x - q, y - 8 + q, 2, 2); } num(i, '#ff8aa0'); }
-    for (const { i, k } of R.guide.cells) { if (done.has(i)) continue; const [x, y] = cellXY(i), sp = SPR[k][STAGES - 1][2]; fg.globalAlpha = s.grid[i] ? .35 : .75; fg.drawImage(sp.A, x - OX, y - OY); fg.globalAlpha = 1; em.globalAlpha = u; em.drawImage(sp.A, x - OX, y - OY); cor(i, '#7dff8a', .5 + u * .6); num(i, '#b8ffc0'); }
+    for (const { i, k } of R.guide.cells) { if (done.has(i)) continue; const [x, y] = cellXY(i), sp = ISO ? topSpr(SPR[k][STAGES - 1][2], k) : SPR[k][STAGES - 1][2]; fg.globalAlpha = s.grid[i] ? .35 : .75; fg.drawImage(sp.A, x - OX, y - OY); fg.globalAlpha = 1; em.globalAlpha = u; em.drawImage(sp.A, x - OX, y - OY); cor(i, '#7dff8a', .5 + u * .6); num(i, '#b8ffc0'); }
     if ((M2 || R.guide.cells.length + (R.guide.clear >= 0)) && R.guide.spot >= 0 && !done.has(R.guide.spot)) { const i = R.guide.spot, [x, y] = cellXY(i), bad = !!s.grid[i]; cor(i, bad ? '#ff5a78' : '#ffd23f', u); em.globalAlpha = u + .2; if (bad) for (let q = -4; q <= 4; q++) { em.fillRect(x + q, y - 8 + q, 2, 2); em.fillRect(x - q, y - 8 + q, 2, 2); } else for (const [q, w, e, h] of [[-3, -14, 6, 2], [2, -12, 2, 4], [-1, -8, 3, 2], [-1, -6, 2, 2], [-1, -2, 2, 2]]) em.fillRect(x + q, y + w, e, h); }
     em.globalAlpha = 1;
   }
   if (!ISO) { machLive(fg, em, s, T, drones); labLive(em, s, T); } R.tide = Math.max(0, (R.tide || 0) - dt);
-  for (const d of drones) { const q0 = droneXY(d), x = q0[0] - 11, y = q0[1] - 25 + Math.sin(T * 3 + d.x) * 1.5; fg.fillStyle = 'rgba(0,8,16,.45)'; fg.fillRect(Math.round(x + 4), Math.round(y + 36), 15, 1); fg.fillRect(Math.round(x + 7), Math.round(y + 37), 9, 1); put(DRONE[s.pause ? 2 : (T * 20 | 0) % 2], x, y); if (lvl(s, 'rotor')) { em.fillStyle = tech(s, 'rotor') ? '#7dff8a' : '#3df5ff'; for (let q = 0; q < Math.min(4, 1 + lvl(s, 'rotor')); q++) { em.globalAlpha = .9 - q * .2; for (const c of [5, 17]) em.fillRect(Math.round(x + c), Math.round(y + 9 + q), 1, 1); } em.globalAlpha = 1; } }
+  for (const d of drones) { const q0 = droneXY(d), x = q0[0] - 11, y = q0[1] - (ISO ? 11 : 25) + Math.sin(T * 3 + d.x) * 1.5; fg.fillStyle = 'rgba(0,8,16,.4)'; if (ISO) fg.fillRect(Math.round(x + 13), Math.round(y + 16), 9, 9); else { fg.fillRect(Math.round(x + 4), Math.round(y + 36), 15, 1); fg.fillRect(Math.round(x + 7), Math.round(y + 37), 9, 1); } put((ISO ? topDrone : f => DRONE[f])(s.pause ? 2 : (T * 20 | 0) % 2), x, y); if (lvl(s, 'rotor')) { em.fillStyle = tech(s, 'rotor') ? '#7dff8a' : '#3df5ff'; for (let q = 0; q < Math.min(4, 1 + lvl(s, 'rotor')); q++) { em.globalAlpha = .9 - q * .2; for (const c of [5, 17]) em.fillRect(Math.round(x + c), Math.round(y + 9 + q), 1, 1); } em.globalAlpha = 1; } }
 
   // naissance en cours : une double hélice relie les parents, la jauge se remplit
   for (const q in BR) {
