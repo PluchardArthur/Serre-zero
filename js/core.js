@@ -26,7 +26,7 @@ const goalOf = s => s.district < BAL.goals.length ? BAL.goals[s.district] : BAL.
 const tal = (s, n) => s.tal === n;
 const priceK = s => Math.pow(BAL.price, s.district); // chaque ville est plus chère à équiper que la précédente
 const lit = s => Math.min(1, Math.pow(s.run / goalOf(s), .3));
-const droneCount = s => lvl(s, 'drone') + lab(s, 'memoire');
+const droneCount = s => Math.min(UPGRADES.drone.max, lvl(s, 'drone') + lab(s, 'memoire'));
 // Les drones forment une seule flotte, répartie entre les étages. s.crew : le choix du joueur, sinon un partage égal.
 function crewOf(s, f) {
   const n = droneCount(s), fc = floorCount(s); if (f >= fc) return 0;
@@ -246,10 +246,10 @@ const LABV = { orage: .5, miroir: .5, horloge: .4, soleil: .7, aimant: .9, alamb
 const refOf = s => PLANTS[BASE[Math.max(0, s.seen - 2)]], costOf = (s, k) => PLANTS[k].lab ? round2(Math.max(10, refOf(s).cost * .8)) : PLANTS[k].cost, valOf = (s, k) => PLANTS[k].lab ? round2(refOf(s).val / refOf(s).time * PLANTS[k].time * LABV[PLANTS[k].lab]) : PLANTS[k].val;
 const plantK = s => Math.pow(BAL.plantPrice, s.district); // et à planter
 const seedCost = (s, k) => Math.ceil(costOf(s, k) * (tal(s, 15) ? .5 : 1) * (perk(s, 'halles') ? .7 : 1) * plantK(s) * Math.pow(tal(s, 6) ? 1.1 : BAL.seed, s.grid.filter(p => p && p.k === k).length));
-const rawUp = (u, n) => u.costs ? ladderAt(u.costs[n]) : priceAt(u.r + u.d * n);
+const rawUp = (u, n) => u.costs ? ladderAt(u.costs[n]) : priceAt(u.r + (u.after ? u.d * Math.min(n, u.after) + u.d2 * Math.max(0, n - u.after) : u.d * n));
 function upCost(s, k) {
   const u = UPGRADES[k], n = lvl(s, k);
-  if (u.max && n >= u.max || u.req && !lvl(s, u.req)) return Infinity; // req : il faut d'abord cet appareil
+  if (u.max && n >= u.max || k === 'drone' && droneCount(s) >= u.max || u.req && !lvl(s, u.req)) return Infinity; // req : il faut d'abord cet appareil
   return Math.ceil(rawUp(u, n) * priceK(s) * (tal(s, 7) && u.costs ? .25 : 1) * (tal(s, 15) ? 1.5 : 1));
 }
 const labCost = (s, k) => LAB[k].max && lab(s, k) >= LAB[k].max ? Infinity : (LAB[k].from || 1) * (1 + lab(s, k) * (lab(s, k) + 1) / 2);
@@ -804,11 +804,11 @@ const PATIENCE = 6; // secondes pendant lesquelles les drones laissent une plant
 function stepDrones(s, drones, dt, onHarvest, onCombo) {
   const n = crewOf(s, s.fl);
   if (drones.length > n) drones.job = null;
-  while (drones.length < n) drones.push({ x: -.6, y: drones.length * .9, to: -1, wait: 0 });
+  while (drones.length < n) drones.push({ x: -.6, y: drones.length * .55, to: -1, wait: 0 });
   drones.length = n;
   if (!n) return;
   if (s.pause) { // en pause : chacun abandonne sa tâche et rentre se poser
-    drones.job = null; drones.forEach((d, i) => { d.path = null; d.to = -1; d.wait = 0; const dx = -.6 - d.x, dy = i * .9 - d.y, L = Math.hypot(dx, dy), q = Math.min(1, 2.4 * dt / (L || 1)); d.x += dx * q; d.y += dy * q; });
+    drones.job = null; drones.forEach((d, i) => { d.path = null; d.to = -1; d.wait = 0; const dx = -.6 - d.x, dy = i * .55 - d.y, L = Math.hypot(dx, dy), q = Math.min(1, 2.4 * dt / (L || 1)); d.x += dx * q; d.y += dy * q; });
     return;
   }
   if (droneLen(s)) return stepSquad(s, drones, dt, onHarvest, onCombo);

@@ -282,7 +282,7 @@ const WEATHER = {
 const UPGRADES = {
   terrasse: { name: 'Terrasse', info: 'Agrandit la serre', costs: [200, 3e3, 5e4], max: 3 },
   etage: { name: 'Étage inférieur', info: 'D’abord le 1er étage (pousse +15 %), puis la boutique au rez-de-chaussée (valeur +20 %). Le bouton Drones les répartit entre les étages', costs: [1.4e4, 6e4], max: 2 },
-  drone: { name: 'Drone', info: 'Récolte tout seul, mais ne garde que la moitié de la valeur', r: 6.5, d: 1.9, max: 5 },
+  drone: { name: 'Drone', info: 'Récolte tout seul, mais ne garde que la moitié de la valeur', r: 6.5, d: 1.9, after: 4, d2: .8, max: 10 }, // au-delà du 5e, les prix montent moins vite
   bobine: { name: 'Bobine', info: 'Circuits plus longs d’une plante, main plus chaude et lucioles plus fréquentes', r: 1.3, d: 1.3, max: 12 },
   engrais: { name: 'Engrais quantique', info: 'Récoltes +12 %, et mélanger les espèces rapporte plus', r: .8, d: 1.4 },
   nutri: { name: 'Nutriments', info: 'Pousse +7 %, et la lumière agit plus fort', r: 1.2, d: 1.45 },
