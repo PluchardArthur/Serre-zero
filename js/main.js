@@ -102,10 +102,56 @@ const CODE = KEY + '-code', SITE = 'serre-zero.pages.dev', online = location.hos
 const mem = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } return null; };
 const pretty = c => c.slice(0, 4) + '-' + c.slice(4), longCode = () => btoa(packState(S));
 async function api(opt, qs = '') { const c = new AbortController(), t = setTimeout(() => c.abort(), 12000); try { const r = await fetch('/api/save' + qs, { ...opt, signal: c.signal }); return { ok: r.ok, status: r.status, ...await r.json() }; } finally { clearTimeout(t); } }
+/* ---------- Enregistrement automatique en ligne, une fois un code créé ou repris ----------
+   Toutes les 5 minutes et quand on quitte : l'appareil sur lequel on a joué envoie sa partie, les autres reprennent la plus
+   récente (aussi à l'ouverture et au retour). Un appareil resté ouvert sans qu'on y touche n'écrase jamais rien.
+   CODE-t : l'enregistrement du serveur que cet appareil connaît. CODE-d : on a joué depuis. */
+const SYNC_MS = 5 * 60e3;
+let syncing = false, checked = 0;
+const dirty = v => v === undefined ? mem(CODE + '-d') === '1' : mem(CODE + '-d', v ? '1' : null);
+const readSave = j => { try { return cleanState(JSON.parse(j)); } catch (e) { return null; } };
+const synced = (code, t) => { mem(CODE, code); mem(CODE + '-t', String(t)); mem(CODE + '-auto', '1'); };
+function adopt(o, code, t) {
+  if ($('dlg').open || Film.on || Reveal.on) return; // on ne coupe pas un écran ouvert : au prochain passage
+  synced(code, t); dirty(false); S = o; crews(true); hist = []; tool = 0; chain = null; hideCombo(); R.info = -1; mark = -1; sound(); back((Date.now() - o.t) / 1000); refresh(true); save(); tell('Partie mise à jour depuis ton autre appareil', 'goal', 3200);
+}
+async function push(leaving) {
+  const was = dirty(), code = mem(CODE); save(); dirty(false);
+  const opt = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, data: packState(S), base: +mem(CODE + '-t') || 0 }) };
+  const r = await api(leaving ? { ...opt, keepalive: true } : opt).catch(() => null);
+  if (r && r.ok) synced(r.code, r.t); else if (was) dirty(true); // refusé (un autre vient d'écrire) ou hors ligne : au prochain passage
+}
+// En quittant : on envoie ce qu'on vient de jouer. Sinon on regarde d'abord le serveur.
+async function sync(leaving) {
+  const code = mem(CODE);
+  if (!online || syncing || wiped || !S || !code || (leaving && !dirty())) return;
+  syncing = true; checked = Date.now();
+  const played = dirty(), mine = { act: S.act || 0, district: S.district, all: S.all }; // avant le geste qui nous réveille
+  try {
+    if (leaving) return await push(true);
+    const r = await api({}, '?code=' + code);
+    if (!r.ok || mem(CODE) !== code) return;
+    if (r.t > (+mem(CODE + '-t') || 0)) {
+      const o = readSave(r.data); if (!o) return;
+      // les deux ont joué : la partie jouée en dernier l'emporte ; au tout premier passage, la plus avancée
+      const theirs = !mem(CODE + '-auto') ? o.district > mine.district || (o.district === mine.district && o.all > mine.all) : !played || (o.act || 0) > mine.act;
+      if (theirs) return adopt(o, code, r.t);
+      mem(CODE + '-t', String(r.t));
+    }
+    await push();
+  } catch (e) { } finally { syncing = false; }
+}
+function autoSync() {
+  if (!online) return;
+  const touch = () => { if (!mem(CODE)) return; if (!dirty() && Date.now() - checked > 30e3) sync(); dirty(true); S.act = Date.now(); }; // avant de rejouer, on regarde s'il y a plus récent
+  addEventListener('pointerdown', touch, true); addEventListener('keydown', touch, true);
+  addEventListener('visibilitychange', () => sync(document.hidden)); addEventListener('pagehide', () => sync(true)); addEventListener('focus', () => sync()); addEventListener('online', () => sync());
+  setInterval(() => { if (!document.hidden) sync(); }, SYNC_MS); sync();
+}
 function savePanel() {
   tuto('code');
   const sw = [['mus', 'Musique', 'note'], ['snd', 'Effets sonores', 'son'], ...(Hap.ok || Hap.ios ? [['vib', 'Vibrations', 'eclair']] : []), ['tut', 'Tutoriel', 'livre']], isOn = k => k === 'tut' ? !S.tutOff : S[k];
-  const d = dialog('Paramètres', `<div class="sw">${sw.map(([k, n, ic]) => `<button role="switch" data-sw="${k}" aria-checked="${isOn(k)}">${icon(ic)}<span>${n}</span><i></i></button>`).join('')}</div><h3>Graphismes</h3><div class="gfx" role="group" aria-label="Graphismes">${[['auto', 'Auto'], ['fluide', 'Fluide'], ['beau', 'Très beau']].map(([k, n]) => `<button data-gfx="${k}" aria-pressed="${Gfx.mode === k}">${n}</button>`).join('')}</div><h3>Sauvegarde</h3><p>Ta partie s’enregistre toute seule sur cet appareil. ${online ? 'Crée un code pour la mettre à l’abri et la reprendre ailleurs.' : `Ce code contient toute ta partie. Colle-le ici ou sur ${SITE} pour la reprendre.`}</p>
+  const d = dialog('Paramètres', `<div class="sw">${sw.map(([k, n, ic]) => `<button role="switch" data-sw="${k}" aria-checked="${isOn(k)}">${icon(ic)}<span>${n}</span><i></i></button>`).join('')}</div><h3>Graphismes</h3><div class="gfx" role="group" aria-label="Graphismes">${[['auto', 'Auto'], ['fluide', 'Fluide'], ['beau', 'Très beau']].map(([k, n]) => `<button data-gfx="${k}" aria-pressed="${Gfx.mode === k}">${n}</button>`).join('')}</div><h3>Sauvegarde</h3><p>Ta partie s’enregistre toute seule sur cet appareil. ${online ? 'Avec un code, elle s’enregistre aussi en ligne toutes les 5 minutes et quand tu quittes : entre-le une fois sur tes autres appareils.' : `Ce code contient toute ta partie. Colle-le ici ou sur ${SITE} pour la reprendre.`}</p>
     ${online ? '<output id="cBig"></output><div class="row"><button class="go" id="cSave"></button><button id="cCopy">Copier le code</button></div>' : '<textarea id="cLong" readonly aria-label="Ton code de sauvegarde"></textarea><div class="row"><button class="go" id="cCopy">Copier le code</button></div>'}
     <p id="cMsg" role="status"></p>
     <label for="cIn">Reprendre une partie avec un code</label><div class="row in"><input id="cIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${online ? 'K7PM-3XQD' : 'Colle ton code'}"><button id="cLoad">Reprendre</button></div>
@@ -121,7 +167,7 @@ function savePanel() {
       const b = e.target; b.disabled = true; say('Enregistrement…'); save();
       try {
         const old = mem(CODE), r = await api({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: old, data: packState(S) }) });
-        if (!r.ok) throw r; mem(CODE, r.code); mem(CODE + '-t', String(r.t)); show(); Snd.buy();
+        if (!r.ok) throw r; S.act = Date.now(); synced(r.code, r.t); dirty(false); show(); Snd.buy();
         say(old === r.code ? 'Partie enregistrée. Ton code reste le même.' : 'Partie enregistrée. Note bien ce code : c’est la seule clé de ta partie.');
       } catch (x) { say('L’enregistrement a échoué. Vérifie ta connexion et réessaie.', true); }
       b.disabled = false;
@@ -132,7 +178,7 @@ function savePanel() {
   inp.oninput = () => { ready = null; load.textContent = 'Reprendre'; };
   inp.onkeydown = e => { if (e.key === 'Enter') load.click(); };
   load.onclick = async () => {
-    if (ready) { S = ready.s; S.t = Date.now(); crews(true); hist = []; tool = 0; sound(); if (ready.code) { mem(CODE, ready.code); mem(CODE + '-t', String(ready.t)); } save(true); refresh(); d.close(); tell('Partie reprise', 'goal'); if (ready.away) back(ready.away); return; }
+    if (ready) { S = ready.s; S.t = Date.now(); crews(true); hist = []; tool = 0; sound(); if (ready.code) { synced(ready.code, ready.t); dirty(false); } save(true); refresh(); d.close(); tell('Partie reprise', 'goal'); if (ready.away) back(ready.away); return; }
     const raw = inp.value.trim(), short = raw.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!raw) return inp.focus();
     let s = null, code = null, t = 0;
     if (short.length === 8 && raw.length < 14) {
@@ -145,7 +191,7 @@ function savePanel() {
     ready = { s, code, t, away: (Date.now() - s.t) / 1000 }; load.textContent = 'Oui, remplacer';
     say(`Partie trouvée : ${DISTRICTS[s.district % DISTRICTS.length].name}, ${fmt(s.lm)} lumens. Elle remplacera celle en cours.`);
   };
-  let sure = false; $$('#cReset').onclick = e => { if (!sure) { sure = true; e.target.textContent = 'Oui, effacer ma partie'; return; } wiped = true; S = newState(); crews(true); hist = []; tool = 0; mem(CODE, null); mem(CODE + '-t', null); save(true); refresh(); d.close(); };
+  let sure = false; $$('#cReset').onclick = e => { if (!sure) { sure = true; e.target.textContent = 'Oui, effacer ma partie'; return; } wiped = true; S = newState(); crews(true); hist = []; tool = 0; mem(CODE, null); mem(CODE + '-t', null); mem(CODE + '-auto', null); dirty(false); save(true); refresh(); d.close(); };
 }
 
 /* ---------- Dock ---------- */
@@ -709,5 +755,5 @@ ensureDay(S, today()); if (loadedAt) back((Date.now() - loadedAt) / 1000);
 toSeed();
 if (matchMedia('(orientation:portrait) and (pointer:coarse)').matches) tell('Tourne ton téléphone : le jeu est pensé pour le paysage', 'goal', 4500);
 if (S.talP.length) setTimeout(() => { if (!Film.on && !$('dlg').open) chooseTalent(); }, 900);
-last = performance.now(); requestAnimationFrame(frame); linkCloud();
+last = performance.now(); requestAnimationFrame(frame); linkCloud(); autoSync();
 if (S.neuf) { delete S.neuf; hintAt = performance.now() + 14e3; setTimeout(() => tell('Le jeu a été rééquilibré : les prix sont bien plus bas, et tes lumens ont été convertis à la même valeur', 'goal', 11e3), 3500); save(true); }

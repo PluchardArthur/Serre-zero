@@ -21,7 +21,12 @@ export async function onRequestPost({ request, env }) {
   const floors = save && (save.floors || [save.grid]); // une grille par étage ; les anciennes parties n'en ont qu'une
   if (!Array.isArray(floors) || !floors.length || floors.length > 3 || floors.some(g => !Array.isArray(g) || g.length !== 36)) return json({ error: 'format' }, 400);
   const t = Date.now(), old = tidy(body.code);
-  if (old) {
+  if (old && body.base !== undefined) { // enregistrement automatique : refusé si un autre appareil a enregistré depuis base
+    const r = await env.DB.prepare('UPDATE saves SET data = ?, t = ? WHERE code = ? AND t = ?').bind(body.data, t, old, Number(body.base) || 0).run();
+    if (r.meta.changes) return json({ code: old, t });
+    const row = await env.DB.prepare('SELECT data, t FROM saves WHERE code = ?').bind(old).first();
+    if (row) return json({ error: 'conflit', code: old, data: row.data, t: row.t }, 409);
+  } else if (old) {
     const r = await env.DB.prepare('UPDATE saves SET data = ?, t = ? WHERE code = ?').bind(body.data, t, old).run();
     if (r.meta.changes) return json({ code: old, t });
   }

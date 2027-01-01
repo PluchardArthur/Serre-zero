@@ -937,6 +937,7 @@ function cleanState(o) {
   s.district = Math.floor(num(o.district, 0)); s.obj = Math.floor(num(o.obj, 0));
   s.seen = Math.max(1, Math.min(BASE.length, Math.floor(num(o.seen, 1)))); s.snd = o.snd !== false; s.mus = o.mus !== false && (o.son === 2 || o.snd !== false); // avant, couper les sons coupait aussi la musique
   s.pause = o.pause === true;
+  s.act = num(o.act, 0); // dernier geste du joueur : départage deux appareils
   s.aimAt = Array.isArray(o.aimAt) ? [o.aimAt[0] | 0, Math.max(0, Math.min(FLOORS - 1, o.aimAt[1] | 0))] : null;
   s.crew = Array.isArray(o.crew) ? Array.from({ length: FLOORS }, (_, f) => Math.max(0, Math.min(99, o.crew[f] | 0))) : null;
   if (!(o.v >= 3)) { // des graines se sont intercalées depuis : on retrouve la plus chère déjà débloquée
