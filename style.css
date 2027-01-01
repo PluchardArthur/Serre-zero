@@ -403,3 +403,8 @@ header{position:absolute;top:var(--t);left:var(--l)}#now{position:absolute;left:
 /* Sur grand écran le compteur de circuit prend la place de la carte : pour un client elle reste, on y voit la guirlande se remplir. */
 @media(orientation:landscape){.combo.cli #now{visibility:visible}.cli #combo{top:62%}}
 @media(orientation:landscape) and (min-height:600px){.cli #combo{top:44%}}
+
+.crew{display:grid;grid-template-columns:1fr 48px 40px 48px;align-items:center;gap:6px;margin:6px 0}.crew b{text-align:center;font:400 24px/1 var(--px)}
+.crew button,.crewBtns button{min-height:44px;background:#1f5468;color:#fff;border:0}.crew button{font-size:24px}.crew button:disabled{opacity:.35}
+.crewBtns{display:grid;gap:6px;margin-top:10px}
+@media (max-height:500px){.crew{margin:3px 0}.crew button,.crewBtns button{min-height:34px}.crewBtns{grid-template-columns:repeat(3,1fr);margin-top:4px}#dlg .crew~p{margin:2px 0}}

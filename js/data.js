@@ -206,7 +206,7 @@ const NEEDS = {
 };
 // Énigmes : la fiche ne donne que l'indice.
 const RIDDLES = [
-  ['Elle n’aime que le silence des moteurs', s => s.pause && droneCount(s) > 0, 'Mets tes drones en pause'],
+  ['Elle n’aime que le silence des moteurs', s => droneCount(s) > 0 && (s.pause || !crewOf(s, s.fl)), 'Mets tes drones en pause, ou retire-les de cet étage'],
   ['Elle attend la toute dernière place', s => s.grid.filter((p, i) => !p && isOpen(s, i)).length === 1, 'Remplis toute la serre, sauf une seule cuve'],
   ['Elle a peur des lumières de la ville', s => lit(s) < .3, 'Fais-la naître avant que la ville soit éclairée à 30 %'],
 ];
@@ -281,7 +281,7 @@ const WEATHER = {
 // r : rang du premier prix dans l'échelle des graines, d : rangs gagnés à chaque niveau (voir priceAt) ; costs : prix en unités d'origine, remis à l'échelle par ladderAt.
 const UPGRADES = {
   terrasse: { name: 'Terrasse', info: 'Agrandit la serre', costs: [200, 3e3, 5e4], max: 3 },
-  etage: { name: 'Étage inférieur', info: 'D’abord le 1er étage (pousse +15 %), puis la boutique au rez-de-chaussée (valeur +20 %). Chacun a ses drones', costs: [1.4e4, 6e4], max: 2 },
+  etage: { name: 'Étage inférieur', info: 'D’abord le 1er étage (pousse +15 %), puis la boutique au rez-de-chaussée (valeur +20 %). Le bouton Drones les répartit entre les étages', costs: [1.4e4, 6e4], max: 2 },
   drone: { name: 'Drone', info: 'Récolte tout seul, mais ne garde que la moitié de la valeur', r: 6.5, d: 1.9, max: 5 },
   bobine: { name: 'Bobine', info: 'Circuits plus longs d’une plante, main plus chaude et lucioles plus fréquentes', r: 1.3, d: 1.3, max: 12 },
   engrais: { name: 'Engrais quantique', info: 'Récoltes +12 %, et mélanger les espèces rapporte plus', r: .8, d: 1.4 },
@@ -421,7 +421,7 @@ const TUTO = [
   { id: 'capsule', t: 'Capsules', d: 'Tu as gagné une capsule. Ouvre-la ici, et regarde le défi du jour', el: '#bGift', ev: 1, vite: 1, on: s => s.caps > 0 },
   { id: 'variante', long: 1, t: 'Variantes', d: 'Une plante peut repousser dorée, holographique ou noire et valoir jusqu’à 25 fois plus. Les longs circuits aident', ok: s => varCount(s) > 0, on: s => s.harv > 120 },
   { id: 'drone', long: 1, t: 'Drone', d: 'Un drone récolte à ta place, mais garde la moitié de la valeur. C’est cher : économise', el: '.menu[data-tab=atelier]', ok: s => droneCount(s) > 0, on: s => s.seen > 7 },
-  { id: 'pause', t: 'Pause des drones', d: 'Ce bouton arrête les drones, pratique pour garder tes plantes mûres et faire un long circuit', el: '#bPause', ev: 1, on: s => droneCount(s) > 0 },
+  { id: 'pause', t: 'Pause des drones', d: 'Ce bouton arrête les drones, et les répartit entre tes étages. Pratique pour garder des plantes mûres', el: '#bPause', ev: 1, on: s => droneCount(s) > 0 },
   { id: 'ville', core: 1, long: 1, t: 'Rallumer la ville', d: 'La jauge tout en haut montre la lumière de la ville. Un cadeau tombe tous les 5 %, et à 100 % tu pars pour la ville suivante', el: '#lum', ok: s => lit(s) >= 1 || s.district > 0, on: s => s.seen > 6 },
   { id: 'etage', long: 1, t: 'Étages', d: 'Achète l’étage inférieur : une deuxième serre, sous la première', el: '.menu[data-tab=atelier]', ok: s => floorCount(s) > 1, on: s => s.run > rawUp(UPGRADES.etage, 0) * priceK(s) * .1 },
   { id: 'ascenseur', t: 'Ascenseur', d: 'Change d’étage avec ces boutons. Tous les étages produisent en même temps', el: '#floors', ev: 1, on: s => floorCount(s) > 1 },

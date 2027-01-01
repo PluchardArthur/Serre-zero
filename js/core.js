@@ -9,7 +9,7 @@ const perFloor = (s, fn) => Array.from({ length: floorCount(s) }, (_, f) => onFl
 // Atouts : au 1er étage (fl 1) tout pousse 15 % plus vite, au rez-de-chaussée (fl 2) tout vaut 20 % de plus.
 // Change d'étage. Les glitchs n'apparaissent que sous les yeux du joueur : ils disparaissent quand il s'en va.
 function goFloor(s, f) { if (f === s.fl || f < 0 || f >= floorCount(s)) return false; for (const p of s.grid) if (p) p.v = 0; s.fl = f; return true; }
-const blank = () => ({ v: 6, lm: 12, run: 0, all: 0, district: 0, mut: 0, up: {}, lab: {}, floors: Array.from({ length: FLOORS }, emptyGrid), fl: 0, plan: Array.from({ length: FLOORS }, () => Array(N * N).fill(-1)), pal: 0, fev: 0, fevN: 0, vib: true, harv: 0, obj: 0, seen: 1, frenzy: 0, el: Array(12).fill(0), elS: 0, elf: 0, rec: [], near: {}, pot: [0, 0, 0, 0], found: [], best: 1, ord: null, ordIn: 20, ordN: 0, vir: 50, aim: -1, film: -1, pats: [], tal: -1, talP: [], sea: { i: 0, t: SEASON_T }, tut: [], tutOff: false, son: 2, cli: null, cliIn: 45, served: 0, xp: {}, vars: {}, caps: 0, lucky: 0, deco: [], day: null, streak: 0, wx: null, wxIn: 150, snd: true, mus: true, pause: false, t: Date.now() });
+const blank = () => ({ crew: null, v: 6, lm: 12, run: 0, all: 0, district: 0, mut: 0, up: {}, lab: {}, floors: Array.from({ length: FLOORS }, emptyGrid), fl: 0, plan: Array.from({ length: FLOORS }, () => Array(N * N).fill(-1)), pal: 0, fev: 0, fevN: 0, vib: true, harv: 0, obj: 0, seen: 1, frenzy: 0, el: Array(12).fill(0), elS: 0, elf: 0, rec: [], near: {}, pot: [0, 0, 0, 0], found: [], best: 1, ord: null, ordIn: 20, ordN: 0, vir: 50, aim: -1, film: -1, pats: [], tal: -1, talP: [], sea: { i: 0, t: SEASON_T }, tut: [], tutOff: false, son: 2, cli: null, cliIn: 45, served: 0, xp: {}, vars: {}, caps: 0, lucky: 0, deco: [], day: null, streak: 0, wx: null, wxIn: 150, snd: true, mus: true, pause: false, t: Date.now() });
 // Une mécanique est-elle déjà arrivée ?
 const has = (s, k) => !BAL.gates || s.district >= GATE[k];
 // Niveau d'une amélioration, y compris celles qui sont comprises dans une autre.
@@ -27,6 +27,20 @@ const tal = (s, n) => s.tal === n;
 const priceK = s => Math.pow(BAL.price, s.district); // chaque ville est plus chère à équiper que la précédente
 const lit = s => Math.min(1, Math.pow(s.run / goalOf(s), .3));
 const droneCount = s => lvl(s, 'drone') + lab(s, 'memoire');
+// Les drones forment une seule flotte, répartie entre les étages. s.crew : le choix du joueur, sinon un partage égal.
+function crewOf(s, f) {
+  const n = droneCount(s), fc = floorCount(s); if (f >= fc) return 0;
+  if (!s.crew) return Math.floor((n + fc - 1 - f) / fc);
+  let left = n; for (let g = 0; g < f; g++) left -= Math.min(left, s.crew[g] || 0);
+  return Math.min(left, s.crew[f] || 0);
+}
+const idleDrones = s => droneCount(s) - Array.from({ length: floorCount(s) }, (_, f) => crewOf(s, f)).reduce((a, b) => a + b, 0);
+// Un drone de plus ou de moins à l'étage f (d : 1 ou -1).
+function assignDrone(s, f, d) {
+  const c = Array.from({ length: FLOORS }, (_, g) => crewOf(s, g));
+  if (f < 0 || f >= floorCount(s) || (d > 0 && !idleDrones(s)) || (d < 0 && !c[f])) return false;
+  c[f] += d; s.crew = c; return true;
+}
 const species = s => new Set(s.grid.filter(Boolean).map(p => p.k)).size;
 
 const AREA = [[1, 3], [1, 4], [0, 4], [0, 5]];
@@ -663,7 +677,7 @@ function callWx(s, k) { if (!has(s, 'meteo') || s.wx || !WEATHER[k] || !skyPay(s
 /* ---------- Glitchs : bloquent une plante et sautent sur ses voisines de même espèce ---------- */
 function stepGlitch(s, dt, rnd = Math.random) {
   let sick = 0;
-  const heal = tech(s, 'rotor') && droneCount(s) && !s.pause ? 8 : 45, all = s.grid.some(q => q && fxOf(q.k).guardAll), grd = q => q && (q.k === 20 || fxOf(q.k).guard), safe = i => all || around(s, i, grd) > 0 || grd(s.grid[i]);
+  const heal = tech(s, 'rotor') && crewOf(s, s.fl) && !s.pause ? 8 : 45, all = s.grid.some(q => q && fxOf(q.k).guardAll), grd = q => q && (q.k === 20 || fxOf(q.k).guard), safe = i => all || around(s, i, grd) > 0 || grd(s.grid[i]);
   for (const p of s.grid) if (p && p.v) { p.v += dt; if (p.v > heal) p.v = 0; else sick++; }
   if (s.harv < 60 || !has(s, 'glitch') || (s.vir -= dt) > 0) return;
   if (!sick) { const c = s.grid.map((p, i) => p && !safe(i) ? i : -1).filter(i => i >= 0); if (c.length > 3) s.grid[c[rnd() * c.length | 0]].v = .1; s.vir = 6; return; }
@@ -723,7 +737,7 @@ const mutGain = s => s.run < goalOf(s) ? 0 : 5 + 3 * s.district; // gain fixe : 
 const startLm = s => 12 * plantK(s) * Math.pow(BAL.eclair, lab(s, 'eclair'));
 function surge(s) {
   const g = mutGain(s); if (!g) return 0;
-  s.mut += g; s.district++; s.run = 0; s.up = {}; s.floors = Array.from({ length: FLOORS }, emptyGrid); s.fl = 0; s.cli = null; s.cliIn = 45; rollTalents(s); s.frenzy = 0; s.fev = 0; s.pal = 0; s.ch = 0; s.pk = 0; s.wx = null; s.wxIn = 120; s.ord = null; s.ordIn = 60; s.vir = 60; s.lm = startLm(s);
+  s.mut += g; s.district++; s.run = 0; s.up = {}; s.crew = null; s.floors = Array.from({ length: FLOORS }, emptyGrid); s.fl = 0; s.cli = null; s.cliIn = 45; rollTalents(s); s.frenzy = 0; s.fev = 0; s.pal = 0; s.ch = 0; s.pk = 0; s.wx = null; s.wxIn = 120; s.ord = null; s.ordIn = 60; s.vir = 60; s.lm = startLm(s);
   INC.delete(s); // le revenu de l'ancienne ville ne compte plus
   return g;
 }
@@ -788,9 +802,11 @@ function stepSquad(s, drones, dt, onHarvest, onCombo) {
 const PATIENCE = 6; // secondes pendant lesquelles les drones laissent une plante mûre au joueur
 // Drones : positions en cases, recréés à chaque chargement.
 function stepDrones(s, drones, dt, onHarvest, onCombo) {
-  const n = droneCount(s);
+  const n = crewOf(s, s.fl);
+  if (drones.length > n) drones.job = null;
   while (drones.length < n) drones.push({ x: -.6, y: drones.length * .9, to: -1, wait: 0 });
   drones.length = n;
+  if (!n) return;
   if (s.pause) { // en pause : chacun abandonne sa tâche et rentre se poser
     drones.job = null; drones.forEach((d, i) => { d.path = null; d.to = -1; d.wait = 0; const dx = -.6 - d.x, dy = i * .9 - d.y, L = Math.hypot(dx, dy), q = Math.min(1, 2.4 * dt / (L || 1)); d.x += dx * q; d.y += dy * q; });
     return;
@@ -813,7 +829,7 @@ function stepDrones(s, drones, dt, onHarvest, onCombo) {
     const dx = d.to % N - d.x, dy = ((d.to / N) | 0) - d.y, L = Math.hypot(dx, dy);
     if (L <= sp * left) {
       d.x += dx; d.y += dy;
-      const r = harvest(s, d.to, Math.random, cutOf(s) * (tech(s, 'drone') ? 1 + .05 * n : 1)); if (r) onHarvest(d.to, r, true);
+      const r = harvest(s, d.to, Math.random, cutOf(s) * (tech(s, 'drone') ? 1 + .05 * droneCount(s) : 1)); if (r) onHarvest(d.to, r, true);
       d.to = -1; d.wait = BAL.droneWait;
     } else { d.x += dx / L * sp * left; d.y += dy / L * sp * left; }
   }
@@ -864,7 +880,7 @@ function floorRate(s) {
   const list = [];
   for (let i = 0; i < N * N; i++) { const p = s.grid[i]; if (p) list.push([valueAt(s, i), 1 / (PLANTS[p.k].time / speedAt(s, i) + PATIENCE)]); }
   list.sort((a, b) => b[0] - a[0]);
-  let cap = droneCount(s) / (BAL.droneWait + 1.6 / (droneV(s))), r = 0;
+  let cap = crewOf(s, s.fl) / (BAL.droneWait + 1.6 / (droneV(s))), r = 0;
   for (const [v, f] of list) { const n = Math.min(cap, f); r += v * n; cap -= n; }
   r *= cutOf(s); const c = droneLen(s); return c > 1 ? r * (1 + .1 * (c - 1)) : r; // combos : estimation prudente
 }
@@ -893,6 +909,7 @@ function cleanState(o) {
   s.district = Math.floor(num(o.district, 0)); s.obj = Math.floor(num(o.obj, 0));
   s.seen = Math.max(1, Math.min(BASE.length, Math.floor(num(o.seen, 1)))); s.snd = o.snd !== false; s.mus = o.mus !== false && (o.son === 2 || o.snd !== false); // avant, couper les sons coupait aussi la musique
   s.pause = o.pause === true;
+  s.crew = Array.isArray(o.crew) ? Array.from({ length: FLOORS }, (_, f) => Math.max(0, Math.min(99, o.crew[f] | 0))) : null;
   if (!(o.v >= 3)) { // des graines se sont intercalées depuis : on retrouve la plus chère déjà débloquée
     const was = BASE.filter(k => k < (o.v === 2 ? 24 : 6)), c = PLANTS[was[Math.min(was.length, s.seen) - 1]].cost; s.seen = BASE.filter(k => PLANTS[k].cost <= c).length; }
   for (const k in PLANTS) { const n = Math.floor(num(o.xp && o.xp[k], 0)), v = o.vars && o.vars[k]; if (n) s.xp[k] = n; if (Array.isArray(v) && v.some(Boolean)) s.vars[k] = [0, 1, 2].map(i => Math.floor(num(v[i], 0))); }
