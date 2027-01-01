@@ -443,12 +443,18 @@ function drawSteps(g) {
 // Le croisement voulu est déjà posé à un autre étage : on le dit, au lieu de le faire poser une seconde fois.
 const WHERE = ['sur le toit', 'au 1er étage', 'au rez-de-chaussée'];
 const elsewhere = (k, f, lab, stop) => ({ id: 'ailleurs' + k, lab, t: PLANTS[k].from.map(p => PLANTS[p].name.split(/[- ]/)[0]).join(' + '), d: `Déjà en place ${WHERE[f]} : inutile de le refaire ici`, b: 'Y aller', f: () => lift(f), stop });
+// L'espèce suivie : continuer là où on l'a commencée, sinon aller à l'étage le plus propice.
+function followHere(k, away) {
+  const a = aimFloor(S, k); S.lead = null;
+  if (a.f !== S.fl) return { id: 'vers' + k + '-' + a.f, lab: 'Espèce suivie', t: PLANTS[k].from.map(p => PLANTS[p].name.split(/[- ]/)[0]).join(' + '), d: a.started ? `Tu l’as commencée ${WHERE[a.f]} : continue là-bas` : `Le mieux : la faire ${WHERE[a.f]}${a.why ? ` (${a.why})` : ''}`, b: 'Y aller', f: () => lift(a.f), stop: 1 };
+  const c = follow(k); if (c.guide) { S.lead = { k, f: S.fl, g: c.guide }; if (!c.guide.cells.length && !c.guide.clears.length && startedAt(S, k) < 0 && floorCount(S) > 1) S.aimAt = [k, S.fl]; } return c;
+}
 function nowGoal(now) {
   const away = setElsewhere(S);
   const T = !S.tutOff && now, step = e => ({ id: 't-' + e.id, lab: `Tutoriel ${coreDone(S) + 1}/${CORE.length}`, t: e.t, d: e.d, el: e.el, b: e.lu ? 'Compris' : e.id === 'capsule' ? 'Ouvrir' : e.id === 'atelier' ? 'Ouvrir l’Atelier' : '', f: () => e.id === 'capsule' ? gifts() : e.id === 'atelier' ? openPanel('atelier') : tuto(e.id) });
   if (T && T.vite && !stepOld[T.id]) return step(T);
   const n = mutGain(S); if (n && S.film === S.district) return { id: 'train', lab: 'Ville rallumée', t: 'Prends le train', d: `Pars pour ${Film.where(S.district + 1)} : +${plur(n, 'graine')} mutante${n > 1 ? 's' : ''}`, b: 'Partir', f: askSurge, p: 1 };
-  if (S.aim >= 0 && !S.found.includes(S.aim)) return away.has(S.aim) ? elsewhere(S.aim, away.get(S.aim), 'Espèce suivie', 1) : follow(S.aim);
+  if (S.aim >= 0 && !S.found.includes(S.aim)) return followHere(S.aim, away);
   if (S.cli) return { id: 'client', lab: 'Client', t: '', kinds: S.cli.k, d: S.fl === 2 ? 'Relie-les d’un seul geste, dans l’ordre que tu veux. Les points roses montrent un chemin' : 'Il attend au rez-de-chaussée', b: S.fl === 2 ? '' : 'Descendre', f: () => lift(2), p: S.cli.t / S.cli.max };
   if (T && !T.long && !stepOld[T.id]) return step(T);
   let live = null; for (const q in BR) if (!live || BR[q] > live[1]) live = [q, BR[q]];

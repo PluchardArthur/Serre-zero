@@ -9,7 +9,7 @@ const perFloor = (s, fn) => Array.from({ length: floorCount(s) }, (_, f) => onFl
 // Atouts : au 1er étage (fl 1) tout pousse 15 % plus vite, au rez-de-chaussée (fl 2) tout vaut 20 % de plus.
 // Change d'étage. Les glitchs n'apparaissent que sous les yeux du joueur : ils disparaissent quand il s'en va.
 function goFloor(s, f) { if (f === s.fl || f < 0 || f >= floorCount(s)) return false; for (const p of s.grid) if (p) p.v = 0; s.fl = f; return true; }
-const blank = () => ({ crew: null, v: 6, lm: 12, run: 0, all: 0, district: 0, mut: 0, up: {}, lab: {}, floors: Array.from({ length: FLOORS }, emptyGrid), fl: 0, plan: Array.from({ length: FLOORS }, () => Array(N * N).fill(-1)), pal: 0, fev: 0, fevN: 0, vib: true, harv: 0, obj: 0, seen: 1, frenzy: 0, el: Array(12).fill(0), elS: 0, elf: 0, rec: [], near: {}, pot: [0, 0, 0, 0], found: [], best: 1, ord: null, ordIn: 20, ordN: 0, vir: 50, aim: -1, film: -1, pats: [], tal: -1, talP: [], sea: { i: 0, t: SEASON_T }, tut: [], tutOff: false, son: 2, cli: null, cliIn: 45, served: 0, xp: {}, vars: {}, caps: 0, lucky: 0, deco: [], day: null, streak: 0, wx: null, wxIn: 150, snd: true, mus: true, pause: false, t: Date.now() });
+const blank = () => ({ aimAt: null, crew: null, v: 6, lm: 12, run: 0, all: 0, district: 0, mut: 0, up: {}, lab: {}, floors: Array.from({ length: FLOORS }, emptyGrid), fl: 0, plan: Array.from({ length: FLOORS }, () => Array(N * N).fill(-1)), pal: 0, fev: 0, fevN: 0, vib: true, harv: 0, obj: 0, seen: 1, frenzy: 0, el: Array(12).fill(0), elS: 0, elf: 0, rec: [], near: {}, pot: [0, 0, 0, 0], found: [], best: 1, ord: null, ordIn: 20, ordN: 0, vir: 50, aim: -1, film: -1, pats: [], tal: -1, talP: [], sea: { i: 0, t: SEASON_T }, tut: [], tutOff: false, son: 2, cli: null, cliIn: 45, served: 0, xp: {}, vars: {}, caps: 0, lucky: 0, deco: [], day: null, streak: 0, wx: null, wxIn: 150, snd: true, mus: true, pause: false, t: Date.now() });
 // Une mécanique est-elle déjà arrivée ?
 const has = (s, k) => !BAL.gates || s.district >= GATE[k];
 // Niveau d'une amélioration, y compris celles qui sont comprises dans une autre.
@@ -288,15 +288,43 @@ function usePotion(s, n, i, br = {}) {
   const l = PAIRS.filter(q => q.includes(i)).map(q => q[0] === i ? q[1] : q[0]).filter(j => s.grid[j]).map(j => ({ j, k: pairKind(s, i, j) })).filter(q => q.k >= 0 && freeSpot(s, i, q.j) >= 0 && PLANTS[q.k].need.every(c => c[0] !== 'city' || townOf(c[1]) <= s.district)).sort((a, b) => s.found.includes(a.k) - s.found.includes(b.k));
   if (!l.length) return { why: 'Il lui faut une voisine compatible et une cuve vide à côté' }; for (const e in br) delete br[e]; s.pot[n]--; return { born: birth(s, l[0].k, i, l[0].j) };
 }
+/* L'espèce suivie se fait sur un seul étage. s.aimAt = [espèce, étage] : là où le joueur l'a commencée, en faisant une
+   première étape du guide (s.lead : le guide qu'il a sous les yeux). Rien de commencé : on conseille l'étage le plus propice. */
+function lead(s, i, k) { // k : plante posée, ou -1 pour une cuve vidée
+  const l = s.lead; if (!l || l.f !== s.fl || l.k !== s.aim) return;
+  if (k < 0 ? l.g.clears.includes(i) : l.g.set.some(q => q[0] === i && q[1] === k && l.k !== k)) s.aimAt = [l.k, s.fl];
+}
+const startedAt = (s, k) => { const a = s.aimAt; return a && a[0] === k && a[1] < floorCount(s) && s.floors[a[1]].some(p => p && PLANTS[k].from.includes(p.k)) ? a[1] : -1; };
+// Ce qu'il reste à faire pour l'espèce k à l'étage affiché : plus c'est bas, mieux c'est.
+function floorScore(s, k) {
+  const g = guide(s, k); if (!g) return null;
+  const pull = g.clears.length + g.cells.filter(q => s.grid[q.i]).length, put = g.cells.length, miss = g.miss.filter(c => FIXED.includes(c[0])).length, bots = !s.pause && crewOf(s, s.fl) > 0;
+  return { put, pull, miss, bots, n: put * 2 + pull * 2 + miss * 6 + (bots ? 5 : 0) - (s.fl === 1 ? .5 : 0) };
+}
+// { f : étage où la faire, started : déjà commencée, why : pourquoi celui-là }
+function aimFloor(s, k) {
+  const was = startedAt(s, k); if (was >= 0) return { f: was, started: true, why: '' };
+  const only = recipe(k).find(c => c[0] === 'floor'); if (only || floorCount(s) < 2) return { f: s.fl, started: false, why: '' };
+  const all = Array.from({ length: floorCount(s) }, (_, f) => ({ f, q: onFloor(s, f, () => floorScore(s, k)) })).filter(a => a.q);
+  if (!all.length) return { f: s.fl, started: false, why: '' };
+  all.sort((a, b) => a.q.n - b.q.n || (b.f === s.fl) - (a.f === s.fl));
+  const { f, q } = all[0], others = all.slice(1).map(a => a.q), why = [];
+  if (!q.bots && others.some(o => o.bots)) why.push('aucun drone n’y récoltera tes parents');
+  if (others.some(o => o.put > q.put)) why.push(q.put ? `moins à planter (${q.put})` : 'tout y est déjà planté');
+  if (others.some(o => o.pull > q.pull)) why.push(q.pull ? 'moins à arracher' : 'rien à arracher');
+  if (others.some(o => o.miss > q.miss)) why.push('les conditions y sont plus faciles');
+  if (f === 1 && why.length < 2) why.push('tout y pousse plus vite');
+  return { f, started: false, why: why.slice(0, 2).join(', ') };
+}
 function plant(s, i, k) {
   const c = seedCost(s, k);
   if (s.grid[i] || !isOpen(s, i) || s.lm < c) return false;
-  s.lm -= c; s.grid[i] = sprout(k); s.grid[i].c = c; s.plan[s.fl][i] = k; orderHit(s, 'pose', q => q.k === k);
+  s.lm -= c; s.grid[i] = sprout(k); s.grid[i].c = c; s.plan[s.fl][i] = k; lead(s, i, k); orderHit(s, 'pose', q => q.k === k);
   return true;
 }
 function pull(s, i) {
   const p = s.grid[i]; if (!p) return 0;
-  s.grid[i] = null;
+  s.grid[i] = null; lead(s, i, -1);
   const back = Math.floor((p.c || 0) / 2); // moitié du prix payé ; une plante née d'un croisement n'a rien coûté
   s.lm += back;
   return back;
@@ -522,11 +550,11 @@ function bestPair(s, k) {
 }
 /* ---------- Guide : où poser quoi pour faire naître l'espèce k ---------- */
 // Rend { cells: [{ i, k }], spot, clear } : plantes à poser (cases encore fausses), cuve de la naissance, plante à retirer. null si hors de portée.
-const GUIDE = { key: '', v: null };
+const GUIDE = []; // dernier plan calculé, par étage
 const FIXED = ['light', 'dark', 'near', 'ring', 'place', 'trio', 'free', 'spot', 'mid', 'mirror', 'kinds']; // conditions qui dépendent du placement
 function guide(s, k) {
   const P = PLANTS[k]; if (!P || !P.from || !P.from.every(p => unlocked(s, p))) return null;
-  const key = [k, s.fl, lvl(s, 'terrasse'), lvl(s, 'nutri'), s.seen, s.tal, s.wx && s.wx.k, s.district, Math.floor(Math.log2(1 + s.lm)), s.grid.map(p => p ? p.k : '').join()].join('|'); if (GUIDE.key === key) return GUIDE.v;
+  const key = [k, s.fl, lvl(s, 'terrasse'), lvl(s, 'nutri'), s.seen, s.tal, s.wx && s.wx.k, s.district, Math.floor(Math.log2(1 + s.lm)), s.grid.map(p => p ? p.k : '').join()].join('|'); const C = GUIDE[s.fl] || (GUIDE[s.fl] = { key: '', v: null }); if (C.key === key) return C.v;
   const G0 = s.grid, need = recipe(k).filter(c => FIXED.includes(c[0])), kOf = i => G0[i] ? G0[i].k : -1; let best = [];
   // essai : la serre telle qu'elle serait, toutes plantes mûres
   const test = (set, i, j, want) => {
@@ -557,7 +585,7 @@ function guide(s, k) {
     const cells = b.set.filter(([q, w]) => w >= 0 && kOf(q) !== w).map(([i, k]) => ({ i, k })), clears = b.set.filter(([q, w]) => w < 0 && G0[q]).map(q => q[0]), t = test(b.set, b.i, b.j, true); v = { k, i: b.i, j: b.j, cells, clears, set: b.set.filter(q => q[1] >= 0), spot: t.free, clear: -1, ok: !t.miss.length, miss: t.miss };
     if (t.free < 0) { const own = new Set(b.set.map(q => q[0])), m = midOf(b.i, b.j), l = (m >= 0 ? [m] : [...NEAR[b.i], ...NEAR[b.j]].filter(([q, d]) => d === 1 && isOpen(s, q)).map(q => q[0])).filter(q => !own.has(q) && G0[q]).sort((x, y) => PLANTS[kOf(x)].cost - PLANTS[kOf(y)].cost); if (l.length) { v.spot = l[0]; clears.push(l[0]); } } if (clears.length) v.clear = clears[0];
   }
-  GUIDE.key = key; GUIDE.v = v; return v;
+  C.key = key; C.v = v; return v;
 }
 const guideCost = (s, g) => { let c = 0; const n = {}; for (const q of g.cells) { n[q.k] = (n[q.k] || 0) + 1; c += Math.ceil(seedCost(s, q.k) * Math.pow(tal(s, 6) ? 1.1 : BAL.seed, n[q.k] - 1)); } return c; };
 // Suit le guide : retire ce qui gêne, puis plante ce qui est payable. Rend le nombre de plantes posées.
@@ -737,7 +765,7 @@ const mutGain = s => s.run < goalOf(s) ? 0 : 5 + 3 * s.district; // gain fixe : 
 const startLm = s => 12 * plantK(s) * Math.pow(BAL.eclair, lab(s, 'eclair'));
 function surge(s) {
   const g = mutGain(s); if (!g) return 0;
-  s.mut += g; s.district++; s.run = 0; s.up = {}; s.crew = null; s.floors = Array.from({ length: FLOORS }, emptyGrid); s.fl = 0; s.cli = null; s.cliIn = 45; rollTalents(s); s.frenzy = 0; s.fev = 0; s.pal = 0; s.ch = 0; s.pk = 0; s.wx = null; s.wxIn = 120; s.ord = null; s.ordIn = 60; s.vir = 60; s.lm = startLm(s);
+  s.mut += g; s.district++; s.run = 0; s.up = {}; s.crew = null; s.aimAt = null; s.lead = null; s.floors = Array.from({ length: FLOORS }, emptyGrid); s.fl = 0; s.cli = null; s.cliIn = 45; rollTalents(s); s.frenzy = 0; s.fev = 0; s.pal = 0; s.ch = 0; s.pk = 0; s.wx = null; s.wxIn = 120; s.ord = null; s.ordIn = 60; s.vir = 60; s.lm = startLm(s);
   INC.delete(s); // le revenu de l'ancienne ville ne compte plus
   return g;
 }
@@ -909,6 +937,7 @@ function cleanState(o) {
   s.district = Math.floor(num(o.district, 0)); s.obj = Math.floor(num(o.obj, 0));
   s.seen = Math.max(1, Math.min(BASE.length, Math.floor(num(o.seen, 1)))); s.snd = o.snd !== false; s.mus = o.mus !== false && (o.son === 2 || o.snd !== false); // avant, couper les sons coupait aussi la musique
   s.pause = o.pause === true;
+  s.aimAt = Array.isArray(o.aimAt) ? [o.aimAt[0] | 0, Math.max(0, Math.min(FLOORS - 1, o.aimAt[1] | 0))] : null;
   s.crew = Array.isArray(o.crew) ? Array.from({ length: FLOORS }, (_, f) => Math.max(0, Math.min(99, o.crew[f] | 0))) : null;
   if (!(o.v >= 3)) { // des graines se sont intercalées depuis : on retrouve la plus chère déjà débloquée
     const was = BASE.filter(k => k < (o.v === 2 ? 24 : 6)), c = PLANTS[was[Math.min(was.length, s.seen) - 1]].cost; s.seen = BASE.filter(k => PLANTS[k].cost <= c).length; }
